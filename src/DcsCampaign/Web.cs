@@ -194,6 +194,14 @@ static class Web
                 Save(); Archive();
                 W = w; W.Speed = 0; Save(); return null;
             }
+            case "delete":
+            {
+                if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
+                var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
+                if (f == SaveFile) throw new ArgumentException("The current save cannot be deleted – load another save instead");
+                if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
+                File.Delete(f); return null;
+            }
             case "new":
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
