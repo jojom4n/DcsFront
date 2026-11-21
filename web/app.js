@@ -798,7 +798,7 @@ const PANEL = {
     h += '</div>';
     let pk = null;
     for (const f of fl) {
-      if (f.Pkg !== pk) { pk = f.Pkg; const p = W.pk.get(pk); h += `<div class="gpk" title="${esc(p?.Why)}"><b>${esc(p?.Name ?? 'Package ' + pk)}</b><span>TOT ${hm(iso(ptot[pk]))}</span>${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button class="ib" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">→ players</button>` : ''}</div>`; }
+      if (f.Pkg !== pk) { pk = f.Pkg; const p = W.pk.get(pk); h += `<div class="gpk" title="${esc(p?.Why)}"><b>${esc(p?.Name ?? 'Package ' + pk)}</b>${stars(p?.Stars)}<span>TOT ${hm(iso(ptot[pk]))}</span>${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button class="ib" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">→ players</button>` : ''}</div>`; }
       const l = pos(f.Takeoff), w = Math.max(0.6, pos(f.Land) - l), done = /gelandet|verloren/.test(f.Status), me = sel?.t === 'f' && sel.id === f.Id;
       h += `<div class="grow2 ${me ? 'sel' : ''}" data-act="sel" data-t="f" data-id="${f.Id}" title="${esc(`${f.Callsign} · ${typ(f.Type)} ×${f.Alive}/${f.N} · ${f.Task} · ${en(f.Status)}\nTakeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}`)}">`
         + `<span class="gl">${f.Player ? '★ ' : ''}${esc(f.Callsign)}${f.Status === 'verloren' ? ' ✝' : ''}</span><span class="gt"><span class="gbar" style="left:${l}%;width:${w}%;background:${TASKC[f.Task] || '#ccc'};opacity:${done ? 0.3 : 0.9};${f.Player ? 'outline:2px solid var(--accent);outline-offset:1px;' : ''}"></span>`
@@ -918,16 +918,17 @@ function fstat(f) {
 }
 
 /// Zeile der Auftragsliste: geplanter Flug (r.f) oder neuer Auftrag (r.o)
+const stars = n => n ? ` <span class="dim" title="difficulty ${n} of 3">${'★'.repeat(n)}</span>` : '';
 function fragRow(r) {
   if (r.f) {
     const x = r.f, [c, t, rel] = fstat(x), up = x.Status !== 'geplant';
     return `<tr data-q="${esc(qs(r))}" class="click${x.Player ? ' me' : ''}" data-act="sel" data-t="f" data-id="${x.Id}" title="${esc(x.Why)}"><td class="mono">${hm(x.Tot)}<div class="rel">${up ? `<span class="st ${c}">${t}</span> ` : ''}${esc(rel)}</div></td>`
-      + `<td>${typ(x.Type)} ×${x.N}<div class="rel mono">${esc(x.Callsign)}</div></td><td>${chip(x.Task)}<div class="rel">${esc(tgt(x))}</div></td>`
+      + `<td>${typ(x.Type)} ×${x.N}<div class="rel mono">${esc(x.Callsign)}</div></td><td>${chip(x.Task)}${stars(W.pk.get(x.Pkg)?.Stars)}<div class="rel">${esc(tgt(x))}</div></td>`
       + `<td class="n">${takeable(x) ? `<button data-act="take" data-id="${x.Id}" ${up ? 'title="Mission starts in the air at its current position"' : ''}>${x.Player ? 'Claim' : up ? 'Jump in' : W.Mp ? '+ add' : 'Select'}</button>` : x.Player ? `<span class="tag">${W.Mp ? esc(x.Owner || 'in mission') : 'your flight'}</span>` : ''}</td></tr>`;
   }
   const o = r.o, q = W.sq.get(o.Sqn), t = { obj: 'o', unit: 'u' }[o.Kind];
   return `<tr data-q="${esc(qs(r))}" data-offer="o${r.i}" class="${t ? 'click' : ''}" ${t ? `data-act="sel" data-t="${t}" data-id="${o.Id}"` : ''} title="${esc(o.Why)}"><td class="mono">≈ ${hm(o.Tot)}<div class="rel">new · ${o.Nm} NM</div></td>`
-    + `<td>${typ(o.Type)} ×2<div class="rel">${esc(q ? baseName(q) : '')}</div></td><td>${chip(o.Task)}<div class="rel">${esc(o.Name)}</div></td>`
+    + `<td>${typ(o.Type)} ×2<div class="rel mono">${esc(q ? baseName(q) : '')}</div></td><td>${chip(o.Task)}${stars(o.Stars)}<div class="rel">${esc(o.Name)}</div></td>`
     + `<td class="n"><button data-act="offer" data-i="${r.i}">${W.Mp ? '+ add' : 'Select'}</button></td></tr>`;
 }
 

@@ -192,6 +192,28 @@ static class Air
         return l;
     }
 
+    /// Difficulty of a planned package (1-3 stars) for the UI: known enemy air defense near the route (summed by lethality) plus route length.
+    public static int Stars(World w, Pkg pkg)
+    {
+        double sc = 0;
+        foreach (var id in pkg.Flights)
+        {
+            if (w.Flights.FirstOrDefault(f => f.Id == id) is not { } f) continue;
+            double km = f.Route.Zip(f.Route.Skip(1)).Sum(s => Geo.Dist(s.First.X, s.First.Z, s.Second.X, s.Second.Z) / 1000);
+            var th = Threats(w, f.Side, 5000).Where(t => f.Route.Zip(f.Route.Skip(1)).Any(seg => Geo.SegDist(new P(t.X, t.Z), new P(seg.First.X, seg.First.Z), new P(seg.Second.X, seg.Second.Z)) < t.R + 10000)).Sum(t => t.Leth) + (km > 800 ? 2 : km > 400 ? 1 : 0);
+            sc = Math.Max(sc, th);
+        }
+        return sc >= 8 ? 3 : sc >= 4 ? 2 : 1;
+    }
+
+    /// Difficulty of a new offer (1-3 stars): known enemy air defense covering the target (summed by lethality) plus the distance to fly.
+    public static int StarsOffer(World w, Offer o)
+    {
+        double km = o.Nm * 1.852;
+        double sc = Threats(w, w.Player, 5000).Where(t => t.Name != TargetName(w, o.Kind, o.Id) && Geo.Dist(t.X, t.Z, o.X, o.Z) < t.R + 10000).Sum(t => t.Leth) + (km > 800 ? 2 : km > 400 ? 1 : 0);
+        return sc >= 8 ? 3 : sc >= 4 ? 2 : 1;
+    }
+
     /// Bekannte feindliche Jäger: Patrouillen (Sichtung < 30 min) und Fliegerhorste mit Jagdstaffeln – zum Umfliegen und für Sweep/Begleitschutz.
     public static List<Threat> AirThreats(World w, Side s)
     {
