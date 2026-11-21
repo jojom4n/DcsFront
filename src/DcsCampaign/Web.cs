@@ -250,6 +250,12 @@ static class Web
                     if (c.Length != f.N || c.Any(ch => ch is not ('P' or 'K')) || !c.Contains('P')) throw new ArgumentException("Crew: player or AI per aircraft, at least one player");
                     f.Crew = c;
                 }
+                if (j["Pilots"] is { } hp)                              // human pilots: 1 = you fly the lead, rest AI; 2-4 = whole flight human (aircraft from the squadron, no AI)
+                {
+                    var h = Math.Clamp((int)hp!, 1, 4);
+                    if (h > 1) f.N = f.Alive = Math.Max(1, Math.Min(h, f.N + Air.Free(W, Air.SqnOf(W, f))));
+                    f.Crew = h > 1 ? new string('P', f.N) : "";
+                }
                 if (j["Load"] is { } ld) { f.Load = (string)ld!; f.Pyl = null; }
                 if (j["Pyl"] is JsonObject py)                          // eine Station ändern: Rest wie bisher
                 {
