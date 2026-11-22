@@ -918,7 +918,7 @@ function fstat(f) {
 }
 
 /// Zeile der Auftragsliste: geplanter Flug (r.f) oder neuer Auftrag (r.o)
-const stars = n => n ? ` <span class="dim" title="difficulty ${n} of 3">${'★'.repeat(n)}</span>` : '';
+const stars = n => n ? ` <span class="dim" title="difficulty ${n} of 4">${'★'.repeat(n)}</span>` : '';
 function fragRow(r) {
   if (r.f) {
     const x = r.f, [c, t, rel] = fstat(x), up = x.Status !== 'geplant';

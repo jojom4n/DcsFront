@@ -1246,7 +1246,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
 
         // Mehrspieler: Plätze laut Besatzung als Client, KI auf den übrigen, kein Player-Platz
         var mp = World.FromJson(snap, m.Th); var mf = mp.Flights.First(f => f.Id == pf.Id);
-        check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => Air.Stars(mp, p) is >= 1 and <= 3), $"Schwierigkeit: {mp.Pkgs.Count} Pakete → {string.Join(", ", mp.Pkgs.Select(p => Air.Stars(mp, p)))} Sterne");
+        check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => Air.Stars(mp, p) is >= 1 and <= 4), $"Schwierigkeit: {mp.Pkgs.Count} Pakete → {string.Join(", ", mp.Pkgs.Select(p => Air.Stars(mp, p)))} Sterne");
         mp.Mp = true; mf.N = mf.Alive = 2; mf.Crew = "KP";
         var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "geplant" && Air.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // später startender zweiter Flug
         if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Air.Retime(mf2); }   // startet 1 h später: Platz erst dann
