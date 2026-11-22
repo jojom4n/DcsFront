@@ -367,7 +367,7 @@ static class Miz
         {
             var p = start == "Luft" ? Wing(lead, hdg, n) : spots.Count >= n ? new P(spots[n - 1].X, spots[n - 1].Z) : lead;
             bool human = w.Mp ? (f.Crew == "" ? "P" : f.Crew).ElementAtOrDefault(n - 1) == 'P' : n == 1;   // Einzelspieler: nur Maschine 1
-            var u = AirUnit(x, f, n, p, alt, hdg, spd, human ? (w.Mp ? "Client" : "Player") : PilotSkill(x, f, n));
+            var u = AirUnit(x, f, n, p, alt, hdg, spd, human ? "Client" : PilotSkill(x, f, n));   // immer DCS-“Client” – auch SP: eigener MP-Server (ED-Empfehlung)
             if (spots.Count >= n) u["parking"] = spots[n - 1].Num;
             else if (b.Id < 0 && start != "Luft") u["parking"] = u["parking_id"] = $"{n}";   // Träger: ohne Deckplatz setzt DCS die Maschine nicht hin (freie Kamera)
             u["Radio"] = Radios(w, f);

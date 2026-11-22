@@ -975,7 +975,7 @@ const FTAB = {
       + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '') + `<span class="dim">${l.length}/${all.length}</span></div>`;
     h += l.length ? `<table class="ftbl"><tr><th>TOT</th><th>Type</th><th>Task · target</th><th></th></tr>${l.map(fragRow).join('')}</table>`
       : '<p class="note">Nothing matches right now: squadrons without free aircraft, fuel or ammo, no Su-25T at night – or change the filters.</p>';
-    return h + `<p class="note">Pick a task, then Next through Plan, Weapons and Cartridge – the defaults are fine. “new” creates a package (with SEAD and escort if needed), “Jump in” takes over an airborne flight. ${W.Mp ? 'Multiplayer: “+ add” puts more flights into the same mission, clicking a flight above plans it, “Pilots” 1–4 sets the human crew of the flight (2–4: no AI wingmen), ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
+    return h + `<p class="note">Pick a task, then Next through Plan, Weapons and Cartridge – the defaults are fine. “new” creates a package (with SEAD and escort if needed), “Jump in” takes over an airborne flight. ${W.Mp ? 'Multiplayer: “+ add” puts more flights into the same mission, clicking a flight above plans it, “Mission” on the flight sets the human crew (2–4, no AI), ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
   },
 
   plan: f => card(f),
@@ -1057,9 +1057,8 @@ const FTAB = {
     const P = W.Plan, k = kitOf(f.Type), tk = S.Tanks[f.Type], [c, t] = fstat(f), a = assess.id === f.Id ? assess.lines : null;
     check(f);
     let h = `<div class="mine"><div class="row" style="margin:0 0 4px;justify-content:space-between"><span class="cs">${esc(f.Callsign)}</span><span class="st ${c}">${t}</span></div><div>${typ(f.Type)} ×${f.Alive} · ${chip(f.Task)} · ${esc(tgt(f))}</div></div>`
-      + `<div class="form">${W.You ? '' : `<span>Mission</span><span>${seg('mp', W.Mp ? '1' : '', [['', 'Single player'], ['1', 'Multiplayer']])}</span>`
-      + `<span>Performance</span><span>${seg('perf', String(W.Perf ?? 1), [['0', 'Low-end PC'], ['1', 'Normal'], ['2', 'High-end PC']])}</span>`}`
-      + `<span>Crew</span><span>${[...crew(f)].map((c, i) => `${i + 1} ${c === 'P' ? (W.Mp ? 'Player' : i ? 'AI' : 'You') : 'AI'}`).join(' · ')}</span>`
+      + `<div class="form">${W.You ? '' : `<span>Performance</span><span>${seg('perf', String(W.Perf ?? 1), [['0', 'Low-end PC'], ['1', 'Normal'], ['2', 'High-end PC']])}</span>`}`
+      + (W.Mp ? `<span>Crew</span><span>${[...crew(f)].map((c, i) => `${i + 1} ${c === 'P' ? (W.Mp ? 'Player' : i ? 'AI' : 'You') : 'AI'}`).join(' · ')}</span>` : '')
       + `<span>Takeoff</span><span>${hm(f.Takeoff)} ${esc(P.Home)} · ${esc(en(f.Start))}</span><span>TOT</span><span class="mono" style="color:var(--accent)">${hm(f.Tot)}</span><span>Landing</span><span>${hm(f.Land)}</span>`
       + `<span>Weapons</span><span>${esc(f.Load) || '–'}</span><span>Countermeasures</span><span>${k.Chaff >= 0 ? k.Chaff : tk.Chaff} chaff · ${k.Flare >= 0 ? k.Flare : tk.Flare} flares · gun ${k.Gun ?? 100} % · fuel ${k.Fuel ?? 100} %</span>`
       + `<span>Radio</span><span>${P.Comm[0].slice(0, 5).map((x, i) => `${i + 1} ${esc(x.N)} <span class="mono dim">${x.F.toFixed(1)}</span>`).join(' · ')}</span><span>TACAN</span><span>${esc(k.Tacan || P.Tacan || '–')}</span></div>`;
@@ -1071,12 +1070,12 @@ const FTAB = {
   },
 };
 
-/// Crew per aircraft; MP: "Pilots" 1-4 control (1 = you + AI wingmen, 2-4 = whole flight human, no AI)
+/// Crew per aircraft; MP: humans 2-4 (no AI), 1 = single player (greyed out)
 const crew = f => (f.Crew || 'P').padEnd(f.N, 'K').slice(0, f.N);
-const crewSeg = f => W.Mp
-  ? `<span class="seg" title="human pilots in this flight – 1: you fly the lead, the rest is AI; 2–4: the whole flight is human, no AI (aircraft taken from the squadron)">`
-  + [1, 2, 3, 4].map(n => `<button data-act="pilots" data-v="${n}" class="${pilots(f) === n ? 'on' : ''}">${n}</button>`).join('') + `</span>`
-  : `<span class="seg">${[...crew(f)].map((c, i) => `<button disabled class="${i ? '' : 'on'}">${i + 1} ${i ? 'AI' : 'You'}</button>`).join('')}</span>`;
+const pilotSeg = f => `<span class="seg" title="humans in this flight – no AI (aircraft taken from the squadron)">`
+  + [1, 2, 3, 4].map(n => n === 1
+    ? `<button disabled style="opacity:.4" title="1 human = single player">1</button>`
+    : `<button data-act="pilots" data-v="${n}" class="${pilots(f) === n ? 'on' : ''}">${n}</button>`).join('') + `</span>`;
 const pilots = f => { const p = [...crew(f)].filter(c => c === 'P').length; return p === 1 || (p >= 2 && p === f.N) ? p : 0; };
 
 /// Eigener Flug: Kopf, Start/TOT, Wegpunkte, Prüfung, Fliegen.
@@ -1084,6 +1083,8 @@ function card(f) {
   const r = rt(f), plan = editable(f), pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn), mates = W.Flights.filter(x => x.Pkg === f.Pkg && x !== f);
   let h = `<div class="fhead"><div><div class="cs">${esc(f.Callsign)}</div><div>${typ(f.Type)} ×${f.Alive} · ${chip(f.Task)} · <b>${esc(en(f.Status))}</b></div></div>`
     + `<div class="times"><span>Takeoff</span><span>Push</span><span>TOT</span><span>Landing</span><b>${hm(f.Takeoff)}</b><b>${hm(r.find(p => p.Kind === 'push')?.T)}</b><b style="color:var(--accent)">${hm(f.Tot)}</b><b>${hm(f.Land)}</b></div></div>`;
+  if (!W.You) h += `<div class="form"><span>Mission</span><span>${seg('mp', W.Mp ? '1' : '', [['', 'Single player'], ['1', 'Multiplayer']])}${W.Mp && plan ? ' ' + pilotSeg(f) : ''}</span></div>`
+    + `<p class="note" style="margin-top:2px">${W.Mp ? 'Multiplayer – pick how many humans fly this flight (2–4), no AI. In DCS: Multiplayer → New Server → this mission; the others take the “Player” slots.' : 'Single player – you fly, the AI flies the rest.'}</p>`;
   h += `<p class="why">${esc(pk?.Name ?? '')} – ${esc(f.Why)}${f.Result ? ' – ' + esc(f.Result) : ''}<br>Radio <span class="mono">${f.Freq.toFixed(2)} MHz</span>${f.Tacan ? ` · TACAN <span class="mono">${f.Tacan}X</span>` : ''} · ${esc(q?.Name ?? '')}${q ? ', ' + esc(baseName(q)) : ''}</p>`;
   if (mates.length) h += '<div class="row">' + mates.map(x => `<span class="tag" data-act="sel" data-t="f" data-id="${x.Id}" style="cursor:pointer"><span class="mono">${esc(x.Callsign)}</span>&nbsp;${x.Task}&nbsp;<span class="dim">${hm(x.Tot)}</span></span>`).join('') + '</div>';
   if (plan) {
@@ -1094,8 +1095,7 @@ function card(f) {
       + `<span>Start</span><span class="seg">${Object.entries({ kalt: 25, heiß: 10, Startbahn: 2, Luft: -1e9 }).map(([s, m]) => { const left = Math.floor((T(f.Takeoff) - now()) / 60e3), no = f.Status === 'geplant' && left < m;   // zu knapp: DCS-Mission wählt die nächstschnellere
           return `<button data-act="fstart" data-v="${s}" class="${s === f.Start ? 'on' : ''}" ${no ? `disabled title="takeoff in ${left} min – ${en(s)} start needs ${m} min (move the TOT)"` : ''}>${en(s)}</button>`; }).join('')}</span>`
       + (dmpi ? `<span>Aim</span><span class="seg">${[-1, ...dmpi.map((_, i) => i)].map(i => `<button data-act="fpart" data-v="${i}" class="${i === f.Part ? 'on' : ''}" title="${i < 0 ? 'AI picks: runway first, then shelters / the fuller store' : 'aim point'}">${i < 0 ? 'Auto' : esc(dmpi[i])}</button>`).join('')}</span>` : '')
-      + `<span>TOT</span><span><input type="time" data-chg="tot" value="${hm(f.Tot)}"> <span class="dim">times are recalculated</span></span>`
-      + `<span>Crew</span><span>${crewSeg(f)} <button class="ib" data-act="crewn" data-v="-1" title="one aircraft fewer – it stays with the squadron" ${f.N > 1 ? '' : 'disabled'}>−</button><button class="ib" data-act="crewn" data-v="1" title="one more aircraft from the squadron">+</button></span></div>`;
+      + `<span>TOT</span><span><input type="time" data-chg="tot" value="${hm(f.Tot)}"> <span class="dim">times are recalculated</span></span></div>`;
   }
   h += '<h2>Waypoints</h2><table class="wpt"><tr><th>#</th><th>Point</th><th>Time</th><th>Alt ft</th><th>Speed kt</th><th></th></tr>';
   r.forEach((p, i) => {
@@ -1327,7 +1327,6 @@ const ACT = {
   ftab: d => { st.ftab = d.v; openWin('flug'); },
   oclear: () => { for (const k in of) of[k] = ''; store('of', of); render(); },
   pilots: d => run(() => api('flight', { Flight: W.pf.Id, Pilots: +d.v })),
-  crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
   perf: d => run(() => api('perf', { Perf: +d.v })),
   offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); sel = { t: 'f', id: r.Id }; st.cur = r.Id; st.ftab = 'plan'; openWin('flug'); }),

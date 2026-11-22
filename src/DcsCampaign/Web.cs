@@ -238,23 +238,18 @@ static class Web
                 if (j["Type"] is { } ty) Air.Retype(W, f, (string)ty!);
                 if (j["Start"] is { } st) f.Start = (string)st!;
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
-                if (j["N"] is { } nn)                                   // Rotte kleiner/größer: leere Plätze bleiben in der Staffel
-                {
-                    f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Air.Free(W, Air.SqnOf(W, f))));
-                    var c = (f.Crew == "" ? "P" : f.Crew).PadRight(f.N, 'K')[..f.N];
-                    f.Crew = c.Contains('P') ? c : "P" + c[1..];
-                }
+                if (j["N"] is { } nn) f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Air.Free(W, Air.SqnOf(W, f))));   // Rotte kleiner/größer: leere Plätze bleiben in der Staffel
                 if (j["Crew"] is { } cr)
                 {
                     var c = ((string)cr!).ToUpperInvariant();
                     if (c.Length != f.N || c.Any(ch => ch is not ('P' or 'K')) || !c.Contains('P')) throw new ArgumentException("Crew: player or AI per aircraft, at least one player");
                     f.Crew = c;
                 }
-                if (j["Pilots"] is { } hp)                              // human pilots: 1 = you fly the lead, rest AI; 2-4 = whole flight human (aircraft from the squadron, no AI)
+                if (j["Pilots"] is { } hp)                              // multiplayer humans: 2-4, no AI (aircraft from the squadron)
                 {
-                    var h = Math.Clamp((int)hp!, 1, 4);
-                    if (h > 1) f.N = f.Alive = Math.Max(1, Math.Min(h, f.N + Air.Free(W, Air.SqnOf(W, f))));
-                    f.Crew = h > 1 ? new string('P', f.N) : "";
+                    var h = Math.Clamp((int)hp!, 2, 4);
+                    f.N = f.Alive = Math.Max(1, Math.Min(h, f.N + Air.Free(W, Air.SqnOf(W, f))));
+                    f.Crew = new string('P', f.N);
                 }
                 if (j["Load"] is { } ld) { f.Load = (string)ld!; f.Pyl = null; }
                 if (j["Pyl"] is JsonObject py)                          // eine Station ändern: Rest wie bisher
@@ -270,7 +265,7 @@ static class Web
                     f.Pyl = pyl;
                     f.Load = Theater.LoadName(pyl.OrderBy(x => x.Key).Select(x => x.Value).Where(x => x != ""));
                 }
-                if (j["Load"] != null || j["Pyl"] != null || j["N"] != null) { f.Missiles = Air.A2aCount(f.Load) * f.N; f.Arm = Air.ArmCount(f.Load) * f.N; }
+                if (j["Load"] != null || j["Pyl"] != null || j["N"] != null || j["Pilots"] != null) { f.Missiles = Air.A2aCount(f.Load) * f.N; f.Arm = Air.ArmCount(f.Load) * f.N; }
                 if (j["Tot"] is { } tt) { f.Tot = DateTime.Parse((string)tt!); Air.Retime(f); }
                 if (j["Wps"] is JsonArray wps)
                     Air.SetRoute(f, wps.Select(x => new Wp { Name = (string?)x!["Name"] ?? "", Kind = (string?)x["Kind"] ?? "nav", X = (double)x["X"]!, Z = (double)x["Z"]!, Alt = (double)x["Alt"]!, Spd = (double)x["Spd"]! }).ToList());
@@ -347,7 +342,17 @@ static class Web
             }
             case "mp":
                 W.Mp = (bool)j["Mp"]!;
-                if (!W.Mp && j["Flight"] is { } keep) foreach (var o in W.Flights) o.Player = o.Id == (int)keep!;   // Einzelspieler: nur ein Flug
+                if (j["Flight"] is { } fl)
+                {
+                    var f = W.Flights.First(x => x.Id == (int)fl!);
+                    if (!W.Mp) { foreach (var o in W.Flights) o.Player = o.Id == f.Id; f.Crew = ""; }   // Einzelspieler: nur ein Flug, du + KI
+                    else if ((f.Crew == "" ? "P" : f.Crew).PadRight(f.N, 'K')[..f.N].Count(c => c == 'P') < 2)   // Mehrspieler: default 2 Menschen, keine KI
+                    {
+                        f.N = f.Alive = Math.Max(1, Math.Min(2, f.N + Air.Free(W, Air.SqnOf(W, f))));
+                        f.Crew = new string('P', f.N);
+                        f.Missiles = Air.A2aCount(f.Load) * f.N; f.Arm = Air.ArmCount(f.Load) * f.N;
+                    }
+                }
                 return null;
             case "me": W.Me = ((string?)j["Name"] ?? "").Trim(); return null;
             case "newpilot":                                            // Einzelspieler: Pilot in den Ruhestand, nächster Einsatz = neuer Pilot
