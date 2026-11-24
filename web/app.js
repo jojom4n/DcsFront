@@ -1075,7 +1075,7 @@ const crew = f => (f.Crew || 'P').padEnd(f.N, 'K').slice(0, f.N);
 const pilotSeg = f => `<span class="seg" title="humans in this flight – no AI (aircraft taken from the squadron)">`
   + [1, 2, 3, 4].map(n => n === 1
     ? `<button disabled style="opacity:.4" title="1 human = single player">1</button>`
-    : `<button data-act="pilots" data-v="${n}" class="${pilots(f) === n ? 'on' : ''}">${n}</button>`).join('') + `</span>`;
+    : `<button data-act="pilotn" data-v="${n}" class="${pilots(f) === n ? 'on' : ''}">${n}</button>`).join('') + `</span>`;
 const pilots = f => { const p = [...crew(f)].filter(c => c === 'P').length; return p === 1 || (p >= 2 && p === f.N) ? p : 0; };
 
 /// Eigener Flug: Kopf, Start/TOT, Wegpunkte, Prüfung, Fliegen.
@@ -1326,7 +1326,7 @@ const ACT = {
   myflt: () => { st.ftab = 'plan'; openWin('flug'); },
   ftab: d => { st.ftab = d.v; openWin('flug'); },
   oclear: () => { for (const k in of) of[k] = ''; store('of', of); render(); },
-  pilots: d => run(() => api('flight', { Flight: W.pf.Id, Pilots: +d.v })),
+  pilotn: d => run(() => api('flight', { Flight: W.pf.Id, Pilots: +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
   perf: d => run(() => api('perf', { Perf: +d.v })),
   offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); sel = { t: 'f', id: r.Id }; st.cur = r.Id; st.ftab = 'plan'; openWin('flug'); }),
