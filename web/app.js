@@ -1228,7 +1228,7 @@ function screen() {
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${cur ? 'disabled' : ''}><b>Load save</b><span>${cur ? 'pick an older save on the right' : esc(sv.File)}</span></button>
       <div class="menu-foot">Campaign running · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DCS-Kampagne\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Kampagne</div></div>
-      <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.File)}</b><span>${x.Current ? 'current war' : 'archive'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span>${x.Current ? '<span></span>' : `<span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" title="Delete this save">✕</button></span>`}</div>`).join('')}</div></div>
+      <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.File)}</b><span>${x.Current ? 'current war' : 'archive'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this save">✕</button></span></div>`).join('')}</div></div>
       ${cur ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideDe(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
         <span>Front</span><span>${mineK} of ${keys.length} key towns held</span>${W.Over ? `<span>Result</span><span class="warn">${esc(W.Over)}</span>` : ''}
@@ -1293,7 +1293,11 @@ const ACT = {
   save: d => { saveSel = +d.i; render(); },
   loadsel: () => dlg(`<div class="card-h">Load save?</div><div class="nc-b"><p><b class="mono">${esc(saves[saveSel].File)}</b></p><p>The current war is archived and can be loaded again later.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
   loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // Schauplatz kann wechseln: Straßennetz, Karte neu
-  delsave: d => confirm(`Delete ${d.file}? The current war is not affected.`) && run(() => api('delete', { File: d.file }).then(getSaves)),
+  delsave: d => {
+    const cur = d.cur === '1';
+    if (!confirm(cur ? 'Delete the current war? This cannot be undone. A new default war (Caucasus, day 1) will start.' : `Delete ${d.file}? The current war is not affected.`)) return;
+    run(async () => { await api('delete', { File: d.file }); if (cur) location.reload(); else getSaves(); });
+  },
   newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: S.Supercarrier ? 'CVN_75' : 'Stennis', Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },
   ncv: d => { newc.cv = d.v; render(); },
   nset: d => { newc.set = d.v; newc.sq = null; render(); },

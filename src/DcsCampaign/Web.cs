@@ -42,8 +42,7 @@ static class Web
             return 1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SaveFile)!);
-        W = Load() ?? Scenario.Create(Theater.Get("Caucasus"), Environment.TickCount & 0xffff);
-        W.Speed = 0;
+        W = Load() ?? Fresh();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
@@ -81,6 +80,9 @@ static class Web
 
     /// Laufender Krieg bleibt im Archiv (vor „Neu“ und „Laden“)
     static void Archive() { if (File.Exists(SaveFile)) File.Copy(SaveFile, Path.Combine(Path.GetDirectoryName(SaveFile)!, $"kampagne-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), true); }
+
+    /// Kein Spielstand: neuer Krieg im Standard-Schauplatz, wie frisch gestartet
+    static World Fresh() { var w = Scenario.Create(Theater.Get("Caucasus"), Environment.TickCount & 0xffff); w.Speed = 0; return w; }
 
     /// Uhrtempo für Uhr und Karte: DCS-Mission 0 (Bridge treibt, Karte rechnet mit 1×), Vorspulen 1024×, sonst gewählt
     static double Rate(World w) => w.Mission != "" ? 0 : skip > w.Time ? 1024 : w.Speed;
@@ -198,9 +200,9 @@ static class Web
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
-                if (f == SaveFile) throw new ArgumentException("The current save cannot be deleted – load another save instead");
                 if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
-                File.Delete(f); return null;
+                if (f == SaveFile) { File.Delete(f); W = Fresh(); Save(); }   // laufender Krieg: weg, neuer Standard-Krieg wie frisch gestartet
+                else File.Delete(f); return null;
             }
             case "new":
             {
