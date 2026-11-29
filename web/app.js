@@ -97,7 +97,7 @@ function load() {
   loading = (async () => {
     try { W = await api('state'); }
     catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsCampaign.exe running?'); return; }
-    try { W.at = performance.now(); index(); render(); }
+    try { W.at = performance.now(); if (!W.Nowar) index(); render(); }
     catch (e) { console.error(e); toast('Display error: ' + e.message); }    // nicht als „No connection“ tarnen
   })().finally(() => loading = null);
   return loading;
@@ -171,7 +171,7 @@ function loadSat() { if (sat) return; sat = new Image(); sat.onload = () => { co
 
 function draw() {
   const w = cw(), h = ch(), r = devicePixelRatio || 1;
-  if (!W || !w || !h) return;
+  if (!W || W.Nowar || !w || !h) return;
   if (!V) fit();
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
   const g = ctx;
@@ -649,14 +649,15 @@ addEventListener('resize', () => { redraw(); if (W) render(); });
 
 function render() {
   if (!W) return;
-  if (W.You) st.screen = 'map';                                             // Mitspieler: kein Hauptmenü
+  if (W.Nowar) st.screen = 'menu';                                          // keine Kampagne: immer Hauptmenü
+  else if (W.You) st.screen = 'map';                                        // Mitspieler: kein Hauptmenü
   const onMap = st.screen === 'map';
   screen();
   for (const s of ['#top', '#rail', '#wins']) $(s).style.display = onMap ? '' : 'none';
   if (onMap) { topbar(); dock(); layers(); wins(); } else $('#layers').hidden = true;
   info();
   $('#over').hidden = !(W.Over || W.Truce) || !onMap;
-  $('#over').innerHTML = W.Over ? esc(W.Over) : `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>`;
+  $('#over').innerHTML = W.Over ? esc(W.Over) : W.Truce ? `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>` : '';
   redraw();
 }
 
@@ -1219,23 +1220,25 @@ const DIFF = [['Air', 'Air', PCT], ['Ground', 'Ground', PCT], ['Sam', 'Air defen
 function screen() {
   const el = $('#screen');
   if (st.screen === 'map') return put(el, '');
-  const d = Math.floor((now() - T(W.Start)) / 864e5) + 1, c = W.Cmd;
+  const hasWar = !W.Nowar;
+  const d = hasWar ? Math.floor((now() - T(W.Start)) / 864e5) + 1 : 0, c = hasWar ? W.Cmd : null;
   if (st.screen === 'menu') {
-    const sv = saves[saveSel], cur = !sv || sv.Current, keys = S.Nodes.filter(n => n.Key === n.Id);
-    const mineK = keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length, sq = W.Sqns.filter(own);
+    const sv = saves[saveSel], hasArch = saves.some(x => !x.Current), canLoad = hasArch && !(sv && sv.Current), keys = S.Nodes.filter(n => n.Key === n.Id);
+    const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
     return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">Warclock</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
-      <button class="mi primary" data-act="cont"><b>Continue</b><span>Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideDe(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}</span></button>
+      <button class="mi primary" data-act="cont" ${hasWar ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideDe(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
-      <button class="mi" data-act="loadsel" ${cur ? 'disabled' : ''}><b>Load save</b><span>${cur ? 'pick an older save on the right' : esc(sv.File)}</span></button>
-      <div class="menu-foot">Campaign running · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DCS-Kampagne\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Kampagne</div></div>
+      <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
+      <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DCS-Kampagne\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Kampagne</div></div>
       <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.File)}</b><span>${x.Current ? 'current war' : 'archive'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this save">✕</button></span></div>`).join('')}</div></div>
-      ${cur ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
+      ${hasWar ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideDe(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
         <span>Front</span><span>${mineK} of ${keys.length} key towns held</span>${W.Over ? `<span>Result</span><span class="warn">${esc(W.Over)}</span>` : ''}
         <span>Force ratio</span><span>${ratioSvg(W.History)}</span>
         <span>Own forces</span><span>${W.Units.filter(own).length} ground units · ${sq.reduce((a, q) => a + q.Ac, 0)} aircraft ready</span><span>Losses</span><span>${sq.reduce((a, q) => a + q.Lost, 0)} aircraft</span>
         <span>Latest reports</span><span>${W.Events.slice(-3).reverse().map(e => `<span class="mono dim">${hm(e.T)}</span> ${esc(e.Text)}`).join('<br>')}</span></div></div>`
-        : '<div class="card"><div class="card-h">Archived war</div><div class="sdet"><span>Load</span><span>The current war is archived in the process – nothing is lost.</span></div></div>'}
+        : hasArch ? '<div class="card"><div class="card-h">Archived war</div><div class="sdet"><span>Load</span><span>Pick a campaign in the list and load it.</span></div></div>'
+        : '<div class="card"><div class="card-h">No campaign</div><div class="sdet"><span>Status</span><span>No campaign is running.</span><span>Next</span><span>Start a new campaign or load a saved one.</span></div></div>'}
       </div></div>`);
   }
   const n = newc, steps = ['Theatre', 'Options', 'Air forces', 'Begin'], set = S.Setups.find(x => x.Id === n.set) || S.Setups[0];
@@ -1256,7 +1259,7 @@ function screen() {
       + `<p class="note">Choose the aircraft each side flies – swap in the modules you own. A new type flies its usual roles; new squadrons are based automatically.</p>`;
   }
   if (n.step === 3) b = `<div class="sdet" style="padding:0"><span>Theatre</span><span>${esc(set.Name)}</span><span>Side</span><span class="${n.side}">${n.side === 'Blue' ? esc(set.BlueText) : esc(set.RedText) + ' (commander only)'}</span><span>Fog of war</span><span>${n.fog ? 'on' : 'off'}</span>${set.Cv ? `<span>Aircraft carrier</span><span>${CVS.find(c => c[0] === n.cv)[1]}</span>` : ''}<span>Difficulty</span><span>${DIFF.map(([k, t, o]) => `${t} ${o.find(x => x[0] === n[k])[1]}`).join(' · ')}</span><span>Air forces</span><span>${['Blue', 'Red'].map(s => `${s} ${(n.sq || set.Sqns).filter(q => q.Side === s).length} squadrons`).join(' · ')}</span><span>Seed</span><span class="mono">${esc(n.seed) || 'random'}</span></div>`
-    + `<p class="note warn" style="margin-top:14px">The current war (day ${d}) is archived (saves\\kampagne-DATE.json) and can be restored via “Load save”.</p>`;
+    + (hasWar ? `<p class="note warn" style="margin-top:14px">The current war (day ${d}) is archived (saves\\kampagne-DATE.json) and can be restored via “Load save”.</p>` : '<p class="note warn" style="margin-top:14px">No campaign is running – this starts a fresh one.</p>');
   put(el, `<div class="scr newc"><div class="card nc"><div class="card-h">New campaign<span class="steps">${steps.map((s, i) => `<span class="${i === n.step ? 'on' : ''}">${i + 1} ${s}</span>`).join('')}</span></div><div class="nc-b">${b}</div>
     <div class="nc-f"><button data-act="ncancel">Cancel</button><span class="grow"></span>${n.step ? '<button data-act="nback">Back</button>' : ''}${n.step < 3 ? '<button class="on" data-act="nnext">Next</button>' : '<button class="go" data-act="ngo">Start the war</button>'}</div></div></div>`);
 }
@@ -1295,7 +1298,7 @@ const ACT = {
   loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // Schauplatz kann wechseln: Straßennetz, Karte neu
   delsave: d => {
     const cur = d.cur === '1';
-    if (!confirm(cur ? 'Delete the current war? This cannot be undone. A new default war (Caucasus, day 1) will start.' : `Delete ${d.file}? The current war is not affected.`)) return;
+    if (!confirm(cur ? 'Delete the current war? This cannot be undone – no campaign will be running afterwards. You can start a new campaign or load a saved one.' : `Delete ${d.file}? The current war is not affected.`)) return;
     run(async () => { await api('delete', { File: d.file }); if (cur) location.reload(); else getSaves(); });
   },
   newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: S.Supercarrier ? 'CVN_75' : 'Stennis', Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },

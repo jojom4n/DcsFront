@@ -16,6 +16,7 @@ static class Web
     static double acc;
     static DateTime skip;                       // „+1 h“: mit 1024× hinspulen statt springen (Karte bleibt flüssig)
     public static string SaveFile => Path.Combine(Program.Dir, "saves", "kampagne.json");
+    static readonly byte[] Blank = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");   // transparente 1×1 px: Hintergrund, wenn keine Kampagne läuft
     static readonly string WebDir = Path.Combine(AppContext.BaseDirectory, "web");
     public static readonly int[] Speeds = [0, 1, 2, 4, 8, 16, 32, 64, 256, 1024];
     static int Port, Lan;                       // Lan: Port für Mitspieler im Netz (0 = nicht eingeladen)
@@ -42,7 +43,7 @@ static class Web
             return 1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SaveFile)!);
-        W = Load() ?? Fresh();
+        W = Load();
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
@@ -71,6 +72,7 @@ static class Web
 
     public static void Save()
     {
+        if (W == null) return;
         var tmp = SaveFile + ".tmp";
         File.WriteAllText(tmp, W.ToJson());
         if (File.Exists(SaveFile)) File.Copy(SaveFile, SaveFile + ".bak", true);
@@ -80,9 +82,6 @@ static class Web
 
     /// Laufender Krieg bleibt im Archiv (vor „Neu“ und „Laden“)
     static void Archive() { if (File.Exists(SaveFile)) File.Copy(SaveFile, Path.Combine(Path.GetDirectoryName(SaveFile)!, $"kampagne-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), true); }
-
-    /// Kein Spielstand: neuer Krieg im Standard-Schauplatz, wie frisch gestartet
-    static World Fresh() { var w = Scenario.Create(Theater.Get("Caucasus"), Environment.TickCount & 0xffff); w.Speed = 0; return w; }
 
     /// Uhrtempo für Uhr und Karte: DCS-Mission 0 (Bridge treibt, Karte rechnet mit 1×), Vorspulen 1024×, sonst gewählt
     static double Rate(World w) => w.Mission != "" ? 0 : skip > w.Time ? 1024 : w.Speed;
@@ -98,6 +97,7 @@ static class Web
             last = now;
             lock (L)
             {
+                if (W == null) continue;
                 double speed = Rate(W);                                  // während einer DCS-Mission treibt Bridge die Uhr (DCS-Zeit)
                 acc += dt * speed;
                 for (int n = 0; acc >= 60 && n < 300; n++) { Sim.Advance(W, W.Time.AddMinutes(1)); acc -= 60; }
@@ -131,8 +131,8 @@ static class Web
                 lock (L) json = World.J(Api(path[5..], j, c.Request.QueryString, you) ?? new { ok = true });
                 Send(res, "application/json", Encoding.UTF8.GetBytes(json));
             }
-            else if (path == "/bg/relief.png") Send(res, "image/png", W.Th.Relief);
-            else if (path == "/bg/sat.png") Send(res, "image/png", W.Th.Satellite);
+            else if (path == "/bg/relief.png") Send(res, "image/png", W?.Th.Relief ?? Blank);
+            else if (path == "/bg/sat.png") Send(res, "image/png", W?.Th.Satellite ?? Blank);
             else
             {
                 var f = Path.GetFullPath(Path.Combine(WebDir, path == "/" ? "index.html" : path.TrimStart('/')));
@@ -168,6 +168,7 @@ static class Web
 
     internal static object? Api(string p, JsonNode j, System.Collections.Specialized.NameValueCollection q, string? you = null)
     {
+        if (W == null && p is not ("static" or "state" or "saves" or "load" or "delete" or "new")) throw new ArgumentException("No campaign running");   // keine Kampagne: nur Menü-Endpunkte
         if (you != null)                                                // Mitspieler: nur eigene Flüge nehmen und planen, alles andere macht der Host
         {
             Online[you] = DateTime.UtcNow;
@@ -201,8 +202,12 @@ static class Web
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
                 if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
-                if (f == SaveFile) { File.Delete(f); W = Fresh(); Save(); }   // laufender Krieg: weg, neuer Standard-Krieg wie frisch gestartet
-                else File.Delete(f); return null;
+                if (f == SaveFile)
+                {
+                    foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".kaputt" }) if (File.Exists(e)) File.Delete(e);   // alle Spuren: die .bak darf den Krieg nicht auferstehen lassen
+                    W = null; return null;                                        // Kampagne gelöscht: keine Kampagne in Betrieb
+                }
+                File.Delete(f); return null;
             }
             case "new":
             {
@@ -411,30 +416,52 @@ static class Web
 
     // ---------- Daten für die Oberfläche ----------
 
-    static object Static() => new
+    static object Static()
     {
-        W.Map, MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
-        Setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
-            Play = x.Sqns.Select(q => q.Type).Where(Air.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) }),
-        Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // wählbar: mit Beladungen in DCS (oder ohne Waffen)
-            .Select(kv => new { Type = kv.Key, Fly = Air.Flyable(kv.Key) }),
-        Supercarrier = Theater.Supercarrier,
-        Nodes = W.Nodes.Select(n => new { n.Id, n.Name, n.X, n.Z, n.Size, n.Key }),
-        Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
-        Axes = W.Axes.Select(a => new { a.Name, a.Keys }),
-        Bases = W.Th.Bases.Select(b => new { b.Id, b.Name, b.X, b.Z, b.RwyHdg, b.Rwy }),
-        Relief = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },
-        Sat = new { W.Th.SatBox.X0, W.Th.SatBox.Z0, W.Th.SatBox.X1, W.Th.SatBox.Z1 },
-        Speeds, Air.Phases,
-        Loads = Playable.ToDictionary(t => t, t => W.Th.Payloads.GetValueOrDefault(t, []).Select(p => new { p.Name, Pyl = p.Pylons.ToDictionary(y => y.Num, y => y.Clsid) })),
-        Stations = Playable.ToDictionary(t => t, W.Th.Stations),
-        Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, [])).SelectMany(p => p.Pylons.Select(y => y.Clsid)))
-            .Distinct().ToDictionary(id => id, id => new object[] { Theater.Wpn(id).Name, Theater.Wpn(id).N }),
-        Tanks = Playable.ToDictionary(t => t, t => { var k = Miz.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
-        Cmds = Miz.CmdsProgs,
-        Parts = Scenario.Parts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(p => p.Name)),
-        Variants = Playable.ToDictionary(t => t, t => Air.Variants(W.Th, t)),
-    };
+        var setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
+            Play = x.Sqns.Select(q => q.Type).Where(Air.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
+        if (W == null) return new   // keine Kampagne: nur Katalog für das Menü, keine Kriegsdaten
+        {
+            Map = "", MapName = "", Scen = "", Setup = "",
+            Setups = setups,
+            Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Distinct().Select(t => new { Type = t, Fly = Air.Flyable(t) }),
+            Supercarrier = Theater.Supercarrier,
+            Nodes = Array.Empty<object>(), Edges = Array.Empty<object>(), Axes = Array.Empty<object>(), Bases = Array.Empty<object>(),
+            Relief = new { X0 = 0, Z0 = 0, X1 = 0, Z1 = 0 },
+            Sat = new { X0 = 0, Z0 = 0, X1 = 0, Z1 = 0 },
+            Speeds, Air.Phases,
+            Loads = new Dictionary<string, List<object>>(),
+            Stations = new Dictionary<string, Dictionary<int, string>>(),
+            Wpn = new Dictionary<string, object[]>(),
+            Tanks = new Dictionary<string, object>(),
+            Cmds = Miz.CmdsProgs,
+            Parts = new Dictionary<string, List<string>>(),
+            Variants = new Dictionary<string, List<string>>(),
+        };
+        return new
+        {
+            W.Map, MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
+            Setups = setups,
+            Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // wählbar: mit Beladungen in DCS (oder ohne Waffen)
+                .Select(kv => new { Type = kv.Key, Fly = Air.Flyable(kv.Key) }),
+            Supercarrier = Theater.Supercarrier,
+            Nodes = W.Nodes.Select(n => new { n.Id, n.Name, n.X, n.Z, n.Size, n.Key }),
+            Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
+            Axes = W.Axes.Select(a => new { a.Name, a.Keys }),
+            Bases = W.Th.Bases.Select(b => new { b.Id, b.Name, b.X, b.Z, b.RwyHdg, b.Rwy }),
+            Relief = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },
+            Sat = new { W.Th.SatBox.X0, W.Th.SatBox.Z0, W.Th.SatBox.X1, W.Th.SatBox.Z1 },
+            Speeds, Air.Phases,
+            Loads = Playable.ToDictionary(t => t, t => W.Th.Payloads.GetValueOrDefault(t, []).Select(p => new { p.Name, Pyl = p.Pylons.ToDictionary(y => y.Num, y => y.Clsid) })),
+            Stations = Playable.ToDictionary(t => t, W.Th.Stations),
+            Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, []).SelectMany(p => p.Pylons.Select(y => y.Clsid))))
+                .Distinct().ToDictionary(id => id, id => new object[] { Theater.Wpn(id).Name, Theater.Wpn(id).N }),
+            Tanks = Playable.ToDictionary(t => t, t => { var k = Miz.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
+            Cmds = Miz.CmdsProgs,
+            Parts = Scenario.Parts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(p => p.Name)),
+            Variants = Playable.ToDictionary(t => t, t => Air.Variants(W.Th, t)),
+        };
+    }
     static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Air.Flyable).SelectMany(t => Air.Variants(W.Th, t)).Distinct();   // alle Muster mit Cockpit in dieser Kampagne (Neu/Laden lädt die Seite neu)
 
     /// Lagebild der Spielerseite: eigene Kräfte vollständig, Gegner nur soweit aufgeklärt.
@@ -486,6 +513,7 @@ static class Web
 
     static object View(string? you = null)
     {
+        if (W == null) return new { Nowar = true, You = you ?? "" };
         var w = W; var me = w.Player; var know = w.Intel(me);
         bool Mine(Side s) => s == me || !w.Fog;
         Sight? K(string k) => know.GetValueOrDefault(k);
