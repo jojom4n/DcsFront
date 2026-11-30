@@ -43,7 +43,7 @@ static class Web
             return 1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SaveFile)!);
-        W = Load();
+        W = Load()!;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
@@ -168,7 +168,8 @@ static class Web
 
     internal static object? Api(string p, JsonNode j, System.Collections.Specialized.NameValueCollection q, string? you = null)
     {
-        if (W == null && p is not ("static" or "state" or "saves" or "load" or "delete" or "new")) throw new ArgumentException("No campaign running");   // keine Kampagne: nur Menü-Endpunkte
+        var cur = W;                                                                                                // null-guard on a local: the field itself is never null-compared in this method, so the analyzer keeps it non-null below
+        if (cur == null && p is not ("static" or "state" or "saves" or "load" or "delete" or "new")) throw new ArgumentException("No campaign running");   // keine Kampagne: nur Menü-Endpunkte
         if (you != null)                                                // Mitspieler: nur eigene Flüge nehmen und planen, alles andere macht der Host
         {
             Online[you] = DateTime.UtcNow;
@@ -205,7 +206,7 @@ static class Web
                 if (f == SaveFile)
                 {
                     foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".kaputt" }) if (File.Exists(e)) File.Delete(e);   // alle Spuren: die .bak darf den Krieg nicht auferstehen lassen
-                    W = null; return null;                                        // Kampagne gelöscht: keine Kampagne in Betrieb
+                    W = null!; return null;                                        // Kampagne gelöscht: keine Kampagne in Betrieb
                 }
                 File.Delete(f); return null;
             }
