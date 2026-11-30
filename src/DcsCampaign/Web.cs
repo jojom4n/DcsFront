@@ -189,7 +189,7 @@ static class Web
                     .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = f == SaveFile });
             case "load":
             {
-                if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
+                if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
                 if (f == SaveFile) return null;
                 if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
@@ -199,7 +199,7 @@ static class Web
             }
             case "delete":
             {
-                if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
+                if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
                 if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
                 if (f == SaveFile)

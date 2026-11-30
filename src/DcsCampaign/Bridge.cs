@@ -55,7 +55,7 @@ static class Bridge
         while (true)
         {
             Thread.Sleep(1000);
-            try { lock (Web.L) Poll(Web.W); }
+            try { lock (Web.L) { var w = Web.W; if (w != null) Poll(w); } }                     // keine Kampagne: nichts zu lesen
             catch (Exception e) { Console.WriteLine("dcs.log: " + e.Message); }
         }
     }) { IsBackground = true }.Start();
