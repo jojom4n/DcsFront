@@ -76,10 +76,10 @@ public sealed class Theater
             var f = l.Split(';');
             t.Bases.Add(new Base(int.Parse(f[0]), f[1], D(f[2]), D(f[3]), D(f[4]), D(f[5]), f[6].Trim()));
         }
-        // Parkplätze (und genaue Platzpositionen): selbst aus einer Kampagnenmission mitgeschrieben, sonst aus der DCS-ATC, falls dieselbe Karte
-        _ = t.ReadAirfields(AirfieldFile(map)) || t.LearnAirfields();
+        // Parking spots and exact airfield positions: from our own Airfields-<map>.txt data file, if one exists.
+        t.ReadAirfields(AirfieldFile(map));
         foreach (var ty in Air.Perfs.Keys) t.Payloads[ty] = t.LoadPayloads(ty);
-        var radio = Path.Combine(terr, "Radio.lua");   // Platzfrequenzen wie in der DCS-ATC: UHF, sonst VHF (Golf)
+        var radio = Path.Combine(terr, "Radio.lua");   // ground frequencies as in DCS: UHF, otherwise VHF (Gulf)
         if (File.Exists(radio))
             foreach (var block in File.ReadAllText(radio).Split("radioId").Skip(1))
                 if (Regex.Match(block, @"^\s*=\s*'airfield(\d+)_0'") is { Success: true } rid
@@ -96,17 +96,9 @@ public sealed class Theater
 
     public static string AirfieldFile(string map) => Path.Combine(Program.Dir, $"Airfields-{map}.txt");
 
-    /// Plätze aus der DCS-ATC übernehmen (sie schreibt sie in jeder Mission für die laufende Karte) und für später aufheben.
-    public bool LearnAirfields()
-    {
-        var atc = Path.Combine(Path.GetTempPath(), "DcsAtc-Airfields.txt");
-        if (!ReadAirfields(atc)) return false;
-        try { Directory.CreateDirectory(Program.Dir); File.Copy(atc, AirfieldFile(Map.Id), true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        return true;
-    }
     static double[] Nums(string s) => Regex.Matches(s, @"-?\d+\.\d+").Select(x => D(x.Value)).ToArray();
 
-    /// Flugplätze im Format der DCS-ATC (M;Karte / A;Name;x;z;Höhe;Id;Seite / P;x;z;Nummer;Typ). Nur, wenn die Karte passt (alte Dateien ohne M: Kaukasus).
+    /// Airfields of our own data file (M;map / A;name;x;z;elev;id;side / P;x;z;num;type). Only used when the map matches (old files without M: Caucasus).
     public bool ReadAirfields(string file)
     {
         if (!File.Exists(file)) return false;
@@ -292,7 +284,7 @@ public sealed class Theater
 32;Beslan;-148472.4;842251.8;524;94;10/28
 """;
 
-    // Golf: Positionen aus Funkfeuern/ILS genähert, Pistenkurse grob; genaue Positionen und Parkplätze schreibt die erste Kampagnenmission mit (Airfields-PersianGulf.txt)
+    // Gulf: positions approximated from ILS beacons, runway headings rough; exact positions and parking spots only from an Airfields-PersianGulf.txt data file
     const string GulfBases = """
 1;Abu Musa Island;-31252;-122339;5;80;08/26
 2;Bandar Abbas Intl;112100;12300;6;28;03/21

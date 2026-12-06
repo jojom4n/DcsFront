@@ -114,7 +114,6 @@ Erweitert den vorhandenen 5-s-IADS-Takt.
 3. **Fallback für MP-Clients und für den Fall, dass der Export nichts liefert:**
    - F10 → Campaign → „ECM: on/off“ je Spieler, Standard aus.
    - Schalten nur in der Luft. Kurze Meldung „ECM transmitting / standby“.
-   - Später optional über den DCS-ATC-Client: Schnittstellen-Idee in `ATC-SCHNITTSTELLE.md`, DCS-ATC-Dateien bleiben unberührt.
 4. **Wirkung wie oben (SPJ).**
    - Feuerleitradare sehen den Spieler erst innerhalb von `R_bt`.
    - Raketen im Flug können den Lock verlieren.

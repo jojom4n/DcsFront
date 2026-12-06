@@ -16,7 +16,7 @@ The war keeps running whether you fly or not. You pick a flight from the ATO, Wa
 - **Theaters.** Caucasus (Russia attacks Georgia, NATO supports from the air) and the Persian Gulf (amphibious landing in the Northern Emirates, Iran outside Dubai, Tanker War).
 - **Your order of battle.** Choose which aircraft each nation flies when you start a campaign, including F-14A / F-14B / F-14B(U), carriers (Supercarrier or Stennis) and the start time of the war.
 - **Multiplayer.** Other players plan their own flights in their browser over the network; the optional server hook locks slots and loads the next mission by itself.
-- **Optional extras.** [Splash Damage script](https://www.digitalcombatsimulator.com/en/files/3344761/) (Stevey666) for realistic blast effects, and [DCS-ATC](https://github.com/Iceman1991/DCS-ATC-Release) for voice ATC, AWACS and JTAC/FAC(A) on CAS missions.
+- **Optional extras.** [Splash Damage script](https://www.digitalcombatsimulator.com/en/files/3344761/) (Stevey666) for realistic blast effects.
 
 ## Requirements
 

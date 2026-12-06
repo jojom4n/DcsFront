@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 namespace DcsCampaign;
 
 /// Jede weitere installierte DCS-Karte (Syrien, Sinai, Kola, Afghanistan, Irak, …) ohne handgemachte Startlage:
-/// Projektion aus den Funkfeuern gerechnet (Beacons.lua hat x/z und Lat/Lon), Plätze aus Funkfeuern und Funk (genaue Namen, Lage und
-/// Parkplätze lernt die Kampagne aus der DCS-ATC), Städte und Höhen wie bei jeder Karte. Dazu eine erzeugte Startlage:
+/// Projektion aus den Funkfeuern gerechnet (Beacons.lua hat x/z und Lat/Lon), Plätze aus Funkfeuern und Funk (genaue Namen und Lage),
+/// Städte und Höhen wie bei jeder Karte. Dazu eine erzeugte Startlage:
 /// Front quer durch die Mitte der Plätze, Rot greift auf bis zu drei Achsen an, Ziele und Staffeln an den größten Orten bzw. Plätzen.
 // ponytail: Startlage nach Schema (gerade Front, Russland gegen NATO); handgemachte Startlagen wie Kaukasus/Golf bei Bedarf je Karte nachziehen.
 static class Auto

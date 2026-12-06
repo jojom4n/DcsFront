@@ -1,5 +1,5 @@
 -- DCS-Kampagne (Hook, optional): reicht Live-Befehle der App in die laufende Kampagnenmission – neue Flüge, Verbände, Konvois, Entfernen.
--- Ort: Saved Games\DCS\Scripts\Hooks (wie DCS-ATC und SRS), keine Änderung an DCS-Dateien. Die App legt Lua-Befehle als
+-- Ort: Saved Games\DCS\Scripts\Hooks (wie SRS), keine Änderung an DCS-Dateien. Die App legt Lua-Befehle als
 -- %TMP%\DcsCampaign-Cmd\*.lua ab; der Hook führt sie per net.dostring_in('mission', 'a_do_script(...)') im Missionsskript aus und löscht sie.
 -- Ohne Kampagnenmission passiert nichts (jeder Befehl prüft das Token der Mission).
 -- Mehrspieler: load.miz enthält den Pfad der neuen Kampagnenmission – der Server lädt sie (net.load_mission).
