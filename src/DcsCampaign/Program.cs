@@ -114,6 +114,8 @@ static class Program
         var w = Scenario.Create(th, 1);
         Console.WriteLine($"       Aufbau {sw.ElapsedMilliseconds} ms: {w.Nodes.Count} Orte, {w.Edges.Count(e => !e.Rail)} Wege, {w.Edges.Count(e => e.Rail)} Gleisstrecken, {w.Objs.Count} Objekte, {w.Units.Count} Verbände, {w.Sqns.Count} Staffeln");
         Check(w.Axes.All(a => a.Keys.Count >= 4 && Sim.Front(w, a) != null), "Achsen mit Front");
+        var seaObjs = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && th.Sea(o.X, o.Z)).Select(o => o.Name).ToList();
+        Check(seaObjs.Count == 0, "Keine Objekte im Meer " + string.Join(", ", seaObjs));   // Brücken überspannen Flüsse, Flugplätze kommen aus DCS
         var cut = w.Objs.Where(o => o.Node >= 0 && o.Kind is OK.Depot or OK.Airbase or OK.Factory or OK.Port)
             .Where(o => !w.Objs.Any(d => d.Side == o.Side && d.Name.StartsWith("Army") && Sim.Path(w, d.Node, o.Node, o.Side, true) != null)).Select(o => o.Name).ToList();
         Check(cut.Count == 0, "Nachschubnetz zusammenhängend " + string.Join(", ", cut));
@@ -866,6 +868,8 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
                 .Select(o => (o.Name, Over: o.Range - w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Select(n => Geo.Dist(n.X, n.Z, o.X, o.Z)).DefaultIfEmpty(1e9).Min()))
                 .Where(t => t.Over > 0).Select(t => $"{t.Name} +{t.Over / 1000:0} km").ToList();
             check(near.Count == 0, $"{set.Name}: SAMs nicht an der Grenze {string.Join(", ", near)}");
+            var sea = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && Theater.Get(set.Map).Sea(o.X, o.Z)).Select(o => o.Name).ToList();
+            check(sea.Count == 0, $"{set.Name}: keine Objekte im Meer {string.Join(", ", sea)}");
         }
     }
 

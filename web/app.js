@@ -53,15 +53,18 @@ const rt = f => pending && pending.id === f.Id ? pending.r : f.Route;
 const store = (k, v) => { try { localStorage.setItem('dcscamp.' + k, JSON.stringify(v)); } catch { } };
 const recall = k => { try { return JSON.parse(localStorage.getItem('dcscamp.' + k)); } catch { return null; } };
 
-const cv = $('#map'), ctx = cv.getContext('2d');
-let S, W, relief, sat, sea, terr, terrKey = '', V, HB = [];   // HB: zuletzt gezeichnete Symbole [Art, Id, x, y] für Klicks
+const ov = $('#ov'), ctx = ov.getContext('2d'), mapEl = $('#map');
+let S, W, sea, terr, terrKey = '', map, zFit, bnd, netOn = true, tileErrs = [], panning = false, clickGuard = false, HB = [];   // HB: zuletzt gezeichnete Symbole [Art, Id, x, y] für Klicks
 let sel = null, down = false, drag = null, pending = null, loading = null, evKind = '', tplus = 0;
 let spdOpen = false, atoPlay = false, repOpen = false, saves = [], saveSel = 0;
 let assess = { id: 0, key: '', lines: [], busy: false };
+let CNAT = null;   // web/countries.geojson: name anchor per country (centroid of its largest ring)
 let newc = { step: 0, set: 'kaukasus', side: 'Blue', fog: true, seed: '' };
 const open = new Set(), form = { task: '', sqn: '' };
 const st = Object.assign({ screen: 'menu', layOpen: false, run: 16, wins: {} }, recall('st') || {});
-const lay = Object.assign({ terr: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000 }, recall('lay') || {});
+const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000 }, recall('lay') || {});
+let ruler = { on: false, a: null, b: null, h: null };   // ruler: two clicks mark the measured line ends, h = live hover end
+let mapEntered = false;   // map was entered this page load: entry centers on the action, once
 const saveSt = () => store('st', st);
 
 const who = () => recall('who') || {};
@@ -74,7 +77,10 @@ async function api(p, body) {
   return t ? JSON.parse(t) : null;
 }
 async function run(f) { try { await f(); } catch (e) { toast(e.message); } await load(); }
-function toast(m, ok) { const t = $('#toast'); t.textContent = m; t.className = ok ? 'ok' : ''; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, ok ? 3500 : 7000); }
+function toast(m, ok, sticky) { const t = $('#toast'); t.textContent = m; t.className = ok ? 'ok' : ''; t.hidden = false; clearTimeout(toast.h); if (!sticky) toast.h = setTimeout(() => t.hidden = true, ok ? 3500 : 7000); }
+/// Fataler Fehler bleibt sichtbar (schwarzer Bildschirm ohne Meldung wäre schlimmer): ungefangene Exceptions + Rejections
+addEventListener('error', e => { if (e.error) toast('Error: ' + e.error.message + (e.error.stack ? ' · ' + e.error.stack.split('\n')[1].replace(/^\s*at\s+/, '') : ''), false, true); });
+addEventListener('unhandledrejection', e => { const r = e.reason, s = r?.stack?.split('\n')[1]?.replace(/^\s*at\s+/, ''); toast('Error: ' + (r?.message || r) + (s ? ' · ' + s : ''), false, true); });
 function dlg(h) { const d = $('#dlg'); d.innerHTML = `<div class="card">${h}</div>`; d.hidden = false; }
 const dlgClose = () => { $('#dlg').hidden = true; };
 /// Mitspieler: Name + Code des Hosts (steht im Einladungslink)
@@ -121,69 +127,158 @@ function item(s) {
 
 // ---------- Karte ----------
 
-const cw = () => cv.clientWidth, ch = () => cv.clientHeight;
-const px = z => (z - V.cz) * V.s + cw() / 2;
-const py = x => (V.cx - x) * V.s + ch() / 2;
-const mz = X => (X - cw() / 2) / V.s + V.cz;
-const mx = Y => V.cx - (Y - ch() / 2) / V.s;
+const cw = () => ov.clientWidth, ch = () => ov.clientHeight;   // D2R kommt aus geo.js
+const pt = (x, z) => { const [la, lo] = toLL(x, z, S.Map); const p = map.project([lo, la]); return [p.x, p.y]; };   // DCS-Meter -> Container-Pixel (MapLibre will [lng, lat])
+const inv = (X, Y) => { const l = map.unproject([X, Y]); return toXZ(l.lat, l.lng, S.Map); };   // Container-Pixel -> [x, z]
+const mpp = () => 78271.51696 * Math.cos(map.getCenter().lat * D2R) / 2 ** map.getZoom();   // Meter pro Pixel; MapLibre's world is 512·2^z px, not the 256 px tile convention
 const vis = (x, y, m = 40) => x > -m && y > -m && x < cw() + m && y < ch() + m;
-const kk = () => V.s / V.f;                                                // Zoom relativ zur ganzen Karte
+const kk = () => 2 ** (map.getZoom() - zFit);                                // Zoom relativ zur ganzen Karte
 let raf = 0;
 const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 
-/// Ganze Front zeigen – frei von Leiste links und Kopfleiste
-function fit() {
-  const xs = S.Nodes.map(n => n.X), zs = S.Nodes.map(n => n.Z);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-  const s = Math.min(Math.max(200, cw() - 160) / (z1 - z0), Math.max(200, ch() - 110) / (x1 - x0));
-  V = { s, f: s, cz: (z0 + z1) / 2 - 40 / s, cx: (x0 + x1) / 2 + 15 / s };
+/// DCS box -> MapLibre frame [[west, south], [east, north]]: the hull of the box's four corners. A TM
+/// rectangle is a curved patch on Mercator, so the hull holds a little ground the patch never painted;
+/// it is only the viewport clamp — every basemap layer is a tile of the patch itself.
+function theaterBnd(box) {
+  const c = [];
+  for (const [x, z] of [[box.X0, box.Z0], [box.X0, box.Z1], [box.X1, box.Z0], [box.X1, box.Z1]]) {
+    const p = toLL(x, z, S.Map);                                        // [lat, lon]
+    if (Number.isFinite(p[0]) && Number.isFinite(p[1])) c.push(p);
+  }
+  const lat = c.map(p => p[0]), lon = c.map(p => p[1]);
+  return [[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]];   // MapLibre: lon first
 }
-function zoom(X, Y, k) {
-  if (!V) return;
-  const z = mz(X), x = mx(Y);
-  V.s = Math.min(0.05, Math.max(V.f * 0.5, V.s * k));
-  V.cz = z - (X - cw() / 2) / V.s; V.cx = x + (Y - ch() / 2) / V.s;
-  redraw();
+/// Clip the global border dataset (web/borders.geojson, Natural Earth, public domain) to this theater's
+/// frame plus a margin: only vertex runs inside the box survive, so one file serves every map, hand-made or auto.
+function clipBorders(fc, margin) {
+  let [[w0, s0], [w1, s1]] = theaterBnd(S.Terrain);
+  w0 -= margin; s0 -= margin; w1 += margin; s1 += margin;
+  const feats = [];
+  for (const f of fc.features) {
+    const b = f.bbox;                                       // Natural Earth ships a bbox per feature: cheap reject before walking vertices
+    if (b && (b[2] < w0 || b[0] > w1 || b[3] < s0 || b[1] > s1)) continue;
+    const g = f.geometry;
+    const lines = g?.type === 'MultiLineString' ? g.coordinates : g?.type === 'LineString' ? [g.coordinates] : [];
+    const out = [];
+    for (const line of lines) {
+      let run = [];
+      for (const p of line) {
+        if (p[0] >= w0 && p[0] <= w1 && p[1] >= s0 && p[1] <= s1) run.push(p);
+        else { if (run.length > 1) out.push(run); run = []; }
+      }
+      if (run.length > 1) out.push(run);
+    }
+    if (out.length) feats.push({ type: 'Feature', properties: {}, geometry: g?.type === 'LineString' && out.length === 1 ? { type: 'LineString', coordinates: out[0] } : { type: 'MultiLineString', coordinates: out } });
+  }
+  return { type: 'FeatureCollection', features: feats };
 }
-function center(o) { if (!o || !V) return; V.cx = o.X; V.cz = o.Z; if (kk() < 1.6) V.s = V.f * 1.6; redraw(); }
+/// Lowest zoom at which b fits the window; also anchors kk() (zoom relative to the whole map).
+function fitZoom(b) {
+  const [[w0, s0], [w1, s1]] = b, lat = (s0 + s1) / 2, cos = Math.cos(lat * D2R);
+  const w = Math.max(200, innerWidth - 160), h = Math.max(200, innerHeight - 110);
+  return Math.ceil(Math.log2(2 * cos * Math.max(h * 180 / (256 * (s1 - s0)), w * 180 / (256 * (w1 - w0) * cos))));
+}
+/// One frame for every basemap: the height grid's box. All basemap layers are tiles of that box, so the
+/// viewport clamp and the zoom floor cannot drift between basemaps and no basemap shows ground another one lacks.
+function frame() {
+  bnd = theaterBnd(S.Terrain);
+  zFit = fitZoom(bnd);
+  return { bounds: bnd, minZoom: Math.max(0, S.Tiles.dem.MinZoom), maxZoom: 19 };
+}
+/// Padding of fit(): the free map area between the panels, so "whole front" centres the front between them
+function fitPad() {
+  const w = cw(), h = ch();
+  let top = 52, right = 10;
+  for (const d of document.querySelectorAll('#wins > *')) {
+    const r = d.getBoundingClientRect();
+    if (r.width > 300 && r.height > 200) { top = Math.max(top, r.top); right = Math.max(right, w - r.left); }
+  }
+  return [top, right, 10, 150];
+}
+function fit() { map.fitBounds(bnd, { padding: fitPad() }); }
+/// Entry view: centred on where the action is — the ground units — with a local span, not the theatre's
+/// middle. fitBounds (not a centre jump): at the whole-front zoom the viewport is wider than maxBounds,
+/// and MapLibre then locks the centre to the bounds' middle, so the entry zoom must sit inside the box.
+function actionFit() {
+  const us = W?.Units;
+  if (!us?.length) { fit(); return; }
+  let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9;
+  for (const u of us) { const [la, lo] = toLL(u.X, u.Z, S.Map); w0 = Math.min(w0, lo); s0 = Math.min(s0, la); w1 = Math.max(w1, lo); s1 = Math.max(s1, la); }
+  const lat = (s0 + s1) / 2, lon = (w0 + w1) / 2;
+  const hw = Math.max((w1 - w0) * 0.6, 1.2), hh = Math.max((s1 - s0) * 0.6, 0.8);   // margin, with a floor so a handful of units is not a city view
+  map.fitBounds([[lon - hw, lat - hh], [lon + hw, lat + hh]], { padding: fitPad() });
+}
+function center(o) {   // auf Zielzentrum + minimaler Zoom (wie bisher)
+  if (!o || !map) return;
+  const [la, lo] = toLL(o.X, o.Z, S.Map);
+  map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
+}
 
 /// Beschriftungen sammeln und am Ende nach Vorrang setzen; was sich überdeckt, entfällt (Vorrang ≥ 9 immer).
 let LQ = [];
-const LP = { scale: 10, wp: 9, fr: 8, ab: 6, key: 5, '': 4, thr: 3, dim: 1 };
+const LP = { scale: 10, wp: 9, fr: 8, ab: 6, cnat: 5, key: 5, '': 4, thr: 3, dim: 1 };   // country names beat unit/threat tags: on a map the country name always reads
 const LS = { '': ['500 10.5px', '#b9c0c7', FONT, .07], key: ['600 11px', C.text, FONT, .07], ab: ['600 10.5px', C.text, FONT, .07], dim: ['500 10.5px', C.faint, FONT, .07],
-  fr: ['700 11px', C.front, FONT, .12], thr: ['500 10px', COL.Red, MONO, 0], wp: ['600 10px', C.text, MONO, 0], scale: ['10px', C.dim, MONO, 0] };
-const label = (t, x, y, c = '') => LQ.push({ t: String(t).toUpperCase(), x, y, c, p: LP[c] });
+  cnat: ['700 13px', '#dfe3e7', FONT, .14], fr: ['700 11px', C.front, FONT, .12], thr: ['500 10px', COL.Red, MONO, 0], wp: ['600 10px', C.text, MONO, 0], scale: ['10px', C.dim, MONO, 0] };
+const label = (t, x, y, c = '', fs) => LQ.push({ t: String(t).toUpperCase(), x, y, c, p: LP[c], fs });
 function labels(g) {
   const done = [];
   g.lineJoin = 'round';
   for (const l of LQ.sort((a, b) => b.p - a.p)) {
     const [f, col, fam, ls] = LS[l.c];
-    g.font = `${f} ${fam}`; g.letterSpacing = ls + 'em';
-    const r = [l.x - 2, l.y - 11, l.x + g.measureText(l.t).width + 2, l.y + 3];
+    g.font = `${l.fs ? f.replace(/[\d.]+px/, l.fs + 'px') : f} ${fam}`; g.letterSpacing = (ls * (l.fs ? l.fs / 13 : 1)) + 'em';
+    const tw = g.measureText(l.t).width, ctr = l.c === 'cnat', x0 = ctr ? l.x - tw / 2 : l.x;
+    const r = [x0 - 2, l.y - 11, x0 + tw + 2, l.y + 3];
     if (l.p < 9 && done.some(d => r[0] < d[2] && r[2] > d[0] && r[1] < d[3] && r[3] > d[1])) continue;
     done.push(r);
+    g.textAlign = ctr ? 'center' : 'left';
     g.lineWidth = 3; g.strokeStyle = C.sym; g.strokeText(l.t, l.x, l.y); g.fillStyle = col; g.fillText(l.t, l.x, l.y);
   }
   g.letterSpacing = '0px';
   LQ = [];
 }
-function loadSat() { if (sat) return; sat = new Image(); sat.onload = () => { const c = document.createElement('canvas'); c.width = sat.naturalWidth; c.height = sat.naturalHeight; const g = c.getContext('2d'); g.filter = 'saturate(.5) brightness(.55)'; g.drawImage(sat, 0, 0); sat.c = c; redraw(); }; sat.src = '/bg/sat.png'; }
+/// Basemaps: DCS = the DCS picture over the hillshade · Relief = hillshade + water tint · Satellite = Esri
+/// tiles online, the DCS picture offline. #attr (the Esri ©) shows only while Esri tiles paint the map.
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ATTR = '© Esri, Maxar, Earthstar Geographics';
+const BMN = { game: 'DCS', sat: 'Satellite', relief: 'Relief' };
+const esriTile = (lat, lon, z) => TILES.replace('{z}', z).replace('{y}', Math.floor((1 - Math.asinh(Math.sin(lat * D2R)) / Math.PI) / 2 * 2 ** z)).replace('{x}', Math.floor((lon + 180) / 360 * 2 ** z));
+function basemap() {
+  if (!map) return;
+  const online = lay.bm === 'sat' && netOn;
+  const vis2 = (id, v) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', v); };   // layer may be absent (map without nodesMap): do not throw
+  vis2('img', lay.bm === 'game' || lay.bm === 'sat' && !netOn ? 'visible' : 'none');
+  vis2('esri', online ? 'visible' : 'none');
+  vis2('sea', lay.bm === 'relief' ? 'visible' : 'none');
+  const a = $('#attr'); a.hidden = !online; a.textContent = online ? `${ATTR} · MapLibre` : '';
+}
+async function probe() {   // Is Esri reachable? (startup, retry after 'online')
+  const [lat, lon] = toLL((S.Terrain.X0 + S.Terrain.X1) / 2, (S.Terrain.Z0 + S.Terrain.Z1) / 2, S.Map);
+  const was = netOn;
+  try {
+    const c = new AbortController(); setTimeout(() => c.abort(), 5000);
+    netOn = (await fetch(esriTile(lat, lon, 8), { signal: c.signal, cache: 'no-store' })).ok;
+  } catch { netOn = false; }
+  if (netOn !== was) { basemap(); if (lay.bm === 'sat') toast(netOn ? 'Back online – satellite tiles' : 'No network – local basemap', netOn); }
+}
+function onMapError(e) {   // mehrere Tile-Fehler in kurzer Zeit = Netz weg → lokaler Fallback
+  if (!/tile|fetch|load|image/i.test(String(e.error?.message || e.error || ''))) return;
+  const t = Date.now();
+  tileErrs = [t, ...tileErrs.filter(x => t - x < 10000)];
+  if (tileErrs.length >= 5 && netOn) { netOn = false; basemap(); toast('No network – local basemap'); }
+}
 
 function draw() {
   const w = cw(), h = ch(), r = devicePixelRatio || 1;
-  if (!W || !w || !h) return;
-  if (!V) fit();
-  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  if (!W || !w || !h || !map) return;
+  if (ov.width !== Math.round(w * r) || ov.height !== Math.round(h * r)) { ov.width = Math.round(w * r); ov.height = Math.round(h * r); }
   const g = ctx;
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.textBaseline = 'alphabetic';
   HB = [];
-  const bg = lay.sat && sat?.c ? [sat.c, S.Sat] : relief?.c ? [relief.c, S.Relief] : null;
-  if (bg) { const [im, b] = bg; g.imageSmoothingEnabled = true; g.drawImage(im, px(b.Z0), py(b.X1), (b.Z1 - b.Z0) * V.s, (b.X1 - b.X0) * V.s); }
-  if (lay.terr) { territory(); g.drawImage(terr.c, px(terr.z0), py(terr.x1), terr.c.width * terr.C * V.s, terr.c.height * terr.C * V.s); }
   if (lay.roads) roads(g);
   if (lay.rail) rails(g);
   if (lay.towns) towns(g);
-  if (lay.terr) { front(g); fronts(g); }
+  if (lay.terr) { territory(); front(g); fronts(g); }   // territory() is guarded by terrKey: it only recomputes when ownership changes
+  if (lay.country && CNAT) countries();
   if (lay.radar) radar(g);
   if (lay.threats) threats(g);
   if (lay.supply) supply(g);
@@ -194,28 +289,60 @@ function draw() {
   if (lay.air) flights(g);
   const p = selPos();
   if (p) { g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.setLineDash([]); }
+  rulerDraw(g);
   scale(g);
   labels(g);
 }
 
-function isSea(x, z) {
-  if (!sea) return false;
-  const c = Math.floor((z - S.Relief.Z0) / sea.cell), r = Math.floor((S.Relief.X1 - x) / sea.cell);
-  if (r < 0 || c < 0 || r >= sea.h || c >= sea.w) return true;            // außerhalb des Reliefs: kein Gebiet
-  const j = (r * sea.w + c) * 4, d = sea.d;
-  return Math.abs(d[j] - 38) < 8 && Math.abs(d[j + 1] - 72) < 8 && Math.abs(d[j + 2] - 104) < 8;   // Meerfarbe im Relief
+/// Ruler overlay: dashed line from the first click to the live cursor (or the second click); label = true bearing in degrees and length in nautical miles.
+function rulerDraw(g) {
+  if (!ruler.on || !ruler.a) return;
+  const b = ruler.b || ruler.h;
+  if (!b) return;
+  const [ax, ay] = pt(ruler.a[0], ruler.a[1]), [bx, by] = pt(b[0], b[1]);
+  const [la1, lo1] = toLL(ruler.a[0], ruler.a[1], S.Map), [la2, lo2] = toLL(b[0], b[1], S.Map);
+  const p1 = la1 * D2R, p2 = la2 * D2R, dl = (lo2 - lo1) * D2R;
+  const brg = (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * R2D + 360) % 360;
+  const hav = Math.sin((la2 - la1) * D2R / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  const nm = 6880.13 * Math.asin(Math.sqrt(hav));   // 2 x earth radius in nautical miles (3440.065)
+  g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+  g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  g.setLineDash([]);
+  if (Math.abs(bx - ax) + Math.abs(by - ay) > 4) {                    // no info text while the line has zero length
+    const t = `${String(Math.round(brg) % 360).padStart(3, '0')}° · ${nm.toFixed(1)} NM`;
+    g.font = `700 11px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = C.sym; g.fillStyle = C.text;
+    const mx = (ax + bx) / 2, my = (ay + by) / 2 - 8;
+    g.strokeText(t, mx, my); g.fillText(t, mx, my); g.textAlign = 'left';
+  }
 }
 
-/// Gebiet: jede Zelle (2,5 km) gehört dem Besitzer des nächsten Ortes. Nur neu rechnen, wenn sich Besitz ändert.
-/// Front: Nulllinie von (Abstand zum nächsten blauen − zum nächsten roten Ort), per Marching Squares → glatte Linie.
+/// Water or land from the server's mask (white = water): true = water, false = land, null = outside the grid
+const seaAt = (x, z) => {
+  if (!sea) return null;
+  const c = Math.floor((z - S.Terrain.Z0) / sea.cell), r = Math.floor((S.Terrain.X1 - x) / sea.cell);
+  if (r < 0 || c < 0 || r >= sea.h || c >= sea.w) return null;
+  return sea.d[(r * sea.w + c) * 4] > 128;
+};
+const isSea = (x, z) => seaAt(x, z) ?? true;                            // outside the grid: no territory
+
+const TERR_C = { 1: '#ff6a5c', 2: '#64aaff' };   // Side enum: 1 = Red, 2 = Blue (same mapping as the town tags)
+/// Territory: every cell belongs to the owner of the nearest town; the front is the zero line of
+/// (distance to the nearest blue town − distance to the nearest red town). Recomputed only when ownership changes.
+/// The grid runs in DCS metres (true ground distances); the fill leaves as GeoJSON whose edges are sampled
+/// every 20 km, because a TM edge is curved on Mercator and a corner-to-corner straight line would be
+/// kilometres off. The front line stays on the canvas: its points are projected individually.
 function territory() {
   const key = W.Owners.join('');
   if (terr && key === terrKey) return;
   terrKey = key;
-  const C = 2500, x0 = -430000, x1 = 40000, z0 = 390000, z1 = 990000;
+  const N = S.Nodes, T = S.Terrain, PAD = 60000;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const n of N) { if (n.X < x0) x0 = n.X; if (n.X > x1) x1 = n.X; if (n.Z < z0) z0 = n.Z; if (n.Z > z1) z1 = n.Z; }
+  x0 = Math.max(x0 - PAD, T.X0); x1 = Math.min(x1 + PAD, T.X1);
+  z0 = Math.max(z0 - PAD, T.Z0); z1 = Math.min(z1 + PAD, T.Z1);
+  const C = Math.max(2500, Math.sqrt((x1 - x0) * (z1 - z0) * N.length / 3e7));   // 2.5 km cells, coarser only on huge maps
   const cols = Math.ceil((z1 - z0) / C), rows = Math.ceil((x1 - x0) / C);
-  const c = document.createElement('canvas'); c.width = cols; c.height = rows;
-  const cx = c.getContext('2d'), im = cx.createImageData(cols, rows), d = im.data, N = S.Nodes, ow = W.Owners, D = new Float32Array(cols * rows).fill(NaN);
+  const ow = W.Owners, own = new Uint8Array(cols * rows), D = new Float32Array(cols * rows).fill(NaN);
   for (let r = 0; r < rows; r++) {
     const x = x1 - (r + 0.5) * C;
     for (let k = 0; k < cols; k++) {
@@ -227,30 +354,65 @@ function territory() {
         if (q < best) { best = q; o = ow[i]; }
         if (ow[i] === 2) { if (q < bb) bb = q; } else if (ow[i] === 1 && q < br) br = q;
       }
-      if (Math.min(bb, br) < 1.6e9) D[r * cols + k] = Math.sqrt(bb) - Math.sqrt(br);   // Front nur bis 40 km von Orten
-      if (!o || best > 3.6e9) continue;                                     // > 60 km vom nächsten Ort: kein Gebiet
-      const j = (r * cols + k) * 4;
-      if (o === 2) { d[j] = 108; d[j + 1] = 180; d[j + 2] = 255; d[j + 3] = 24; } else { d[j] = 255; d[j + 1] = 106; d[j + 2] = 92; d[j + 3] = 30; }
+      if (Math.min(bb, br) < 1.6e9) D[r * cols + k] = Math.sqrt(bb) - Math.sqrt(br);   // front only within 40 km of a town
+      if (o && best <= 3.6e9) own[r * cols + k] = o;                                   // > 60 km from the nearest town: no territory
     }
   }
-  cx.putImageData(im, 0, 0);
   const seg = [], P = (r, k) => [x1 - (r + 0.5) * C, z0 + (k + 0.5) * C];
   for (let r = 0; r < rows - 1; r++) for (let k = 0; k < cols - 1; k++) {
     const v = [D[r * cols + k], D[r * cols + k + 1], D[(r + 1) * cols + k + 1], D[(r + 1) * cols + k]];
-    if (!v.every(Number.isFinite)) continue;                                // Meer oder eine Seite ohne Orte
+    if (!v.every(Number.isFinite)) continue;                                // sea or a side with no towns
     const q = [P(r, k), P(r, k + 1), P(r + 1, k + 1), P(r + 1, k)];
     for (let e = 0; e < 4; e++) {
       const a = v[e], b = v[(e + 1) % 4], A = q[e], B = q[(e + 1) % 4], t = a / (a - b);
-      if ((a < 0) !== (b < 0)) seg.push(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t);   // 2 oder 4 Punkte = 1 oder 2 Stücke
+      if ((a < 0) !== (b < 0)) seg.push(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t);
     }
   }
-  terr = { c, C, x1, z0, seg };
+  terr = { seg, geo: terrGeo(own, cols, rows, C, x1, z0) };
+  map?.getSource('terr')?.setData(terr.geo);
+}
+
+/// Cells -> rectangles: horizontal runs per row, then identical runs merged over the rows below.
+function terrGeo(own, cols, rows, C, x1, z0) {
+  const rects = [];
+  for (let r = 0; r < rows; r++) {
+    let k = 0;
+    while (k < cols) {
+      const o = own[r * cols + k];
+      if (!o) { k++; continue; }
+      let e = k + 1;
+      while (e < cols && own[r * cols + e] === o) e++;
+      const last = rects[rects.length - 1];
+      if (last && last.o === o && last.r1 === r - 1 && last.k0 === k && last.k1 === e) last.r1 = r;
+      else rects.push({ o, r0: r, r1: r, k0: k, k1: e });
+      k = e;
+    }
+  }
+  return {
+    type: 'FeatureCollection',
+    features: rects.map(q => ({
+      type: 'Feature', properties: { c: TERR_C[q.o] },
+      geometry: { type: 'Polygon', coordinates: [terrRing(q, C, x1, z0)] },
+    })),
+  };
+}
+/// One DCS-grid rectangle as a lat/lon ring: every edge sampled at ≤ 20 km, so the TM curvature survives.
+function terrRing(q, C, x1, z0) {
+  const zA = z0 + q.k0 * C, zB = z0 + q.k1 * C, xA = x1 - q.r0 * C, xB = x1 - (q.r1 + 1) * C;
+  const ring = [];
+  const edge = (ax, az, bx, bz) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 20000));
+    for (let i = 0; i < n; i++) { const t = i / n, [la, lo] = toLL(ax + (bx - ax) * t, az + (bz - az) * t, S.Map); ring.push([lo, la]); }
+  };
+  edge(xA, zA, xB, zA); edge(xB, zA, xB, zB); edge(xB, zB, xA, zB); edge(xA, zB, xA, zA);
+  ring.push(ring[0]);
+  return ring;
 }
 
 function front(g) {
   const s = terr.seg;
   g.beginPath();
-  for (let i = 0; i < s.length; i += 4) { g.moveTo(px(s[i + 1]), py(s[i])); g.lineTo(px(s[i + 3]), py(s[i + 2])); }
+  for (let i = 0; i < s.length; i += 4) { g.moveTo(...pt(s[i], s[i + 1])); g.lineTo(...pt(s[i + 2], s[i + 3])); }
   g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 0.7; g.strokeStyle = C.sym; g.lineWidth = 5; g.stroke();
   g.globalAlpha = 1; g.strokeStyle = C.front; g.lineWidth = 1.8; g.stroke(); g.lineCap = 'butt';
 }
@@ -258,7 +420,7 @@ function front(g) {
 /// Gleise: dunkle Linie mit hellen Querstrichen (Bahnsignatur), unter den Symbolen
 function rails(g) {
   g.beginPath();
-  for (const e of S.Edges) if (e.Rail) { const a = S.Nodes[e.A], b = S.Nodes[e.B]; g.moveTo(px(a.Z), py(a.X)); g.lineTo(px(b.Z), py(b.X)); }
+  for (const e of S.Edges) if (e.Rail) { const a = S.Nodes[e.A], b = S.Nodes[e.B]; g.moveTo(...pt(a.X, a.Z)); g.lineTo(...pt(b.X, b.Z)); }
   g.strokeStyle = 'rgba(9,11,13,.9)'; g.lineWidth = 3; g.stroke();
   g.setLineDash([5, 5]); g.strokeStyle = '#6b737c'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]);
 }
@@ -269,13 +431,13 @@ function roads(g) {
     for (const e of S.Edges) {
       if (e.Pass !== pass || e.Rail) continue;
       const a = S.Nodes[e.A], b = S.Nodes[e.B];
-      g.moveTo(px(a.Z), py(a.X)); g.lineTo(px(b.Z), py(b.X));
+      g.moveTo(...pt(a.X, a.Z)); g.lineTo(...pt(b.X, b.Z));
     }
     g.setLineDash(pass ? [4, 4] : []); g.strokeStyle = pass ? 'rgba(239,195,90,.4)' : 'rgba(160,175,190,.2)'; g.lineWidth = 1; g.stroke();
   }
   if (W.Wx.Snow) {                                                          // Schnee: Pass gesperrt
     g.beginPath();
-    for (const e of S.Edges) if (e.Snow) { const a = S.Nodes[e.A], b = S.Nodes[e.B]; g.moveTo(px(a.Z), py(a.X)); g.lineTo(px(b.Z), py(b.X)); }
+    for (const e of S.Edges) if (e.Snow) { const a = S.Nodes[e.A], b = S.Nodes[e.B]; g.moveTo(...pt(a.X, a.Z)); g.lineTo(...pt(b.X, b.Z)); }
     g.setLineDash([2, 3]); g.strokeStyle = '#cfe8ff'; g.lineWidth = 3; g.stroke();
   }
   g.setLineDash([]);
@@ -284,7 +446,7 @@ function roads(g) {
 function towns(g) {
   const k = kk(), ab = lay.objs ? W.Objs.filter(o => o.Kind === 'Airbase') : [];
   for (const n of S.Nodes) {
-    const x = px(n.Z), y = py(n.X);
+    const [x, y] = pt(n.X, n.Z);
     if (!vis(x, y)) continue;
     const key = n.Key === n.Id;                                              // Schlüsselort (Achsen, Ziele)
     if (k > 1.4 || key) { g.fillStyle = C.faint; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
@@ -292,23 +454,129 @@ function towns(g) {
   }
 }
 
+/// Clip a ring to a convex frame (Sutherland-Hodgman, one half-plane per edge): the part of a country
+/// this map actually paints. The frame is the picture's four lon/lat corners — the DCS picture is
+/// axis-aligned in map metres, so in lon/lat it is a skewed quadrilateral, never a bounding box.
+function clipToFrame(ring, q) {
+  let r = ring;
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i], b = q[(i + 1) % q.length];
+    const side = p => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);   // inside = left of a counter-clockwise edge
+    const out = [];
+    for (let j = 0; j < r.length; j++) {
+      const cur = r[j], prev = r[(j + r.length - 1) % r.length];
+      const sc = side(cur), sp = side(prev);
+      if ((sc >= 0) !== (sp >= 0)) { const t = sp / (sp - sc); out.push([prev[0] + t * (cur[0] - prev[0]), prev[1] + t * (cur[1] - prev[1])]); }
+      if (sc >= 0) out.push(cur);
+    }
+    r = out;
+    if (!r.length) return null;                 // country outside the frame: no label
+  }
+  return r;
+}
+/// Distance from a point to a segment, squared (lon/lat plane).
+function segDist2(x, y, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const t = dx || dy ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))) : 0;
+  return (x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2;
+}
+/// Polylabel (Mapbox): pole of inaccessibility of a ring — the centre of the largest circle that still fits
+/// inside it — plus a cartographer's refinement: the raw pole of a crescent-shaped country can hug one cape,
+/// so among every sampled centre that keeps at least 72 % of the widest margin we take the one closest to the
+/// centre of the piece: names stay clear of all borders AND still read central. ~3 km resolution.
+function polylabel(ring) {
+  let w0 = Infinity, w1 = -Infinity, s0 = Infinity, s1 = -Infinity;
+  for (const p of ring) { w0 = Math.min(w0, p[0]); w1 = Math.max(w1, p[0]); s0 = Math.min(s0, p[1]); s1 = Math.max(s1, p[1]); }
+  const cover = (x, y) => {                                   // signed: inside = min distance to the border, outside = negative
+    let d2 = Infinity, inr = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j], b = ring[i];
+      d2 = Math.min(d2, segDist2(x, y, a, b));
+      if ((b[1] > y) != (a[1] > y) && x < (a[0] - b[0]) * (y - b[1]) / (a[1] - b[1]) + b[0]) inr = !inr;
+    }
+    return (inr ? 1 : -1) * Math.sqrt(d2);
+  };
+  const h = Math.max(w1 - w0, s1 - s0) / 2;
+  const bx = (w0 + w1) / 2, by = (s0 + s1) / 2;               // centre of the visible piece: the visual target
+  let best = { x: bx, y: by, d: cover(bx, by) };
+  const cand = [best];
+  const q = [{ x: w0 + h, y: s0 + h, h, d: cover(w0 + h, s0 + h) }];
+  while (q.length) {
+    q.sort((a, b) => (a.d + a.h) - (b.d + b.h));              // ascending: pop() takes the cell with the highest potential
+    const c = q.pop();
+    if (c.d + c.h - best.d < 0.03) break;                     // no remaining square can beat the best centre by > ~3 km
+    const nh = c.h / 2;
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = c.x + dx * nh, y = c.y + dy * nh, d = cover(x, y);
+      const p = { x, y, d };
+      if (d > best.d) best = p;
+      cand.push(p);                                           // every centre ever tested is a legal label spot
+      q.push({ x, y, h: nh, d });
+    }
+  }
+  const lim = best.d * 0.72;                                  // a margin this wide still counts as roomy
+  let sel = best, cd = Infinity;
+  for (const p of cand) {
+    if (p.d < lim) continue;
+    const dd = (p.x - bx) ** 2 + (p.y - by) ** 2;
+    if (dd < cd) { cd = dd; sel = p; }
+  }
+  return sel;
+}
+/// Country names from geometry (web/countries.geojson, Natural Earth): one FIXED anchor per country and
+/// frame. The country is clipped to the painted frame (the piece actually visible on this map), and the
+/// anchor is the visual polylabel of the widest clipped piece: the name sits clear of every border, near
+/// the middle of the widest open territory, never in a corner, on a border or over a bay. Projected live
+/// every frame: panning and zooming can never move or detach a name.
+let CNATC = null;                                   // [frameKey, [{t, a, d}]]: a = label anchor lon/lat, d = inscribed radius deg
+function countries() {
+  const fb = S.Tiles.img?.Bnd ? S.Tiles.img.Bnd : [bnd[0], [bnd[1][0], bnd[0][1]], bnd[1], [bnd[0][0], bnd[1][1]]];   // CCW corners of the painted picture, else of the scenario box: one label set on every basemap
+  const key = String(fb);                                       // anchors depend on the frame only, never on the view
+  if (!CNATC || CNATC[0] !== key) {
+    CNATC = [key, CNAT.features.filter(f => f.properties.name).map(f => {
+      const polys = (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates])
+        .sort((p, q) => bboxArea(q) - bboxArea(p));           // main landmass first
+      let best = null;
+      for (const poly of polys) {                             // every piece that meets the frame: the widest one wins
+        const clipped = clipToFrame(poly[0], fb);
+        if (!clipped) continue;
+        const p = polylabel(clipped);
+        if (!best || p.d > best.d) best = { t: f.properties.name, a: [p.x, p.y], d: p.d };
+      }
+      return best;
+    }).filter(Boolean)];
+  }
+  const lp = document.getElementById('layers');
+  const lr = lp && !lp.hidden ? lp.getBoundingClientRect() : null;
+  for (const e of CNATC[1]) {
+    const p = map.project(e.a);                                        // live: the name is glued to its geo point
+    const f = e.d > 2 ? 21 : e.d > 0.9 ? 17 : 15;                    // like on real maps: the roomier the country, the bigger its name
+    const w = e.t.length * f * 0.82;             // approximate label width with the 0.14em tracking
+    if (lr && p.y > lr.top - 20 && p.y < lr.bottom + 20 &&
+        Math.min(p.x + w / 2, lr.right) - Math.max(p.x - w / 2, lr.left) > w * 0.5) continue;   // label would sit under the panel
+    label(e.t, p.x, p.y, 'cnat', f);
+  }
+}
+function bboxArea(poly) { const r = poly[0], xs = r.map(v => v[0]), ys = r.map(v => v[1]); return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); }
+
+
 /// Brennpunkte: je Achse ein Kreuz zwischen den Frontorten
 function fronts(g) {
   const k = kk();
   W.Fronts.forEach((f, i) => {
     if (!f) return;
-    const a = S.Nodes[f[0]], b = S.Nodes[f[1]], x = (px(a.Z) + px(b.Z)) / 2, y = (py(a.X) + py(b.X)) / 2;
+    const a = S.Nodes[f[0]], b = S.Nodes[f[1]], pa = pt(a.X, a.Z), pb = pt(b.X, b.Z), x = (pa[0] + pb[0]) / 2, y = (pa[1] + pb[1]) / 2;
     g.strokeStyle = C.front; g.lineWidth = 2.4; g.lineCap = 'square';
     g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke();
     g.lineCap = 'butt';
-    if (k > 0.8) label(S.Axes[i].Name, x + 11, y + 15, 'fr');
+    if (k > 0.8 && S.Axes?.[i]) label(S.Axes[i].Name, x + 11, y + 15, 'fr');   // a front can sit on an axis the map defines no name for
   });
 }
 
 function threats(g) {
   const alt = lay.alt * FT;
   const ring = (x, z, r, enemy, name) => {
-    const X = px(z), Y = py(x), R = r * V.s;
+    const [X, Y] = pt(x, z), R = r / mpp();
     if (!vis(X, Y, R + 20)) return;
     g.beginPath(); g.arc(X, Y, R, 0, 7);
     if (enemy) { g.fillStyle = 'rgba(255,106,92,.04)'; g.fill(); g.setLineDash([5, 4]); g.strokeStyle = COL.Red; }
@@ -328,7 +596,7 @@ function radar(g) {
   const hor = 4120 * (Math.sqrt(30) + Math.sqrt(lay.alt * FT));
   for (const o of W.Objs) {
     if (o.Kind !== 'Ewr' || o.Health <= 0.3) continue;
-    const X = px(o.Z), Y = py(o.X), R = Math.min(o.Range, hor) * V.s;
+    const [X, Y] = pt(o.X, o.Z), R = Math.min(o.Range, hor) / mpp();
     if (!vis(X, Y, R + 20)) continue;
     g.beginPath(); g.arc(X, Y, R, 0, 7);
     g.globalAlpha = 0.55; g.setLineDash([10, 6]); g.strokeStyle = own(o) ? COL.Blue : C.warn; g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
@@ -342,15 +610,15 @@ function supply(g) {
     const d = W.ob.get(u.Dp);
     if (!d) continue;
     g.strokeStyle = u.Supply < 0.35 ? C.red : u.Supply < 0.7 ? C.warn : C.ok;
-    g.beginPath(); g.moveTo(px(u.Z), py(u.X)); g.lineTo(px(d.Z), py(d.X)); g.stroke();
+    g.beginPath(); g.moveTo(...pt(u.X, u.Z)); g.lineTo(...pt(d.X, d.Z)); g.stroke();
   }
   g.setLineDash([4, 4]); g.lineWidth = 1.3; g.globalAlpha = 0.75;
   for (const c of W.Convoys) {
     const port = c.Ship && !c.Navy && W.Objs.find(o => o.Name === c.To);
     if (!c.Path.length && !port) continue;
-    g.beginPath(); g.moveTo(px(c.Z), py(c.X));
-    if (port) g.lineTo(px(port.Z), py(port.X));                             // Seeweg zum Hafen
-    for (const n of c.Path) g.lineTo(px(S.Nodes[n].Z), py(S.Nodes[n].X));
+    g.beginPath(); g.moveTo(...pt(c.X, c.Z));
+    if (port) g.lineTo(...pt(port.X, port.Z));                              // Seeweg zum Hafen
+    for (const n of c.Path) g.lineTo(...pt(S.Nodes[n].X, S.Nodes[n].Z));
     g.strokeStyle = SC[c.Side]; g.stroke();
   }
   g.setLineDash([]); g.globalAlpha = 1;
@@ -373,7 +641,7 @@ function glyph(g, k, x, y, r) {
 function objs(g) {
   const k = kk();
   for (const o of W.Objs) {
-    const x = px(o.Z), y = py(o.X), ab = o.Kind === 'Airbase';
+    const [x, y] = pt(o.X, o.Z), ab = o.Kind === 'Airbase';
     if (!vis(x, y) || (!ab && k < 0.9 && o.Kind !== 'Sam' && o.Kind !== 'Ewr')) continue;
     const dead = o.Health < 0.3, r = ab ? 7.5 : 5.5;
     HB.push(['o', o.Id, x, y]);
@@ -393,7 +661,7 @@ function objs(g) {
 
 function convoys(g) {
   for (const c of W.Convoys) {
-    const x = px(c.Z), y = py(c.X);
+    const [x, y] = pt(c.X, c.Z);
     if (!vis(x, y)) continue;
     HB.push(['c', c.Id, x, y]);
     g.fillStyle = COL[c.Side]; g.strokeStyle = C.sym; g.lineWidth = 1;
@@ -410,23 +678,24 @@ function convoys(g) {
 function units(g) {
   const occ = {}, sp = S.Nodes, k = kk();
   for (const p of W.Line || []) {                                          // Sicherungslinie: Zug an jeder Straße über die Front
-    const x = px(p.Z), y = py(p.X);
+    const [x, y] = pt(p.X, p.Z);
     if (!vis(x, y)) continue;
     g.beginPath();
     if (own(p)) g.rect(x - 5, y - 3.5, 10, 7); else { g.moveTo(x, y - 5.5); g.lineTo(x + 6, y); g.lineTo(x, y + 5.5); g.lineTo(x - 6, y); g.closePath(); }
     g.fillStyle = COL[p.Side]; g.fill(); g.strokeStyle = C.sym; g.lineWidth = 1; g.stroke();
   }
   for (const u of W.Units) {
-    let x = px(u.Z), y = py(u.X);
+    const [ux, uy] = pt(u.X, u.Z);
+    let x = ux, y = uy;
     if (!vis(x, y)) continue;
-    const key = Math.round(u.Z * V.s / 22) + ',' + Math.round(-u.X * V.s / 22), n = occ[key] = (occ[key] || 0) + 1;   // Raster in Weltkoordinaten: Stapel bleiben beim Verschieben gleich
+    const key = Math.round(u.Z / mpp() / 22) + ',' + Math.round(-u.X / mpp() / 22), n = occ[key] = (occ[key] || 0) + 1;   // Raster in Weltkoordinaten: Stapel bleiben beim Verschieben gleich
     y += (n - 1) * 20;
     HB.push(['u', u.Id, x, y]);
     const mine = own(u), yb = y + (mine ? 9 : 12);
     if (mine && u.Path.length && k > 1.1) {                                   // Marschziel
       const t = sp[u.Path[0]];
       g.strokeStyle = u.Order === 'Angriff' ? C.front : C.faint; g.lineWidth = 1.2; g.setLineDash([2, 3]);
-      g.beginPath(); g.moveTo(x, y); g.lineTo(px(t.Z), py(t.X)); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(x, y); g.lineTo(...pt(t.X, t.Z)); g.stroke(); g.setLineDash([]);
     }
     g.globalAlpha = !mine && u.Seen && now() - T(u.Seen) > 2 * 3600e3 ? 0.5 : 1;
     g.beginPath();
@@ -475,7 +744,7 @@ function flights(g) {
     let p = f, hd;
     if (tplus) { if (f.Src || /gelandet|verloren/.test(f.Status) || !(p = posAt(f, t))) continue; hd = p.h; }   // Zeitschieber: Plan statt Lage
     else { if (!up(f) || f.Status === 'gelandet') continue; const q = !f.InDcs && posAt(f, t); if (q) { p = q; hd = q.h; } else hd = heading(f); }   // abstrakt: Route wie Air.PosAt, flüssig
-    const x = px(p.Z), y = py(p.X);
+    const [x, y] = pt(p.X, p.Z);
     if (!vis(x, y)) continue;
     HB.push(['f', f.Id, x, y]);
     g.save(); g.translate(x, y); g.rotate(hd); g.globalAlpha = tplus ? 0.55 : 1;
@@ -504,18 +773,19 @@ function routes(g) {
   if (hf && own(hf)) show.set(hf.Id, 2);
   const t = hov?.[0] === 'o' && W.Offers[+hov.slice(1)], q = t && W.sq.get(t.Sqn), b = q && W.ob.get(q.Base);
   if (b) {                                                // neuer Auftrag: noch keine Route – Linie Heimatplatz → Ziel
+    const [tx, ty] = pt(t.X, t.Z);
     g.strokeStyle = TASKC[t.Task] || '#ddd'; g.lineWidth = 2; g.setLineDash([6, 4]);
-    g.beginPath(); g.moveTo(px(b.Z), py(b.X)); g.lineTo(px(t.Z), py(t.X)); g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.rect(px(t.Z) - 6, py(t.X) - 6, 12, 12); g.lineWidth = 1.6; g.stroke();
+    g.beginPath(); g.moveTo(...pt(b.X, b.Z)); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.lineWidth = 1.6; g.stroke();
   }
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
     const f = W.fl.get(id), r = rt(f);
     if (!r.length) continue;
     g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || '#ddd'; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
-    g.beginPath(); r.forEach((p, i) => i ? g.lineTo(px(p.Z), py(p.X)) : g.moveTo(px(p.Z), py(p.X))); g.stroke();
+    g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
     if (lvl === 2) r.forEach((p, i) => {
-      const x = px(p.Z), y = py(p.X), big = f === ed && i > 0 && i < r.length - 1;
+      const [x, y] = pt(p.X, p.Z), big = f === ed && i > 0 && i < r.length - 1;
       g.beginPath();
       if (p.Kind === 'target') g.rect(x - 6, y - 6, 12, 12);
       else if (p.Kind === 'ip') { g.moveTo(x, y - 7); g.lineTo(x + 6.5, y + 5); g.lineTo(x - 6.5, y + 5); g.closePath(); }
@@ -532,13 +802,13 @@ function selPos() {
   if (!o) return null;
   const b = HB.find(b => b[0] === sel.t && b[1] === sel.id);
   if (b) return [b[2], b[3]];
-  return sel.t === 'f' && !up(o) ? null : [px(o.Z), py(o.X)];
+  return sel.t === 'f' && !up(o) ? null : pt(o.X, o.Z);
 }
 
 /// Maßstab oben in der Mitte
 function scale(g) {
-  const m = 130 / V.s / NM, steps = [1, 2, 5, 10, 20, 50, 100, 200];
-  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM * V.s, x = cw() / 2 - w / 2, y = 70;
+  const m = 130 * mpp() / NM, steps = [1, 2, 5, 10, 20, 50, 100, 200];
+  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp(), x = cw() / 2 - w / 2, y = 70;
   g.strokeStyle = C.dim; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 5); g.stroke();
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }
@@ -553,14 +823,14 @@ function hitWp(X, Y) {
   const f = edFlight();
   if (!f) return -1;
   const r = rt(f);
-  for (let i = r.length - 2; i > 0; i--) if ((px(r[i].Z) - X) ** 2 + (py(r[i].X) - Y) ** 2 < 100) return i;
+  for (let i = r.length - 2; i > 0; i--) { const [wx, wy] = pt(r[i].X, r[i].Z); if ((wx - X) ** 2 + (wy - Y) ** 2 < 100) return i; }
   return -1;
 }
 function hit(X, Y) {
   let best = null, bd = 14 * 14;
   const test = (t, id, x, y) => { const d = (x - X) ** 2 + (y - Y) ** 2; if (d < bd) { bd = d; best = { t, id }; } };
   for (const t of 'fuoc') for (const b of HB) if (b[0] === t) test(...b);
-  if (!best) for (const n of S.Nodes) test('n', n.Id, px(n.Z), py(n.X));
+  if (!best) for (const n of S.Nodes) test('n', n.Id, ...pt(n.X, n.Z));
   return best;
 }
 function segDist(x, y, ax, ay, bx, by) {
@@ -584,66 +854,91 @@ function insertWp(f, X, Y) {
   let bi = -1, bd = 15;
   for (let i = 1; i < r.length; i++) {
     if (r[i].Kind === 'orbit2') continue;                                   // nicht in die Station hinein
-    const d = segDist(X, Y, px(r[i - 1].Z), py(r[i - 1].X), px(r[i].Z), py(r[i].X));
+    const d = segDist(X, Y, ...pt(r[i - 1].X, r[i - 1].Z), ...pt(r[i].X, r[i].Z));
     if (d < bd) { bd = d; bi = i; }
   }
   if (bi < 0) return toast('Alt+click directly on a route leg to insert a waypoint there.');
   const a = r[bi - 1], b = r[bi];
-  r.splice(bi, 0, { Name: '', Kind: 'nav', X: mx(Y), Z: mz(X), Alt: a.Kind === 'start' ? b.Alt : a.Alt, Spd: a.Spd || b.Spd, T: a.T });
+  const [x, z] = inv(X, Y);
+  r.splice(bi, 0, { Name: '', Kind: 'nav', X: x, Z: z, Alt: a.Kind === 'start' ? b.Alt : a.Alt, Spd: a.Spd || b.Spd, T: a.T });
   sendRoute(f, r);
 }
 
-cv.addEventListener('mousedown', e => {
-  if (e.button !== 0 || !W) return;
-  const f = edFlight();
-  if (f && e.altKey) { e.preventDefault(); insertWp(f, e.offsetX, e.offsetY); return; }
-  const i = hitWp(e.offsetX, e.offsetY);
-  if (i > 0 && rt(f)[i].Kind !== 'target') drag = { f, i, r: structuredClone(rt(f)), x: e.clientX, y: e.clientY };
-  else drag = { pan: true, x: e.clientX, y: e.clientY, cx: V.cx, cz: V.cz };
-});
-addEventListener('mousemove', e => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  if (!drag.moved && dx * dx + dy * dy < 16) return;
-  drag.moved = true;
-  if (drag.pan) { V.cz = drag.cz - dx / V.s; V.cx = drag.cx + dy / V.s; cv.style.cursor = 'grabbing'; }
-  else {
-    const b = cv.getBoundingClientRect(), p = drag.r[drag.i];
-    p.X = mx(e.clientY - b.top); p.Z = mz(e.clientX - b.left);
+/// Eingabe: MapLibre-Events + Window-Listener. Erst in init() binden – beim Script-Start existiert `map` noch nicht.
+/// Wheel-Zoom und Pan sind nativ (GPU); #ov ist pointer-events:none, alle Ereignisse laufen am Container auf.
+function bindMap() {
+  const cc = () => map.getCanvasContainer();   // Cursor steht auf MapLibres innerem Container
+  map.on('mousedown', e => {
+    if (ruler.on) {                                                            // measure mode takes its points on mousedown: a jittery real click never becomes a micro-drag and loses its point
+      if (e.originalEvent.button === 0) {
+        if (!ruler.a || ruler.b) { ruler.a = inv(e.point.x, e.point.y); ruler.b = null; ruler.h = ruler.a; }   // first click = start, third starts a new line
+        else ruler.b = inv(e.point.x, e.point.y);                             // second click = end, the line fixes
+        redraw();
+      }
+      return;
+    }
+    if (e.originalEvent.button !== 0 || !W) return;   // waypoints: left clicks only
+    const f = edFlight(), cp = e.point;
+    if (f && e.originalEvent.altKey) { e.originalEvent.preventDefault(); clickGuard = true; insertWp(f, cp.x, cp.y); return; }   // Alt+Klick = WP einfügen
+    const i = hitWp(cp.x, cp.y);
+    if (f && i > 0 && rt(f)[i].Kind !== 'target') {   // eigenen WP greifen (Ziele sind fest)
+      map.dragPan.disable();
+      drag = { f, i, r: structuredClone(rt(f)), x: e.originalEvent.clientX, y: e.originalEvent.clientY, moved: false };
+    }
+  });
+  addEventListener('mousemove', e => {   // WP ziehen (eigenes Drag; MapLibre-Pan ist deaktiviert)
+    if (!drag?.f) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && dx * dx + dy * dy < 16) return;
+    drag.moved = true;
+    cc().style.cursor = 'grabbing';
+    const b = mapEl.getBoundingClientRect();
+    const [x, z] = inv(e.clientX - b.left, e.clientY - b.top);
+    drag.r[drag.i].X = x; drag.r[drag.i].Z = z;
     pending = { id: drag.f.Id, r: drag.r };
-  }
-  redraw();
-});
-addEventListener('mouseup', e => {
-  const d = drag;
-  drag = null; cv.style.cursor = '';
-  if (!d) return;
-  if (d.moved) { if (!d.pan) sendRoute(d.f, d.r); return; }
-  if (e.target !== cv) return;
-  const h = hit(e.offsetX, e.offsetY);
-  if (JSON.stringify(h) !== JSON.stringify(sel)) { form.task = ''; form.sqn = ''; }
-  sel = h;
-  render();
-});
-cv.addEventListener('contextmenu', e => {
-  e.preventDefault();
-  const f = edFlight(), i = hitWp(e.offsetX, e.offsetY);
-  if (i <= 0) return;
-  const r = structuredClone(rt(f));
-  if (['target', 'orbit', 'orbit2'].includes(r[i].Kind)) return toast('Target and station points cannot be deleted.');
-  r.splice(i, 1);
-  sendRoute(f, r);
-});
-cv.addEventListener('mousemove', e => {                    // Hover: Zeiger + Name
-  if (drag || !W) return;
-  const h = hit(e.offsetX, e.offsetY), o = item(h);
-  cv.style.cursor = o ? 'pointer' : '';
-  cv.title = !o ? '' : h.t === 'f' ? (o.Src ? 'Contact' : `${o.Callsign} · ${o.Task}`) : h.t === 'c' ? (o.Navy ? o.What : o.Ship ? 'Freighter' : o.Rail ? 'Freight train' : 'Convoy') : o.Name;
-});
-cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-addEventListener('mousedown', () => down = true, true);
-addEventListener('mouseup', () => down = false, true);       // Klick folgt im selben Task: kein Umbau dazwischen
-addEventListener('resize', () => { redraw(); if (W) render(); });
+    redraw();
+  });
+  addEventListener('mouseup', e => {
+    const d = drag;
+    drag = null; cc().style.cursor = '';
+    if (!d?.f) return;
+    map.dragPan.enable();
+    if (d.moved) { clickGuard = true; sendRoute(d.f, d.r); }   // WP gezogen = Route speichern
+  });
+  map.on('click', e => {   // Auswahl (Klick auf eigenen WP ohne Ziehen landet hier wie ein normaler Klick)
+    if (clickGuard) { clickGuard = false; return; }
+    if (ruler.on) return;   // the ruler takes its points on mousedown; no selection while it is on
+    if (!W) return;
+    const h = hit(e.point.x, e.point.y);
+    if (JSON.stringify(h) !== JSON.stringify(sel)) { form.task = ''; form.sqn = ''; }
+    sel = h;
+    render();
+  });
+  map.on('contextmenu', e => {   // rechter Klick auf eigenen WP = löschen (Kontextmenü blockiert)
+    e.preventDefault();
+    if (ruler.on) { ruler.a = ruler.b = ruler.h = null; redraw(); return; }   // right-click clears the measurement
+    const f = edFlight(), i = hitWp(e.point.x, e.point.y);
+    if (!f || i <= 0) return;
+    const r = structuredClone(rt(f));
+    if (['target', 'orbit', 'orbit2'].includes(r[i].Kind)) return toast('Target and station points cannot be deleted.');
+    r.splice(i, 1);
+    sendRoute(f, r);
+  });
+  map.on('mousemove', e => {   // Hover: Zeiger + Name
+    if (drag || panning || !W) return;
+    if (ruler.on) { ruler.h = inv(e.point.x, e.point.y); redraw(); return; }
+    const h = hit(e.point.x, e.point.y), o = item(h);
+    cc().style.cursor = o ? 'pointer' : '';
+    mapEl.title = !o ? '' : h.t === 'f' ? (o.Src ? 'Contact' : `${o.Callsign} · ${o.Task}`) : h.t === 'c' ? (o.Navy ? o.What : o.Ship ? 'Freighter' : o.Rail ? 'Freight train' : 'Convoy') : o.Name;
+  });
+  map.on('dragstart', () => panning = true);
+  map.on('dragend', () => panning = false);   // MapLibre takes ONE event name per on(): a space-separated pair never fires and panning stays stuck true, killing ruler hover and tooltips
+  map.on('dragcancel', () => panning = false);
+  map.on('move', redraw);   // Pan/Zoom (auch Animation): Overlay folgt Frame für Frame (map.project ist live)
+  addEventListener('mousedown', () => down = true, true);
+  addEventListener('mouseup', () => down = false, true);       // Klick folgt im selben Task: kein Umbau dazwischen
+  addEventListener('resize', () => { if (W) render(); });   // MapLibre resizes the canvas itself; the frame is the theatre's box, so a resize never changes it
+}
 
 // ---------- Kopfleiste, Leiste, Ebenen ----------
 
@@ -651,6 +946,8 @@ function render() {
   if (!W) return;
   if (W.You) st.screen = 'map';                                             // Mitspieler: kein Hauptmenü
   const onMap = st.screen === 'map';
+  if (onMap && !mapEntered) { mapEntered = true; if (map) actionFit(); }   // entering the map centres on the action; the zfit button stays the whole front
+  if (!onMap) mapEntered = false;
   screen();
   for (const s of ['#top', '#rail', '#wins']) $(s).style.display = onMap ? '' : 'none';
   if (onMap) { topbar(); dock(); layers(); wins(); } else $('#layers').hidden = true;
@@ -680,7 +977,7 @@ function topbar() {
 function dock() {
   const p = W.pf, dot = { flug: p && p.Status === 'geplant', deb: W.Debrief.length && !st.wins.deb?.open && false };
   put($('#rail'), Object.entries(WINS).map(([id, [t, k, s]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><span class="k">${k}</span><span class="t">${s}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
-    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><span class="k">E</span><span class="t">Layers</span></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
+    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><span class="k">E</span><span class="t">Layers</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L13.5 2.5 M6 8 l2 2 M8.5 5.5 l2 2 M11 3 l2 2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
 }
 
 const tplusTxt = () => tplus ? `+${tplus} min · ${hm(iso(now() + tplus * 60e3))}` : 'now';
@@ -691,7 +988,7 @@ function layers() {
   const cb = (k, t, tip = '') => `<label title="${tip}"><input type="checkbox" data-lay="${k}" ${lay[k] ? 'checked' : ''}> ${t}</label>`;
   const sw = s => `<svg width="18" height="14" viewBox="0 0 18 14">${s}</svg>`;
   put(el, `<div class="lh"><span>Layers</span><span class="grow"></span><button class="ib" data-act="layt" title="Close">×</button></div><div class="lb">
-    <h4>Map</h4>${cb('terr', 'Territory and front')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}${cb('sat', 'Satellite image')}
+    <h4>Map</h4><label title="Satellite uses Esri tiles online; DCS and Relief are rendered locally from the height grid">Basemap <select data-bm>${Object.entries(BMN).filter(([v]) => S.Tiles.img || v !== 'game').map(([v, n]) => `<option value="${v}"${lay.bm === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${cb('terr', 'Territory and front')}${cb('borders', 'Borders', 'Internationally recognized country borders (Natural Earth)')}${cb('country', 'Country names', 'Name of every state (Natural Earth)')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}
     <h4>Situation</h4>${cb('units', 'Ground units')}${cb('objs', 'Targets')}${cb('conv', 'Convoys, trains, freighters')}${cb('supply', 'Supply lines', 'Unit → depot (colour = supply level), convoy routes')}${cb('air', 'Flights')}
     <label title="Own flights as planned at now + x">Time <input type="range" data-rng="tplus" min="0" max="240" step="5" value="${tplus}"><span class="v">${tplusTxt()}</span></label>
     <h4>Air defence</h4>${cb('threats', 'SAM threat rings')}${cb('radar', 'Radar', 'EW radars out to the radar horizon, altitude AGL')}
@@ -1314,6 +1611,8 @@ const ACT = {
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
+    mapEl.classList.toggle('ruler-on', ruler.on); render(); },
   take: d => run(async () => { await api('take', { Flight: +d.id }); sel = { t: 'f', id: +d.id }; st.cur = +d.id; st.ftab = 'plan'; openWin('flug'); }),
   cur: d => { st.cur = +d.id; sel = { t: 'f', id: +d.id }; index(); st.ftab = 'plan'; openWin('flug'); },
   drop: d => run(() => api('drop', { Flight: +d.id })),
@@ -1343,9 +1642,9 @@ const ACT = {
   sel: d => { sel = { t: d.t, id: +d.id }; form.task = ''; form.sqn = ''; const o = item(sel); if (o && (d.t !== 'f' || up(o))) center(o); render(); },
   unsel: () => { sel = null; render(); },
   goto: d => { if (+d.x || +d.z) center({ X: +d.x, Z: +d.z }); },
-  zin: () => zoom(cw() / 2, ch() / 2, 1.5),
-  zout: () => zoom(cw() / 2, ch() / 2, 1 / 1.5),
-  zfit: () => { fit(); redraw(); },
+  zin: () => map?.zoomIn(),
+  zout: () => map?.zoomOut(),
+  zfit: () => map && fit(),
   pkg: d => run(async () => {
     const r = await api('package', { Kind: d.kind, Target: +d.id, Task: form.task || d.task, Sqn: form.sqn ? +form.sqn : null });
     toast(`Package ${r.Id} created – see ATO`, true);
@@ -1403,9 +1702,11 @@ document.addEventListener('change', e => {
   if (c) { if (t.tagName === 'INPUT' && t.type !== 'checkbox') t.blur(); CHG[c.dataset.chg]?.(t.value, c.dataset, t); return; }
   if (t.dataset.lay) {
     lay[t.dataset.lay] = t.checked; store('lay', lay);
-    if (t.dataset.lay === 'sat' && t.checked) loadSat();
+    if (t.dataset.lay === 'terr' && map) map.setLayoutProperty('terr-fill', 'visibility', t.checked ? 'visible' : 'none');
+    if (t.dataset.lay === 'borders' && map) for (const id of ['borders-case', 'borders']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', t.checked ? 'visible' : 'none');
     redraw();
   }
+  if ('bm' in t.dataset) { lay.bm = t.value; store('lay', lay); basemap(); }
 });
 document.addEventListener('input', e => {
   if (e.target.dataset.k === 'q' && e.target.dataset.chg === 'of') {        // Live-Suche: Zeilen ausblenden, Liste baut sich beim Verlassen neu
@@ -1424,7 +1725,7 @@ document.addEventListener('toggle', e => { if (e.target.dataset?.tog === 'rep') 
 addEventListener('keydown', e => {
   const a = document.activeElement;
   if (a && (/SELECT|TEXTAREA/.test(a.tagName) || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)))) return;
-  if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { sel = null; render(); } return; }
+  if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { if (ruler.on && (ruler.a || ruler.b)) { ruler.a = ruler.b = ruler.h = null; redraw(); return; } sel = null; render(); } return; }
   if (st.screen !== 'map' || !W) return;
   const w = Object.entries(WINS).find(([, [, k]]) => k === e.key);
   if (w) { openWin(w[0], !st.wins[w[0]]?.open); return; }
@@ -1434,28 +1735,80 @@ addEventListener('keydown', e => {
 
 // ---------- Start ----------
 
+/// Load a picture onto a canvas; null if it is missing or broken
+async function loadImg(src) {
+  const img = new Image();
+  await new Promise(ok => { img.onload = img.onerror = ok; img.src = src; });
+  if (!img.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext('2d').drawImage(img, 0, 0);
+  return c;
+}
+
 (async function init() {
   if (!Object.keys(st.wins).length) st.wins = { flug: { open: true }, ato: { open: true } };
-  if (lay.sat) loadSat();
+  lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
+  const webgl2 = !!document.createElement('canvas').getContext('webgl2');
+  if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
   for (;;) {                                                              // App startet noch (oder wird gerade aktualisiert): weiter versuchen
     try { S = await api('static'); break; }
     catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsCampaign.exe running?'); await new Promise(ok => setTimeout(ok, 1500)); }
   }
   $('#toast').hidden = true;
-  relief = new Image();
-  await new Promise(ok => { relief.onload = relief.onerror = ok; relief.src = '/bg/relief.png'; });
-  if (relief.naturalWidth) {
-    const c = document.createElement('canvas'); c.width = relief.naturalWidth; c.height = relief.naturalHeight;
-    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(relief, 0, 0);
-    const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
-    sea = { w: c.width, h: c.height, d: new Uint8ClampedArray(d), cell: (S.Relief.Z1 - S.Relief.Z0) / c.width };
-    for (let j = 0; j < d.length; j += 4) {                                 // Design: Meer fast schwarz, Land dunkel mit leichtem Relief
-      if (Math.abs(d[j] - 38) < 8 && Math.abs(d[j + 1] - 72) < 8 && Math.abs(d[j + 2] - 104) < 8) { d[j] = 9; d[j + 1] = 11; d[j + 2] = 13; continue; }
-      const v = 13 + (0.3 * d[j] + 0.59 * d[j + 1] + 0.11 * d[j + 2]) / 255 * 26;
-      d[j] = v; d[j + 1] = v + 3; d[j + 2] = v + 6;
+  const oldServer = typeof S.Map !== 'object';                       // ältere Instanz (vor MapLibre): keine TM-Parameter
+  if (oldServer) toast('An older Warclock instance is still running and serves this page – close its console window and start Warclock again', false, true);
+  if (webgl2 && !oldServer) {
+    // Water mask: white = water, one pixel per height-grid cell. Never drawn – it only tells the client which
+    // side of a coastline a point is on, so its DCS grid frame is all it needs.
+    const mask = await loadImg('/bg/sea.png');
+    if (mask) {
+      const d = mask.getContext('2d').getImageData(0, 0, mask.width, mask.height).data;
+      sea = { w: mask.width, h: mask.height, d: new Uint8ClampedArray(d), cell: (S.Terrain.Z1 - S.Terrain.Z0) / mask.width };
     }
-    g.putImageData(im, 0, 0);
-    relief.c = c;
+    const mgl = await import('./vendor/maplibre/maplibre-gl.mjs');
+    const T = S.Tile, dem = S.Tiles.dem, SEA = '#1c3854';   // SEA is Tiles.Water on the server: the background must match the tile's water, or the map edge shows a seam
+    // International borders: the global Natural Earth dataset, clipped to this theater. No file → no layer.
+    let bordersFC = null;
+    try { const r = await fetch('/borders.geojson'); if (r.ok) bordersFC = await r.json(); } catch { }
+    try { const r = await fetch('/countries.geojson'); if (r.ok) CNAT = await r.json(); } catch { }
+    const srcs = {
+      dem: { type: 'raster-dem', tiles: [`/tiles/dem/{z}/{x}/{y}.png`], tileSize: T, minzoom: dem.MinZoom, maxzoom: dem.MaxZoom },
+      sea: { type: 'raster', tiles: [`/tiles/sea/{z}/{x}/{y}.png`], tileSize: T, minzoom: dem.MinZoom, maxzoom: dem.MaxZoom },
+      terr: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      ...(bordersFC ? { borders: { type: 'geojson', data: clipBorders(bordersFC, 0.3) } } : {}),
+      esri: { type: 'raster', tiles: [TILES], tileSize: 256, attribution: ATTR },
+    };
+    if (S.Tiles.img) srcs.img = { type: 'raster', tiles: [`/tiles/img/{z}/{x}/{y}.png`], tileSize: T, minzoom: S.Tiles.img.MinZoom, maxzoom: S.Tiles.img.MaxZoom };
+    // Stack, bottom to top: background → hillshade → one imagery source → water tint → territory. Only one
+    // imagery source is ever visible; basemap() switches between them.
+    const layers = [
+      { id: 'bg', type: 'background', paint: { 'background-color': SEA } },
+      { id: 'hillshade', type: 'hillshade', source: 'dem', paint: { 'hillshade-exaggeration': 0.5, 'hillshade-illumination-direction': 315, 'hillshade-shadow-color': 'rgba(16,22,30,0.55)', 'hillshade-highlight-color': 'rgba(236,231,220,0.6)', 'hillshade-accent-color': 'rgba(96,134,170,0.35)' } },
+      ...(S.Tiles.img ? [{ id: 'img', type: 'raster', source: 'img', layout: { visibility: 'none' } }] : []),
+      { id: 'esri', type: 'raster', source: 'esri', layout: { visibility: 'none' } },
+      { id: 'sea', type: 'raster', source: 'sea', layout: { visibility: 'none' } },
+      { id: 'terr-fill', type: 'fill', source: 'terr', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.24 }, layout: { visibility: lay.terr ? 'visible' : 'none' } },
+      ...(bordersFC ? [
+        { id: 'borders-case', type: 'line', source: 'borders', paint: { 'line-color': 'rgba(9,11,13,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.8, 9, 4.4] }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
+        { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': C.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], 'line-opacity': 0.92 }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
+      ] : []),
+    ];
+    const pol = frame();                                                    // bnd and zFit are set here; the constructor gets the same frame fit() and basemap() use
+    map = new mgl.Map({
+      container: mapEl,
+      style: { version: 8, sources: srcs, layers },
+      bounds: pol.bounds,                                                   // framed like fit(), refined by fit() once the panels are open
+      minZoom: pol.minZoom, maxZoom: pol.maxZoom,                           // minZoom = coverage floor: no zoom-out can show void beside the tiles
+      maxBounds: pol.bounds,                                                // no slack: the viewport clamp can never expose void beside the tiles
+      attributionControl: false,                                             // we draw our own attribution (#attr)
+    });
+    map.on('error', onMapError);                                             // vor der Load: Init-Fehler zählen mit
+    await new Promise((ok, fail) => { const t = setTimeout(() => fail(new Error('basemap did not initialize – F12 → Console')), 10000); map.once('load', () => { clearTimeout(t); ok(); }); });
+    basemap();
+    fit();
+    bindMap();
+    addEventListener('online', () => { clearTimeout(probe.h); probe.h = setTimeout(probe, 1500); });
+    probe();
   }
   await load();
   if (st.screen === 'menu') getSaves();

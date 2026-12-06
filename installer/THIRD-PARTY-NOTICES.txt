@@ -9,6 +9,14 @@ Warclock itself is licensed under the GNU GPL 3.0 (LICENSE.txt).
 Bundled
   .NET 8 Runtime (inside DcsCampaign.exe) ... MIT ... https://github.com/dotnet/runtime
 
+  MapLibre GL JS 6.19.0 (web/vendor/maplibre/, map basemap) ... BSD-3-Clause
+  Full license: web/vendor/maplibre/LICENSE (also covers bundled upstream code:
+  mapbox-gl-js v1.13 and earlier, glfx.js, d3-color) ... https://github.com/maplibre/maplibre-gl-js
+
+Runtime (online only, with "Satellite" basemap + network; nothing stored on disk)
+  Esri World Imagery map tiles ... use with attribution "© Esri, Maxar, Earthstar
+  Geographics" (service: server.arcgisonline.com/.../World_Imagery/MapServer)
+
 Recommended, not included: Splash Damage script by Stevey666
   Download it yourself from https://www.digitalcombatsimulator.com/en/files/3344761/
   Warclock embeds an unchanged copy into generated missions if you place Splash_Damage_*.lua

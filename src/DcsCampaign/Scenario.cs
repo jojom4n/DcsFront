@@ -625,9 +625,10 @@ static class Scenario
         {
             double a = w.Rnd() * Math.PI * 2, d = dist * (0.6 + 0.4 * w.Rnd());
             double nx = x + Math.Cos(a) * d, nz = z + Math.Sin(a) * d;
-            if (!w.Th.Water(nx, nz) && !w.Th.Clipped(nx, nz) && w.Objs.All(o => Geo.Dist(o.X, o.Z, nx, nz) > 1500)) return (nx, nz);
+            if (w.Th.Height(nx, nz) > 3 && !w.Th.Clipped(nx, nz) && w.Objs.All(o => Geo.Dist(o.X, o.Z, nx, nz) > 1500)) return (nx, nz);   // Kriterium wie der .miz-Snap (Theater.Land): nichts im Meer, Spielstand == .miz
         }
-        return (x + dist, z);
+        var p = w.Th.Land(x + dist, z, 24000);                // Küstenflachland: Land kann über 8 km hinaus liegen
+        return (p.X, p.Z);
     }
 
     // Attrappen: für den Gegner Flugabwehr wie jede andere (Radarwarner, Kartusche, Ziel), schießen aber nie. Aufklärungsflüge entlarven sie.
@@ -703,7 +704,6 @@ static class Scenario
             var t = w.Nodes.FirstOrDefault(n => n.Name == at);                // Hinterland (nicht im Straßennetz): Ziel ohne Bodenanschluss
             var tw = t == null ? w.Th.Towns.FirstOrDefault(n => n.Name == at) ?? throw new Exception("Town missing on the map: " + at) : null;
             var (x, z) = Near(w, t?.X ?? tw!.X, t?.Z ?? tw!.Z, t == null ? 1500 : k == OK.Sam ? 6000 : k == OK.Ewr ? 4000 : 2500);
-            if (t == null && w.Th.Water(x, z)) (x, z) = (tw!.X, tw.Z);       // kleine Inseln
             var o = new Obj { Id = w.NewId(), Kind = k, Name = name, Side = s, X = x, Z = z, Node = t?.Id ?? -1, Value = value, Sys = sys };
             if (k == OK.Depot) { o.Cap = name.StartsWith("Army") ? 4000 : 2000; o.Stock = o.Fuel = o.Cap * 0.6; }
             if (k == OK.Factory) o.Output = FactoryOutput;

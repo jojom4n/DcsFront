@@ -697,17 +697,6 @@ static class Miz
 
     // ---------- Bodentruppen, Stellungen, Gebäude ----------
 
-    /// Nächster Punkt an Land (Fahrzeuge nicht ins Meer stellen).
-    static P Land(Theater th, double px, double pz)
-    {
-        for (double r = 0; r <= 8000; r += 500)
-            for (int a = 0; a < (r == 0 ? 1 : 12); a++)
-            {
-                var p = Geo.Move(new P(px, pz), a * 30, r);
-                if (th.Height(p.X, p.Z) > 3 && !th.Clipped(p.X, p.Z)) return p;
-            }
-        return new P(px, pz);
-    }
 
     static List<P> Spread(P c, int n, double hdg, double gap) =>
         Enumerable.Range(0, n).Select(i => Geo.Move(Geo.Move(c, hdg + 90, (i % 4 - 1.5) * gap), hdg + 180, i / 4 * gap)).ToList();
@@ -732,7 +721,7 @@ static class Miz
         int ax = w.Axes.FindIndex(a => Sim.Front(w, a) is var (r, b) && (r == f.Target || b == f.Target));
         var own = w.Nodes.Where(n => n.Owner == f.Side).MinBy(n => Geo.Dist(n.X, n.Z, tp.X, tp.Z));
         double brg = own == null ? 0 : Geo.Brg(tp, new P(own.X, own.Z));
-        var spots = (from d in new[] { 4000.0, 3000, 5000, 6000 } from o in new[] { 0.0, -25, 25, -50, 50 } select Land(w.Th, Geo.Move(tp, brg + o, d).X, Geo.Move(tp, brg + o, d).Z)).ToList();
+        var spots = (from d in new[] { 4000.0, 3000, 5000, 6000 } from o in new[] { 0.0, -25, 25, -50, 50 } select w.Th.Land(Geo.Move(tp, brg + o, d).X, Geo.Move(tp, brg + o, d).Z)).ToList();
         int i = Math.Max(0, ax) % Tasking.Jtacs.Length, k = (i + 9) % Tasking.Jtacs.Length;
         return new(Tasking.Jtacs[i], i + 1, Tasking.Jtacs[k], k + 1, spots.FirstOrDefault(p => Los(w.Th, p, tp), spots[0]), tp);
     }
@@ -780,7 +769,7 @@ static class Miz
         var w = x.W;
         var tpl = Scenario.Templates[u.Template];
         int n = Math.Clamp((int)Math.Round(tpl.Length * u.Str), 1, tpl.Length);
-        var c = Land(w.Th, u.X, u.Z);
+        var c = w.Th.Land(u.X, u.Z);
         var en = w.Nodes.Where(m => m.Owner != u.Side).MinBy(m => Geo.Dist(m.X, m.Z, c.X, c.Z));
         double hdg = en == null ? 0 : Geo.Brg(c, new P(en.X, en.Z));
         var veh = Spread(c, n, hdg, 60).Select((p, i) => (tpl[i], $"U{u.Id}-{i + 1}", p, hdg)).ToList();
@@ -798,7 +787,7 @@ static class Miz
     {
         var u = x.W.Units.First(u => u.Id == p.Unit);
         var tpl = Scenario.Templates[u.Template];
-        var c = Land(x.W.Th, p.X, p.Z);
+        var c = x.W.Th.Land(p.X, p.Z);
         var t = x.W.Nodes[p.Toward];
         double hdg = Geo.Brg(c, new P(t.X, t.Z));
         var veh = Spread(c, Math.Min(3, tpl.Length), hdg, 60).Select((q, i) => (tpl[i], $"U{u.Id}-{100 + 3 * k + i}", q, hdg)).ToList();
@@ -812,7 +801,7 @@ static class Miz
         var parts = Scenario.Sams[o.Sys].Parts;
         int nl = parts.Where(p => Role(p.T) == "l").Sum(p => p.N), li = 0, k = 0;
         double ring = o.Sys is "SA-10" or "Patriot" ? 220 : 110;
-        var c = Land(x.W.Th, o.X, o.Z);
+        var c = x.W.Th.Land(o.X, o.Z);
         var veh = new List<(string T, string N, P P, double H)>();
         foreach (var (t, n) in parts)
             for (int i = 0; i < n; i++)
@@ -842,7 +831,7 @@ static class Miz
         int n = Scenario.Statics[o.Kind].Length;
         var c = new P(o.X, o.Z);
         if (o.Kind == OK.Airbase && x.W.Th.Bases.FirstOrDefault(b => b.Id == o.BaseId) is { } ab) c = Geo.Move(c, ab.RwyHdg + 90, 900);
-        c = Land(x.W.Th, c.X, c.Z);
+        c = x.W.Th.Land(c.X, c.Z);
         return Enumerable.Range(0, n).Select(i => Geo.Move(c, 360.0 * i / n + 15, i == 0 ? 0 : 120)).ToList();
     }
 
@@ -872,7 +861,7 @@ static class Miz
         var tpl = Scenario.Templates[cv.Side == Side.Red ? "Convoy-RU" : "Convoy-BL"];
         int n = Math.Clamp(cv.Trucks, 1, 10);
         var path = cv.Path.Skip(cv.Leg).Take(5).Select(id => new P(w.Nodes[id].X, w.Nodes[id].Z)).ToList();
-        var c = Land(w.Th, cv.X, cv.Z);
+        var c = w.Th.Land(cv.X, cv.Z);
         double hdg = path.Count > 0 ? Geo.Brg(c, path[0]) : 0;
         var veh = Enumerable.Range(0, n).Select(i => (tpl[i % tpl.Length], $"C{cv.Id}-{i + 1}/{n}", Geo.Move(c, hdg + 180, i * 40.0), hdg)).ToList();
         x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"C{cv.Id}"], $"C{cv.Id} {(cv.Rail ? "Train" : "Convoy")}", veh, path, "Average", cv.Side != w.Player, 12), $"C{cv.Id}", GroundR);
