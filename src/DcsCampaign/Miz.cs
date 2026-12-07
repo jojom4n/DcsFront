@@ -39,6 +39,8 @@ static class Miz
     };
     /// DCS-Länder-Ids (Scripts\Database\db_countries.lua)
     static readonly Dictionary<string, int> Countries = new() { ["Russia"] = 0, ["USA"] = 2, ["Georgia"] = 16, ["Iran"] = 34, ["Oman"] = 73, ["United Arab Emirates"] = 74, ["Syria"] = 47, ["Israel"] = 15, ["Turkey"] = 3, ["Jordan"] = 59, ["UK"] = 4 };
+    /// Alle DCS-Länder-Ids (Scripts\Database\db_countries.lua): der Editor listet als Neutrale die, die in keiner Koalition stehen.
+    static readonly int[] AllCountryIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92];
     static readonly Dictionary<string, string> TplCountry = new() { ["RU"] = "Russia", ["GE"] = "Georgia", ["IR"] = "Iran", ["AE"] = "United Arab Emirates", ["SY"] = "Syria", ["IL"] = "Israel", ["TR"] = "Turkey", ["JO"] = "Jordan" };
     public static readonly string[] Skill = ["Average", "Good", "High", "Excellent"];
     static readonly string[] AwacsCs = ["Overlord", "Magic", "Wizard", "Focus", "Darkstar"], TankerCs = ["Texaco", "Arco", "Shell"];
@@ -967,25 +969,32 @@ static class Miz
             return D(("name", s == Side.Blue ? "blue" : "red"), ("bullseye", D(("x", bull.X), ("y", bull.Z))), ("nav_points", D()), ("country", countries));
         }
         var res = D(("actions", D()), ("conditions", D()), ("func", D()));
+        var zero = D(("blue", 0), ("neutrals", 0), ("red", 0));
+        var blue = new HashSet<int>(x.W.S.BlueIds);
+        var red = new HashSet<int>(x.W.S.RedIds);
         return D(
-            ("coalition", D(("blue", Coal(Side.Blue)), ("red", Coal(Side.Red)))),
-            ("coalitions", D(("blue", x.W.S.BlueIds.Select(i => (object?)i).ToList()), ("neutrals", L()), ("red", x.W.S.RedIds.Select(i => (object?)i).ToList()))),
+            ("coalition", D(("blue", Coal(Side.Blue)), ("neutrals", D(("bullseye", D(("x", 0), ("y", 0))), ("country", D()), ("name", "neutrals"), ("nav_points", D()))), ("red", Coal(Side.Red)))),
+            ("coalitions", D(("blue", x.W.S.BlueIds.Select(i => (object?)i).ToList()), ("neutrals", AllCountryIds.Where(i => !blue.Contains(i) && !red.Contains(i)).Cast<object?>().ToList()), ("red", x.W.S.RedIds.Select(i => (object?)i).ToList()))),
             ("currentKey", 0),
             ("date", D(("Day", t0.Day), ("Month", t0.Month), ("Year", t0.Year))),
             ("descriptionText", "DictKey_descriptionText_1"), ("descriptionBlueTask", "DictKey_descriptionBlueTask_2"),
-            ("descriptionRedTask", "DictKey_descriptionRedTask_3"), ("sortie", "DictKey_sortie_4"), ("maxDictId", 4),
+            ("descriptionRedTask", "DictKey_descriptionRedTask_3"), ("descriptionNeutralsTask", "DictKey_descriptionNeutralsTask_5"),
+            ("sortie", "DictKey_sortie_4"), ("maxDictId", 5),
             ("failures", D()), ("forcedOptions", D()), ("goals", D()),
+            ("groundControl", D(("isPilotControlVehicles", false),
+                ("passwords", D(("artillery_commander", D()), ("forward_observer", D()), ("instructor", D()), ("observer", D()))),
+                ("roles", D(("artillery_commander", zero), ("forward_observer", zero), ("instructor", zero), ("observer", zero))))),
             ("map", D(("centerX", home.X), ("centerY", home.Z), ("zoom", 1000000))),
-            ("pictureFileNameB", D()), ("pictureFileNameN", D()), ("pictureFileNameR", D()), ("requiredModules", D()),
+            ("pictureFileNameB", D()), ("pictureFileNameN", D()), ("pictureFileNameR", D()), ("pictureFileNameServer", D()), ("requiredModules", D()),
             ("result", D(("offline", res), ("blue", res), ("red", res), ("total", 0))),
             ("start_time", (int)(t0 - t0.Date).TotalSeconds), ("theatre", x.W.Th.Map.Id),
             ("trig", D(("actions", L(string.Concat(Keys.Select(k => $"a_do_script_file(getValueResourceByKey(\"{k}\"));")))),
-                ("conditions", L("return(true)")), ("customStartup", D()), ("events", D()), ("flag", L(true)), ("func", D()),
+                ("conditions", L("return(true)")), ("custom", D()), ("customStartup", D()), ("events", D()), ("flag", L(true)), ("func", D()),
                 ("funcStartup", L("if mission.trig.conditions[1]() then mission.trig.actions[1]() end")))),
             ("triggers", D(("zones", D()))),
             ("trigrules", L(D(("actions", L([.. Keys.Select(k => (object?)D(("file", k), ("predicate", "a_do_script_file")))])),
                 ("colorItem", "0xffffffff"), ("comment", "Warclock: data + feedback + Splash Damage"), ("eventlist", ""), ("predicate", "triggerStart"), ("rules", D())))),
-            ("usedModules", D()), ("version", 20), ("weather", Weather(x.W.Wx)));
+            ("version", 23), ("weather", Weather(x.W.Wx)));
     }
 
     static Dictionary<string, object?> Weather(Weather x)
@@ -993,7 +1002,7 @@ static class Miz
         int dens = (int)Math.Round(Math.Clamp(x.Cloud, 0, 1) * 10);
         if (x.Rain) dens = Math.Max(dens, 9);
         double to = (x.WindDir + 180) % 360;                      // DCS speichert die Richtung, in die der Wind weht
-        return D(("atmosphere_type", 0), ("type_weather", 0), ("name", "Campaign"), ("qnh", Math.Round(x.Qnh)), ("season", D(("temperature", Math.Round(x.Temp)))),
+        return D(("atmosphere_type", 0), ("type_weather", 0), ("name", "Campaign"), ("modifiedTime", true), ("qnh", Math.Round(x.Qnh)), ("season", D(("temperature", Math.Round(x.Temp)))),
             ("clouds", D(("base", Math.Round(x.Base)), ("density", dens), ("thickness", Math.Round(200 + x.Cloud * 1800)), ("iprecptns", x.Rain ? 1 : 0))),
             ("visibility", D(("distance", Math.Min(80000, x.Vis)))), ("fog", D(("thickness", 0), ("visibility", 0))), ("enable_fog", false),
             ("enable_dust", false), ("dust_density", 0), ("groundTurbulence", 0), ("halo", D(("preset", "auto"))), ("cyclones", D()),
@@ -1089,7 +1098,7 @@ static class Miz
             Text("mission", Lua.Write("mission", Mission(x, pages[0].Home)));
             Text("warehouses", Lua.Write("warehouses", Warehouses(x.W, Demand(x), WsMap())));
             Text("l10n/DEFAULT/dictionary", Lua.Write("dictionary", D(("DictKey_descriptionText_1", pages[0].Brief), ("DictKey_descriptionBlueTask_2", string.Join("\n\n", pages.Select(pg => pg.Task))),
-                ("DictKey_descriptionRedTask_3", ""), ("DictKey_sortie_4", string.Join(", ", mine.Select(m => $"{m.Callsign} – {m.Task}"))))));
+                ("DictKey_descriptionRedTask_3", ""), ("DictKey_descriptionNeutralsTask_5", ""), ("DictKey_sortie_4", string.Join(", ", mine.Select(m => $"{m.Callsign} – {m.Task}"))))));
             var res = D(("ResKey_1", "DcsCampaignData.lua"), ("ResKey_2", "DcsCampaign.lua"));
             if (splash != null) { res["ResKey_3"] = Path.GetFileName(splash); Put("l10n/DEFAULT/" + Path.GetFileName(splash), File.ReadAllBytes(splash)); }
             Text("l10n/DEFAULT/mapResource", Lua.Write("mapResource", res));

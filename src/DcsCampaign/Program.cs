@@ -1035,6 +1035,13 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         var mission = File.ReadAllText(Path.Combine(x, "mission"));
         int groups = Regex.Matches(mission, @"\[""groupId""\]").Count;
         check(Lua.Parse(mission).ContainsKey("mission") && mission.Contains("\"Player\"") && groups > 5, $"Mission lesbar: Spielerflug + {groups - 1} weitere Gruppen, {mission.Length / 1024} KB");
+        var mm = (Dictionary<string, object?>)Lua.Parse(mission)["mission"]!;
+        int neutralIds = Lua.Arr<object>(Lua.Get(Lua.Get(mm, "coalitions"), "neutrals")!).Count();
+        check(Lua.Num(mm, "version") == 23 && Lua.Get(Lua.Get(mm, "coalition"), "neutrals") is Dictionary<string, object?>
+              && Lua.Get(Lua.Get(mm, "groundControl"), "isPilotControlVehicles") is false && Lua.Get(Lua.Get(mm, "trig"), "custom") is Dictionary<string, object?>
+              && mm.ContainsKey("pictureFileNameServer") && mm.ContainsKey("descriptionNeutralsTask") && !mm.ContainsKey("usedModules")
+              && neutralIds == 92 - m.S.BlueIds.Length - m.S.RedIds.Length,
+            $"MP-Struktur wie im Missionseditor: version 23, groundControl, coalitions.neutrals ({neutralIds} = 92 − {m.S.BlueIds.Length} blue − {m.S.RedIds.Length} red), trig.custom, pictureFileNameServer, ohne usedModules");
         var gl = new List<object?>();
         void Walk(object? o) { if (o is not Dictionary<string, object?> d) return; if (d.ContainsKey("groupId")) gl.Add(d); else foreach (var v in d.Values) Walk(v); }
         Walk(Lua.Parse(mission)["mission"]);
