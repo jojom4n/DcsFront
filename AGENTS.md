@@ -24,13 +24,14 @@ loadout/pylon data tables), `Web.cs` (HTTP server + API), `Model.cs`, `Tasking.c
 
 ```
 dotnet build -c Release src/DcsCampaign/DcsCampaign.csproj     # must end: Errori: 0
-DCSCAMP_DEV=1 src/DcsCampaign/bin/Release/net8.0-windows/DcsCampaign.exe --test
+DCSCAMP_DEV='C:\Users\<you>\AppData\Local\Temp\warclock-dev' src/DcsCampaign/bin/Release/net8.0-windows/DcsCampaign.exe --test
 ```
 
-`DCSCAMP_DEV=1` is required for headless runs: it switches to a private data folder
-and stops the browser from opening. The self-test prints `OK …` / `FEHLER …` lines;
-the exit code is the number of `FEHLER`. Baseline on this branch: **74 OK / 0 FEHLER**
-(`upstream/main` alone: 72).
+`DCSCAMP_DEV` is required for headless runs and its value **is the data directory**, so
+it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSCAMP_DEV=1`
+writes saves into a junk `.\1\` folder next to the current directory). It also stops the
+browser from opening. The self-test prints `OK …` / `FEHLER …` lines; the exit code is
+the number of `FEHLER`. Baseline on `develop`: **75 OK / 0 FEHLER**.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria traeger bda gulf logistik`. Run them when you
@@ -62,20 +63,26 @@ release work.
 
 ## Branch rules (this fork)
 
-The upstream project is `Iceman1991/Warclock` (`git remote add upstream …` if absent);
-this fork is the base of an independently developed version.
+The fork develops independently of `Iceman1991/Warclock`: since 2026-12-07 every new
+branch is cut from `develop`, upstream is no longer the base of our work.
 
 | branch | role | rule |
 |---|---|---|
-| `main` | mirror of `upstream/main` | **never** commit here; only `git merge --ff-only upstream/main` |
-| `develop` | integration branch for our version | everything lands here |
-| `fix-*` | one self-contained fix, base `upstream/main`, submitted as an upstream PR | never merge `develop` into these; keep one squashed commit |
-| `feat-*` | one feature, base `upstream/main` | merged into `develop` with a merge commit (provenance preserved) |
+| `develop` | integration branch, everything lands here | the base of every new branch; keep it building and green |
+| `fix-*` | one self-contained fix, base `develop` | keep one squashed commit |
+| `feat-*` | one feature, base `develop` | merged into `develop` with a merge commit (provenance preserved) |
 
-Merge direction is one-way: `upstream/main → main → develop`. A `fix-*` that upstream
-accepts arrives in `develop` through `upstream/main`, never the other way. While a PR
-is open, pushing more commits to its branch updates the PR automatically; rebasing or
-merging `develop` into it does not — it pollutes the diff.
+**Exception:** the `fix-*` branches already pushed upstream (`fix-f10`, `fix-loadout`,
+`fix-mp`, `fix-routes`) are **open pull requests against `Iceman1991/Warclock`**. Leave
+them based on `upstream/main` and untouched: do not rebase them onto `develop`, do not
+merge `develop` into them — that pollutes the PR diff. Their content already sits in
+`develop` through the merge commits.
+
+`main` is the old mirror of `upstream/main` (0.9.0), kept as history only: nothing is
+branched from it and nothing is merged back from upstream as a rule. Take an upstream
+fix by cherry-picking it onto `develop` if we want it. Rebase a branch onto `develop`
+freely — `git rebase develop` — force-pushing its own branch is fine, `develop` itself
+is never rebased.
 
 ## Working notes
 
