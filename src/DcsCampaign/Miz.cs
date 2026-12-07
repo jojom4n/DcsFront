@@ -326,7 +326,19 @@ static class Miz
     {
         "CAP" => "CAP", "Sweep" => "Fighter Sweep", "Escort" => "Escort", "CAS" => "CAS", "SEAD" or "Jammer" => "SEAD", "Recon" => "Reconnaissance", "AWACS" => "AWACS", "Tanker" => "Refueling", "OCA" => "Runway Attack", "Antiship" => "Antiship Strike", "CSAR" or "Transport" => "Transport", _ => "Ground Attack",
     };
-    static string WpName(Wp r) => r.Kind switch { "push" => "PUSH", "ip" => "IP", "target" => r.Name switch { "Pilot" => "PILOT", "Anflug" => "APPROACH", _ => "TARGET" }, "egress" => "EGRESS", "orbit" => "STATION", "orbit2" => "STATION END", "land" => r.Name, _ => "" };
+    // F-14A/B ohne GPS: das INS kennt nur die ersten 3 nummerierten Routenpunkte + NTP DP/IP/ST/HA + Heimatplatz
+    static readonly string[] F14Ins = ["F-14B", "F-14A-135-GR", "F-14A-135-GR-Early", "F-14A-95-GR"];
+    internal static string WpName(Wp r, string type) => r.Kind switch
+    {
+        "push" => F14Ins.Contains(type) ? "DP" : "PUSH",
+        "ip" => "IP",
+        "target" => F14Ins.Contains(type) ? "ST" : r.Name switch { "Pilot" => "PILOT", "Anflug" => "APPROACH", _ => "TARGET" },
+        "egress" => F14Ins.Contains(type) ? "HA" : "EGRESS",
+        "orbit" => "STATION",
+        "orbit2" => "STATION END",
+        "land" => r.Name,
+        _ => r.Name,   // nav: Standardname (WP1, WP2, …)
+    };
 
     static (Base, string) Player(Ctx x, string start)
     {
@@ -363,7 +375,7 @@ static class Miz
             pts.Add(Pt(x, lead.X, lead.Z, b.Elev, 0, type, action, b.Name, ts, [], b.Id));
         }
         x.Wps.Add((start == "Luft" ? "Start (air)" : b.Name, lead.X, lead.Z, alt, start == "Luft" ? x.T0 : f.Takeoff));
-        foreach (var r in rest) { pts.Add(Leg(x, r, WpName(r), [])); x.Wps.Add((WpName(r) is { Length: > 0 } n ? n : "", r.X, r.Z, r.Alt, r.T)); }
+        foreach (var r in rest) { pts.Add(Leg(x, r, WpName(r, f.Type), [])); x.Wps.Add((WpName(r, f.Type), r.X, r.Z, r.Alt, r.T)); }
         var units = new List<object?>();
         for (int n = 1; n <= f.Alive; n++)
         {
@@ -624,7 +636,7 @@ static class Miz
             {
                 var (type, text) = MezTypes.GetValueOrDefault(o.Sys, ("Custom", o.Sys.Replace("SA-", "")));
                 int n = mez.Count + 1;
-                mez.Add(new JsonObject { ["id"] = $"MEZ_THRTS_{n}", ["num"] = n, ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z), ["text"] = text, ["threat_type"] = type, ["threat_ring_radius"] = Math.Round(o.Range / Geo.NM, 1), ["threat_level"] = 1 });
+                mez.Add(new JsonObject { ["id"] = $"MEZ_THRTS_{n}", ["num"] = n, ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z), ["text"] = text, ["threat_type"] = type, ["threat_ring_radius"] = Math.Round((o.Ring > 0 ? o.Ring : o.Range) / Geo.NM, 1), ["threat_level"] = 1 });   // die Kartusche zeichnet den nominalen DTC-Ring, nicht die Gefechtsreichweite
             }
             sa["MEZ_THRTS"] = mez;
             var flot = new JsonArray();
@@ -830,7 +842,7 @@ static class Miz
             foreach (var (t, n, p, h) in veh) x.Add(o.Side, country, "static", Static(x, n, t, "Air Defence", p, h, false, o.Side != x.W.Player));
         else
         {
-            var e = x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"O{o.Id}"], $"O{o.Id} {o.Name}", veh, [], "Excellent", o.Side != x.W.Player, sam: o.Kind == OK.Sam), $"O{o.Id}", GroundR + o.Range);   // Ring schneidet die Bubble
+            var e = x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"O{o.Id}"], $"O{o.Id} {o.Name}", veh, [], "Excellent", o.Side != x.W.Player, sam: o.Kind == OK.Sam), $"O{o.Id}", o.Kind == OK.Sam ? GroundR + Math.Clamp(o.Ring > 0 ? o.Ring : o.Range, 110000, 220000) : GroundR + o.Range);   // das Einheiten-Template zeichnet seinen Ring außerhalb der Stellung; die SAM-Spawn-Bubble deckt ihn ab
             if (o.Kind != OK.Sam) return;
             e["iads"] = Math.Round(o.Range);                               // IADS im Skript: dunkel bis Ziel in Reichweite, Netz = deckende Frühwarnradare/AWACS
             e["net"] = x.W.Objs.Where(r => r.Side == o.Side && r.Kind == OK.Ewr && r.Health > 0.3 && Geo.Dist(r.X, r.Z, o.X, o.Z) < r.Range * 0.8).Select(r => (object?)$"O{r.Id}")

@@ -506,7 +506,7 @@ static class Web
                 return new
                 {
                     o.Id, o.Name, o.Kind, o.Side, X = s?.X ?? o.X, Z = s?.Z ?? o.Z, o.Sys, o.BaseId, o.Value,
-                    Health = s?.Str ?? o.Health, Stock = s == null ? o.Stock : -1, Fuel = s == null ? o.Fuel : -1, Flow = s == null ? o.Flow : -1, o.Cap, Range = o.Range, o.MaxAlt,
+                    Health = s?.Str ?? o.Health, Stock = s == null ? o.Stock : -1, Fuel = s == null ? o.Fuel : -1, Flow = s == null ? o.Flow : -1, o.Cap, Range = o.Range, o.MinRange, o.MaxAlt, o.MinAlt, o.IsIR,
                     Missiles = s == null ? o.Missiles : -1, Seen = s?.T, Src = s?.Src ?? "", Claim = s?.Claim ?? false, Parts = s == null ? o.Parts : s.Parts,
                     Arms = s == null && o.Kind == OK.Airbase ? Air.Stores(w, o) : null, ArmsFull = s == null && o.Kind == OK.Airbase ? Air.Full(w, o) : null, Quiet = s == null && o.QuietUntil > w.Time, Decoy = s == null && o.Decoy,
                 };
@@ -519,8 +519,8 @@ static class Web
                 var s = Mine(f.Side) ? null : K($"F{f.Id}");
                 if (!Mine(f.Side) && (s == null || s.T < w.Time.AddMinutes(-3) || !Air.Up(f))) return null;
                 return s == null
-                    ? new { f.Id, f.Pkg, f.Side, f.Type, f.Callsign, f.Task, f.N, f.Alive, f.Status, f.Load, f.Pyl, f.Crew, f.Start, f.Why, f.Result, f.Takeoff, f.Land, f.Tot, f.X, f.Z, f.Alt, f.Freq, f.Tacan, f.Missiles, f.Arm, f.Player, f.InDcs, f.Sqn, f.Target, f.TargetKind, f.Part, f.Owner, Route = f.Route, Src = "" }
-                    : new { f.Id, Pkg = -1, f.Side, Type = "?", Callsign = "Contact", Task = "?", N = (int)s.Str, Alive = (int)s.Str, Status = "", Load = "", Pyl = (Dictionary<int, string>?)null, Crew = "", Start = "", Why = "", Result = "", Takeoff = s.T, Land = s.T, Tot = s.T, s.X, s.Z, f.Alt, Freq = 0.0, Tacan = 0, Missiles = -1, Arm = -1, Player = false, InDcs = false, Sqn = -1, Target = -1, TargetKind = "", Part = -1, Owner = "", Route = new List<Wp>(), s.Src };
+                    ? new { f.Id, f.Pkg, f.Side, f.Type, f.Callsign, f.Task, f.N, f.Alive, f.Status, f.Load, f.Pyl, f.Crew, f.Start, f.Why, f.Result, f.Takeoff, f.Land, f.Tot, f.X, f.Z, f.Alt, f.Freq, f.Tacan, f.Missiles, f.Arm, f.Player, f.InDcs, f.Sqn, f.Target, f.TargetKind, f.Part, f.Owner, Route = (object)f.Route.Select(p => new { p.Name, p.Kind, p.X, p.Z, p.Alt, p.Spd, p.T, Gnd = w.Th.Height(p.X, p.Z) }).ToList(), Src = "" }
+                    : new { f.Id, Pkg = -1, f.Side, Type = "?", Callsign = "Contact", Task = "?", N = (int)s.Str, Alive = (int)s.Str, Status = "", Load = "", Pyl = (Dictionary<int, string>?)null, Crew = "", Start = "", Why = "", Result = "", Takeoff = s.T, Land = s.T, Tot = s.T, s.X, s.Z, f.Alt, Freq = 0.0, Tacan = 0, Missiles = -1, Arm = -1, Player = false, InDcs = false, Sqn = -1, Target = -1, TargetKind = "", Part = -1, Owner = "", Route = (object)new List<Wp>(), s.Src };
             }).Where(x => x != null),
             Pkgs = w.Pkgs.Where(p => p.Side == me),
             Convoys = w.Convoys.Select(c =>
@@ -533,7 +533,7 @@ static class Web
             Ops = w.Axes.Select(a => new { a.Id, a.Name, Op = a.Op != "" && (a.OpSide == me || !w.Fog || a.Warned || a.Op != "Bereitstellung") ? a.Op : "", a.OpSide, a.OpSince }),
             Gates = w.S.Gates.Where(g => Mine(g.S)).Select(g => new { g.At, Open = Scenario.Find(w, g.At)?.Owner == g.S, Tons = g.Mun + g.Pol }),
             Events = w.Events.Where(e => e.Side == me || e.Side == Side.None || !w.Fog).TakeLast(400),
-            Threats = Air.Threats(w, me, 0).Select(t => t.Name),
+            Threats = Air.Threats(w, me, 3000).Select(t => t.Name),
             w.Report, Downed = w.Downed.Count(d => d.Side == me), w.Logbook, w.Me,
             w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? Air.Offers(w) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
                 new { Comm = new[] { Miz.Comm(w, pf, 1), Miz.Comm(w, pf, 2) }, Cmds = Miz.Cmds(w), Alt = new[] { Miz.AltWarn(w).Baro, Miz.AltWarn(w).Rdr }, Tacan = Miz.TacanOf(w, pf), Dtc = Miz.DtcName(), Home = Miz.Home(w, pf).Name }),

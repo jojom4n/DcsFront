@@ -19,7 +19,9 @@ public class Obj
     public OK Kind;
     public string Name = "", Sys = "";
     public Side Side;
-    public double X, Z, Value = 1, Stock, Fuel, Cap, Output, Range, MaxAlt, Flow;   // Stock = Munition/Material t, Fuel = Sprit t (je bis Cap); Flow: Brücke, t Nachschub der letzten ~24 h
+    public double X, Z, Value = 1, Stock, Fuel, Cap, Output, Range, MinRange, MaxAlt, MinAlt, Flow;   // Stock = Munition/Material t, Fuel = Sprit t (je bis Cap); Flow: Brücke, t Nachschub der letzten ~24 h
+    public double Ring;                 // SAM: nominaler Warnring (DTC) – nur Anzeige und Kartusche; Feuern und Planung nutzen Range
+    public bool IsIR;                     // SAM: IR-Suchkopf: kein Radarhorizont, darum verkürzt Geländeverdeckung ihn nicht
     public DateTime QuietUntil;
     public bool InDcs, Decoy, Exposed;          // Attrappe (Flugabwehr-Täuschung); vom Gegner als Attrappe erkannt
     public Dictionary<string, int>? Arms;       // Waffenbestand je Klasse (Flugplätze, Air.ArmClasses), null = noch nicht angelegt (Soll)
@@ -284,6 +286,15 @@ public class World
         w.Th = th ?? Theater.Get(w.Map);
         Geo.Use(w.Th.Map);
         w.Link();
+        // SAM-Daten kommen bei jedem Laden aus dem Katalog: Range/MinRange/Band = Raketenhüllkurve (Feuern, Planung), Ring =
+        // nominaler DTC-Warnring (nur Anzeige und Kartusche). Systeme ohne Katalogeintrag behalten, was der Spielstand enthält.
+        foreach (var o in w.Objs)
+            if (o.Kind == OK.Sam && Scenario.Specs.TryGetValue(o.Sys, out var sp))
+            {
+                o.Range = sp.MaxKm * 1000; o.MinRange = sp.MinKm * 1000; o.Ring = sp.RingKm * 1000;
+                o.MaxAlt = sp.MaxAlt; o.MinAlt = sp.MinAlt;
+                o.IsIR = sp.IR;
+            }
         return w;
     }
     public static string J(object o) => JsonSerializer.Serialize(o, Js);

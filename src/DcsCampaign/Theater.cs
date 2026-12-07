@@ -232,10 +232,18 @@ public sealed class Theater
     /// Sichere Höhe (m) für Gelände um den Punkt; abgeschnittene Gipfel = höchster Gipfel der Karte (Kaukasus: Elbrus).
     public double Peak(double x, double z, double radius)
     {
+        // Wahrer Höchstwert über die Höhenzellen, deren Mitte im Radius liegt. Bilinear abgetastete Punkte
+        // unterschätzen schmale Grate: die Tastpunkte liegen auf Zellecken, wo der Wert gegen Null gemittelt wird.
         double m = 0;
-        for (double dx = -radius; dx <= radius; dx += HCell)
-            for (double dz = -radius; dz <= radius; dz += HCell)
-                m = Math.Max(m, Clipped(x + dx, z + dz) ? Map.Top : Height(x + dx, z + dz));
+        int r0 = Math.Max(0, (int)Math.Floor((HX0 - x - radius) / HCell)), r1 = Math.Min(HH - 1, (int)Math.Ceiling((HX0 - x + radius) / HCell));
+        int c0 = Math.Max(0, (int)Math.Floor((z - radius - HZ0) / HCell)), c1 = Math.Min(HW - 1, (int)Math.Ceiling((z + radius - HZ0) / HCell));
+        for (int rr = r0; rr <= r1; rr++)
+            for (int cc = c0; cc <= c1; cc++)
+            {
+                double cx = HX0 - (rr + 0.5) * HCell, cz = HZ0 + (cc + 0.5) * HCell;
+                if (Geo.Dist(x, z, cx, cz) > radius) continue;
+                m = Math.Max(m, H[rr * HW + cc] >= HMax - 30 ? Map.Top : H[rr * HW + cc]);
+            }
         return m;
     }
     bool LandAt(double x, double z) => Map.Land is { } l && Geo.ToLL(x, z) is var (la, lo) && l(la, lo);

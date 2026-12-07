@@ -4,3 +4,8 @@ dist/
 tmp/
 *.user
 .vs/
+
+# local caches written by the DCS datamine, machine-specific
+dcs_db.json
+dcs_missiles.json
+dcs_templates.json

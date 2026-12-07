@@ -62,7 +62,7 @@ static class Tasking
         var tp = new P(u.X, u.Z);
         var own = w.Units.Where(o => o.Side == f.Side).MinBy(o => Geo.Dist(o.X, o.Z, tp.X, tp.Z));
         var flak = w.Units.Where(o => o.Side != f.Side && o.Kind == UK.Shorad && Geo.Dist(o.X, o.Z, tp.X, tp.Z) < 12000).Select(o => o.Name)
-            .Concat(Air.Threats(w, f.Side, 1500).Where(t => Geo.Dist(t.X, t.Z, tp.X, tp.Z) < t.R).Select(t => t.Name)).Distinct().Take(3).ToList();
+            .Concat(Air.Threats(w, f.Side, 3000).Where(t => Geo.Dist(t.X, t.Z, tp.X, tp.Z) < t.R).Select(t => t.Name)).Distinct().Take(3).ToList();
         var back = own == null ? "" : Dir(Geo.Brg(tp, new P(own.X, own.Z)));
         var text = string.Join("\n", new[]
         {

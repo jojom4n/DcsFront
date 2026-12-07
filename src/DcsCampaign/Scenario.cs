@@ -302,21 +302,64 @@ static class Scenario
         ["Convoy-BL"] = ["M 818", "M 818", "M978 HEMTT Tanker", "M 818", "Hummer"],
     };
 
-    /// SAM-Systeme: Name, Reichweite km, max. Höhe m, Raketen, Teile (Typ, Anzahl)
-    public static readonly Dictionary<string, (double Km, double Alt, int Missiles, (string T, int N)[] Parts)> Sams = new()
+    /// SAM-Katalog: Gefechtsreichweite, Warnring, Höhenband (m), IR-Suchkopf, Lethalität — einzige Quelle.
+    /// MaxKm/MinKm = Hüllkurve der Rakete selbst, D_max/D_min der DCS-Waffendatenbank (dcs_db.json, Auslese der DCS-Installation).
+    ///   Danach wird gefeuert, woraus die Bedrohungskarte die Flüge heraushält und wonach das Risiko bemessen wird: DCS rechnet die Schüsse mit
+    ///   diesen Werten, also müssen Planung und Waffeneinsatz zu ihnen passen.
+    /// RingKm = detectionRange der DTC-Bedrohungstabellen (F-16C DTC MPD THREAT_PTS_defs.lua, F-18C DTC SA MEZ_THRTS_defs.lua, DCS 2.9.32),
+    ///   also der Ring, den die Datenkartusche zeichnet und den der Pilot auf dem HSI sieht. DCS zeichnet ihn bewusst größer als die Raketen-
+    ///   hüllkurve (SA-10: Ring 120 km, 5V55 40 km) — nur Hinweis, niemals zum Feuern oder Planen. Fehlt das System dort: distanceMax
+    ///   des Starters aus seinem Fahrzeug-Template. Hat DCS gar keinen Raketeneintrag, fällt MaxKm auf diese Template-Reichweite zurück.
+    /// MinAlt/MaxAlt = H_min / H_max der Rakete (Auslese der DCS-Installation). Reichweite innerhalb des Bandes gleich, außerhalb 0
+    /// (Obergrenze der Rakete), wie bei der DCS-KI (max_trg_alt des Starters).
+    public static readonly Dictionary<string, (double MinKm, double MaxKm, double RingKm, double MinAlt, double MaxAlt, bool IR, int Leth)> Specs = new()
     {
-        ["SA-10"] = (75, 27000, 16, [("S-300PS 64H6E sr", 1), ("S-300PS 40B6MD sr", 1), ("S-300PS 40B6M tr", 1), ("S-300PS 54K6 cp", 1), ("S-300PS 5P85C ln", 2), ("S-300PS 5P85D ln", 2)]),
-        ["SA-11"] = (35, 22000, 12, [("SA-11 Buk SR 9S18M1", 1), ("SA-11 Buk CC 9S470M1", 1), ("SA-11 Buk LN 9A310M1", 3)]),
-        ["SA-6"] = (24, 12000, 9, [("Kub 1S91 str", 1), ("Kub 2P25 ln", 3)]),
-        ["SA-2"] = (40, 25000, 6, [("p-19 s-125 sr", 1), ("SNR_75V", 1), ("S_75M_Volhov", 6)]),
-        ["SA-15"] = (12, 6000, 16, [("Tor 9A331", 2)]),
-        ["Patriot"] = (100, 24000, 16, [("Patriot str", 1), ("Patriot ECS", 1), ("Patriot cp", 1), ("Patriot EPP", 1), ("Patriot AMG", 1), ("Patriot ln", 4)]),
-        ["Hawk"] = (40, 14000, 9, [("Hawk sr", 1), ("Hawk tr", 1), ("Hawk pcp", 1), ("Hawk cwar", 1), ("Hawk ln", 3)]),
-        ["NASAMS"] = (25, 15000, 12, [("NASAMS_Radar_MPQ64F1", 1), ("NASAMS_Command_Post", 1), ("NASAMS_LN_C", 2)]),
-        ["EWR-RU"] = (0, 0, 0, [("1L13 EWR", 1)]),
-        ["EWR-RU2"] = (0, 0, 0, [("55G6 EWR", 1)]),
-        ["EWR-BL"] = (0, 0, 0, [("FPS-117", 1), ("FPS-117 ECS", 1)]),
-        ["Scud"] = (0, 0, 0, [("Scud_B", 2)]), ["MLRS"] = (0, 0, 0, [("MLRS", 2)]),   // Raketenwerfer (OK.Tel)
+        ["SA-2"] = (7.0, 40.0, 43.0, 10, 25000, false, 8),    // SA2V755 7–40 km, H 10–25000; DTC-Ring 43
+        ["SA-3"] = (3.5, 11.0, 18.0, 20, 18000, false, 4),    // 5V27 (SA5B27) 3.5–11 km, H 20–18000; DTC-Ring 18
+        ["SA-5"] = (17.0, 240.0, 255.0, 300, 40000, false, 9), // S-200: kein 5V28-Eintrag in der DCS-Raketenliste → Template-Reichweite 240 km; DTC-Ring 255
+        ["SA-6"] = (4.0, 25.0, 25.0, 30, 8000, false, 4),     // 3M9M 4–25 km, H 30–8000; DTC-Ring 25
+        ["SA-10"] = (5.0, 40.0, 120.0, 25, 25000, false, 8),  // 5V55 (SA5B55) 5–40 km, H 25–25000; DTC-Ring 120
+        ["SA-11"] = (3.0, 25.0, 50.0, 22, 22000, false, 6),   // Buk 9M38M1 3–25 km, H 22–22000; DTC-Ring 50
+        ["IRIS-T SLM"] = (1.2, 40.0, 40.0, 15, 20000, false, 4), // IRIS_T_SL 1.2–40 km, H 15–20000
+        ["Patriot"] = (3.0, 30.0, 100.0, 45, 24240, false, 9), // MIM-104 3–30 km, H 45–24240; DTC-Ring 100
+        ["Hawk"] = (2.5, 35.0, 45.0, 15, 40000, false, 5),    // HAWK_RAKETA 2.5–35 km, H 15–40000; DTC-Ring 45
+        ["NASAMS"] = (0.7, 15.0, 15.0, 1, 26000, false, 4),   // AIM-120C: kein DCS-Raketeneintrag → DTC-Ring 15
+        ["SA-8"] = (1.5, 10.3, 10.3, 25, 5000, true, 3),      // 9M33 1.5–10.3 km, H 25–5000
+        ["SA-9"] = (0.8, 4.2, 4.2, 30, 3500, true, 2),        // 9M31 0.8–4.2 km, H 30–3500
+        ["SA-13"] = (0.8, 5.0, 5.0, 25, 3500, true, 2),       // 9M333 0.8–5 km, H 25–3500
+        ["SA-15"] = (1.5, 12.0, 12.0, 10, 6000, true, 2),     // Tor 9M330 1.5–12 km, H 10–6000
+        ["SA-19"] = (2.5, 8.0, 8.0, 15, 3500, true, 2),       // 9M311 2.5–8 km, H 15–3500
+        ["SA-22"] = (1.2, 20.0, 20.0, 5, 10000, false, 3),    // Pantsir 57E6 1.2–20 km, H 5–10000
+        ["Rapier"] = (0.4, 6.8, 6.8, 50, 3000, false, 2),     // Rapier 0.4–6.8 km, H 50–3000
+        ["Roland"] = (0.5, 8.0, 8.0, 10, 6000, false, 2),     // ROLAND_R 0.5–8 km, H 10–6000
+        ["Chaparral"] = (0.2, 4.3, 8.5, 0, 18000, true, 1),   // MIM-72 (HOT2) D_max 4.3 km; DCS zeichnet 8.5-km-Ring — passt nicht zusammen
+        ["Avenger"] = (0.2, 5.0, 4.5, 1, 3500, true, 2),      // FIM-92C 0.2–5 km, H 1–3500; DTC-Ring 4.5
+        ["Linebacker"] = (0.2, 5.0, 4.5, 1, 3500, true, 2),   // FIM-92C 0.2–5 km, H 1–3500
+        ["SA-N-6"] = (2.5, 40.0, 75.0, 25, 25000, false, 8),  // 5V55R (SA5B55) 2.5–40 km, H 25–25000; DTC-Ring Slava 75
+        ["SA-N-4"] = (10.0, 12.0, 16.0, 0, 3500, false, 2),   // MOSKIT 9M330: dmax 120 km im Template ist ein DCS-Fehler → 12 km; DTC-Schiffsring 16; Seefliegerband genähert
+        ["SA-N-5"] = (0.5, 4.5, 12.0, 0, 3500, true, 2),      // Klinok Igla-1E 0.5–4.5 km; DTC-Ring Kuznetsov 12
+        ["SM-2"] = (2.7, 60.0, 100.0, 10, 24400, false, 8),   // RIM-66M (SM_2) 2.7–60 km, H 10–24400; DTC-Ring Burke/Tico/Perry 100
+        ["SeaSparrow"] = (2.0, 15.0, 25.0, 0, 15000, false, 4), // seasparrow-Template 2–15 km (DTC-Schiffsring Nimitz 25 km)
+        ["RAM"] = (0.5, 10.0, 10.0, 0, 4000, true, 2),        // RIM-116A 0.5–10 km, H –1–4000, IR
+        ["Sea Wolf"] = (2.0, 10.0, 10.0, 2, 5000, false, 4),  // GWS-25 2–10 km, H 2–5000
+    };
+    public static int Leth(string sys) => Specs.TryGetValue(sys, out var s) ? s.Leth : 2;
+
+    /// SAM-Systeme: Raketen, Teile (Typ, Anzahl). Reichweite/Höhe aus Specs.
+    public static readonly Dictionary<string, (int Missiles, (string T, int N)[] Parts)> Sams = new()
+    {
+        ["SA-10"] = (16, [("S-300PS 64H6E sr", 1), ("S-300PS 40B6MD sr", 1), ("S-300PS 40B6M tr", 1), ("S-300PS 54K6 cp", 1), ("S-300PS 5P85C ln", 2), ("S-300PS 5P85D ln", 2)]),
+        ["SA-11"] = (12, [("SA-11 Buk SR 9S18M1", 1), ("SA-11 Buk CC 9S470M1", 1), ("SA-11 Buk LN 9A310M1", 3)]),
+        ["SA-6"] = (9, [("Kub 1S91 str", 1), ("Kub 2P25 ln", 3)]),
+        ["SA-2"] = (6, [("p-19 s-125 sr", 1), ("SNR_75V", 1), ("S_75M_Volhov", 6)]),
+        ["SA-15"] = (16, [("Tor 9A331", 2)]),
+        ["Patriot"] = (16, [("Patriot str", 1), ("Patriot ECS", 1), ("Patriot cp", 1), ("Patriot EPP", 1), ("Patriot AMG", 1), ("Patriot ln", 4)]),
+        ["Hawk"] = (9, [("Hawk sr", 1), ("Hawk tr", 1), ("Hawk pcp", 1), ("Hawk cwar", 1), ("Hawk ln", 3)]),
+        ["NASAMS"] = (12, [("NASAMS_Radar_MPQ64F1", 1), ("NASAMS_Command_Post", 1), ("NASAMS_LN_C", 2)]),
+        ["EWR-RU"] = (0, [("1L13 EWR", 1)]),
+        ["EWR-RU2"] = (0, [("55G6 EWR", 1)]),
+        ["EWR-BL"] = (0, [("FPS-117", 1), ("FPS-117 ECS", 1)]),
+        ["Scud"] = (0, [("Scud_B", 2)]), ["MLRS"] = (0, [("MLRS", 2)]),   // Raketenwerfer (OK.Tel)
     };
 
     /// Teile der Ziele (wie die Features in BMS): Name, Gewicht am Gesamtzustand, Gebäude in DCS. Reihenfolge = Reihenfolge der Instandsetzung.
@@ -640,7 +683,9 @@ static class Scenario
             var t = Town(w, at);
             var (x, z) = Near(w, t.X, t.Z, 6000);
             var sam = Sams[sys];
-            w.Objs.Add(new Obj { Id = w.NewId(), Kind = OK.Sam, Name = name, Side = s, X = x, Z = z, Node = t.Id, Value = 1, Sys = sys, Decoy = true, Range = sam.Km * 1000, MaxAlt = sam.Alt, Missiles = sam.Missiles });
+            var o = new Obj { Id = w.NewId(), Kind = OK.Sam, Name = name, Side = s, X = x, Z = z, Node = t.Id, Value = 1, Sys = sys, Decoy = true, Missiles = sam.Missiles };
+            if (Specs.TryGetValue(sys, out var sp)) { o.Range = sp.MaxKm * 1000; o.Ring = sp.RingKm * 1000; o.MinRange = sp.MinKm * 1000; o.MaxAlt = sp.MaxAlt; o.MinAlt = sp.MinAlt; o.IsIR = sp.IR; }
+            w.Objs.Add(o);
         }
     }
 
@@ -665,7 +710,7 @@ static class Scenario
         foreach (var o in w.Objs)
             if (o.Kind == OK.Bridge) { var e = w.Edges[o.Edge]; if (w.Nodes[e.A].Owner == w.Nodes[e.B].Owner) o.Side = w.Nodes[e.A].Owner; }
             else if (ids.Contains(o.Node)) o.Side = w.Nodes[o.Node].Owner;
-        foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Range <= 40000))   // Ring reicht über die neue Front: Batterie hat sich nach hinten abgesetzt
+        foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Range <= 40000))   // kurze/mittlere Batterie, die die neue Front schon erreicht: sie ist zurückgewichen (Systeme großer Reichweite halten Abstand und bleiben)
         {
             double Gap(double x, double z) => w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Min(n => Geo.Dist(n.X, n.Z, x, z));
             if (ids.Count == 0 || Gap(o.X, o.Z) >= o.Range) continue;
@@ -707,7 +752,9 @@ static class Scenario
             var o = new Obj { Id = w.NewId(), Kind = k, Name = name, Side = s, X = x, Z = z, Node = t?.Id ?? -1, Value = value, Sys = sys };
             if (k == OK.Depot) { o.Cap = name.StartsWith("Army") ? 4000 : 2000; o.Stock = o.Fuel = o.Cap * 0.6; }
             if (k == OK.Factory) o.Output = FactoryOutput;
-            if (Sams.TryGetValue(sys, out var sam)) { o.Range = k == OK.Ewr ? 250000 : sam.Km * 1000; o.MaxAlt = k == OK.Ewr ? 30000 : sam.Alt; o.Missiles = sam.Missiles; }
+            if (Sams.TryGetValue(sys, out var sam)) o.Missiles = sam.Missiles;
+            if (k == OK.Ewr) { o.Range = 250000; o.MaxAlt = 30000; }
+            else if (k == OK.Sam && Specs.TryGetValue(sys, out var sp)) { o.Range = sp.MaxKm * 1000; o.Ring = sp.RingKm * 1000; o.MinRange = sp.MinKm * 1000; o.MaxAlt = sp.MaxAlt; o.MinAlt = sp.MinAlt; o.IsIR = sp.IR; }
             w.Objs.Add(o);
         }
         foreach (var (name, lat, lon) in w.S.Bridges)

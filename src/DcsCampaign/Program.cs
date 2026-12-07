@@ -128,6 +128,25 @@ static class Program
         double perDay = sw.Elapsed.TotalSeconds / 3;
         Check(perDay < 10, $"Tempo {perDay:0.00} s Rechenzeit pro Kriegstag");
         Check(w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z) && double.IsFinite(f.Alt)), "Flugpositionen gültig");
+        // Routenform: dem Planer ist nur die Begrenzungsbox des Segments um ThreatGrid.Margin (ThreatGrid) vergrößert sichtbar, ein
+        // Wegpunkt außerhalb dieser Box (plus eine Zelle) hat die Planung verlassen – das ist der Umweg um die Karte, den das prüft. Flüge, deren
+        // Missionsziel weggefallen ist (Abort kürzt Route), haben nie ein Segment geplant; Nachbefehle aus dem Spielerfenster sind ein direktes Segment.
+        double box = Air.ThreatGrid.Margin + Air.GC;
+        var wandering = w.Flights.Where(f => !f.Route.Any(r => r.Name == "Divert")).Select(f =>
+        {
+            var tgt = f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit");
+            if (tgt == null) return (Km: 0.0, Msg: "");
+            var a = f.Route[0]; var z = f.Route[^1];
+            double x0 = Math.Min(Math.Min(a.X, tgt.X), z.X) - box, x1 = Math.Max(Math.Max(a.X, tgt.X), z.X) + box;
+            double z0 = Math.Min(Math.Min(a.Z, tgt.Z), z.Z) - box, z1 = Math.Max(Math.Max(a.Z, tgt.Z), z.Z) + box;
+            var off = f.Route.Where(r => r.X < x0 || r.X > x1 || r.Z < z0 || r.Z > z1).ToList();
+            if (off.Count == 0) return (Km: 0.0, Msg: "");
+            double far = off.Max(r => Math.Max(Math.Max(x0 - r.X, r.X - x1), Math.Max(z0 - r.Z, r.Z - z1)));
+            return (Km: far, Msg: $"{f.Callsign} {f.Task}: {off.Count} von {f.Route.Count} Wegpunkten außerhalb des Plankastens, " +
+                                       $"{far / 1000:0} km über {box / 1000:0} km hinaus ({string.Join(",", off.Select(r => r.Kind))} " +
+                                       $"{string.Join(",", off.Select(r => $"{Geo.Dist(r.X, r.Z, tgt.X, tgt.Z) / 1000:0} km zum Ziel"))})");
+        }).Where(t => t.Msg != "").OrderByDescending(t => t.Km).Take(4).Select(t => t.Msg).ToList();
+        Check(wandering.Count == 0, $"Route im Plankasten zum Ziel (kein Mappenrundgang){(wandering.Count == 0 ? "" : " – " + string.Join(", ", wandering))}");
         Check(w.Units.All(u => u.Str is >= 0 and <= 1 && u.Supply is >= 0 and <= 1.0001 && u.Fuel is >= 0 and <= 1.0001), "Verbände im Wertebereich");
         Check(w.Objs.Where(o => o.Kind is OK.Depot or OK.Airbase).All(o => o.Stock >= -0.01 && o.Stock <= o.Cap + 1 && o.Fuel >= -0.01 && o.Fuel <= o.Cap + 1), "Depots im Wertebereich");
         Check(Ev("staging") > 0 && Ev("attacks on axis") + Ev("Local attack") + Ev("calls off the attack") > 0, $"Operationen: {Ev("– staging")} Bereitstellungen, {Ev("attacks on axis")} Angriffe im Schwerpunkt, {Ev("Local attack")} örtliche, {Ev("calls off the attack")} abgesagt, {Ev("stalls")} kommen zum Stehen");
@@ -148,7 +167,7 @@ static class Program
         Check(w.Events.Count(e => e.Kind == "luft") > 20, $"Luftkrieg findet statt ({w.Events.Count(e => e.Kind == "luft")} Luftereignisse)");
         Check(w.Events.Any(e => e.Text.StartsWith("QRA ")), $"Alarmrotten starten ({w.Events.Count(e => e.Text.StartsWith("QRA "))} QRA){(w.Over == "" ? "" : " – " + w.Over)}");
         var hb = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Blue); var ht = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Red);
-        var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, Air.Grid([new("Test-SAM", ht.X, ht.Z, 30000, 6)]));
+        var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new Air.ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Air.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
         for (int h = 0; h < 12 && !w.Flights.Any(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task)); h++) Sim.Advance(w, w.Time.AddHours(1));   // nachts ggf. kein Angriff geplant
         var asx = w.Flights.Where(f => !f.Done).Select(f => Air.Assess(w, f)).ToList();
         var k0 = w.Flights.First(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task));
@@ -156,8 +175,11 @@ static class Program
         var kl = new Flight { Id = -1, Pkg = -1, Side = Side.Blue, Type = "Kurzstrecke", Task = k0.Task, Callsign = "Klon 1", Route = k0.Route };
         w.Flights.Add(kl); var ka = Air.Assess(w, kl); w.Flights.Remove(kl);
         Check(ka.Any(s => s.StartsWith("⚠ Conflict") && s.Contains(k0.Callsign)) && ka[0].StartsWith("⚠ Fuel"), $"Routenprüfung: {ka[0]} · {ka[1]}");
-        Check(lr.First(r => r.Kind == "target").Alt < 3000 && lr.Max(r => r.Alt) >= 7000 && asx.All(a => a.Any(s => s.Contains("onflict"))),
-            $"Routen: Ziel im SAM-Schirm im Tiefflug ({lr.First(r => r.Kind == "target").Alt:0} m), {asx.Count(a => a.Any(s => s.StartsWith("⚠ Conflict")))} von {asx.Count} Flügen mit Konflikthinweis, {asx.Count(a => a.Any(s => s.Contains("TACAN")))} mit Tankerhinweis");
+        var runs = new[] { lr }.Concat(w.Flights.Where(f => f.Route.Any(r => r.Kind == "ip") && f.Route.Any(r => r.Kind == "target")).Select(f => f.Route))
+            .Select(r => r.Where(x => x.Kind is "push" or "ip" or "target" or "egress").ToList()).Where(a => a.Count > 1).ToList();
+        bool OneRun(List<Wp> a) => a.Max(x => x.Alt) - a.Min(x => x.Alt) <= 1000;   // Angriffslauf auf einer Höhe: kein Sturzflug zum IP, Steigen zum Abwurfpunkt
+        Check(runs.Count > 1 && runs.All(OneRun) && lr.Max(r => r.Alt) >= 7000 && asx.All(a => a.Any(s => s.Contains("onflict"))),
+            $"Routen: Angriffslauf auf einer Höhe ({runs.Count} Läufe, größten Sprung {runs.Max(a => a.Max(x => x.Alt) - a.Min(x => x.Alt)):0} m, Ziel {lr.First(r => r.Kind == "target").Alt:0} m), {asx.Count(a => a.Any(s => s.StartsWith("⚠ Conflict")))} von {asx.Count} Flügen mit Konflikthinweis, {asx.Count(a => a.Any(s => s.Contains("TACAN")))} mit Tankerhinweis");
         int Ev(string s) => w.Events.Count(e => e.Text.Contains(s));
         Check(Ev("Weather front") > 0, $"Wetterfronten ziehen durch ({Ev("Weather front")}×, jetzt {w.Wx.FrontKm:0} km westlich, {w.Wx.FrontKmh:0} km/h)");
         Check(Ev("Commander") > 0 && Ev("relocates") > 0 && Ev("goes dark") + Ev("reported position") > 0, $"Lage reagiert: {Ev("Commander")} Phasenwechsel, {Ev("relocates")} SAM-Stellungswechsel, {Ev("reported position")} Angriffe ins Leere, {Ev("goes dark")}× SAM dunkel vor SEAD");
@@ -862,8 +884,8 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         foreach (var set in Scenario.All.Where(s => Theater.Installed(s.Map)))
         {
             var w = Scenario.Create(Theater.Get(set.Map), 1, set.Id);
-            var near = w.Objs.Where(o => o.Kind == OK.Sam && o.Range <= 40000)
-                .Select(o => (o.Name, Over: o.Range - w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Select(n => Geo.Dist(n.X, n.Z, o.X, o.Z)).DefaultIfEmpty(1e9).Min()))
+            var near = w.Objs.Where(o => o.Kind == OK.Sam && o.Ring <= 40000)
+                .Select(o => (o.Name, Over: o.Ring - w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Select(n => Geo.Dist(n.X, n.Z, o.X, o.Z)).DefaultIfEmpty(1e9).Min()))
                 .Where(t => t.Over > 0).Select(t => $"{t.Name} +{t.Over / 1000:0} km").ToList();
             check(near.Count == 0, $"{set.Name}: SAMs nicht an der Grenze {string.Join(", ", near)}");
         }
@@ -1270,11 +1292,15 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         {
             var g2 = mg.FirstOrDefault(g => Lua.Get(g, "name") as string == $"F{mf2.Id} {mf2.Callsign}");
             var m2 = Lua.Tabs(Lua.Get(g2, "units")).Select(u => Lua.Str(u, "skill")).ToList();
-            double st2 = Lua.Num(g2, "start_time"), due = (mf2.Takeoff.AddMinutes(-25) - mp.MissionStart).TotalSeconds;
+            double st2 = Lua.Num(g2, "start_time");
+            string act = Lua.Str(Lua.Tabs(Lua.Get(Lua.Get(g2, "route"), "points")).First(), "action");   // der Slot muss die Vorbereitungszeit der Startart lassen, die die Mission wirklich nutzt
+            double off = act switch { "From Parking Area" => -25, "From Parking Area Hot" => -10, "From Runway" => -2, _ => double.NaN };
+            double due = double.IsNaN(off) ? 0 : (mf2.Takeoff.AddMinutes(off) - mp.MissionStart).TotalSeconds;
+            if (due <= 600) due = 0;   // ein Slot in den ersten zehn Minuten: die Staffel steht beim Öffnen der Mission schon auf dem Vorfeld
             var cd = Entry("l10n/DEFAULT/DcsCampaignData.lua");
             check(m2.Count == mf2.Alive && m2.All(s => s == "Client") && cd.Contains($"[\"F{mf.Id}\"]") && cd.Contains($"[\"F{mf2.Id}\"]") && Entry("l10n/DEFAULT/dictionary").Contains(mf2.Callsign)
-                  && z.Entries.Any(e => e.FullName.StartsWith("KNEEBOARD/IMAGES/Kampagne-") && e.FullName.EndsWith($" {mf2.Callsign}-1-Auftrag.png")) && (due > 600 ? Math.Abs(st2 - due) < 61 : st2 == 0),
-                $"Mehrspieler: zwei Spielerflüge in einer Mission ({mf.Callsign}, {mf2.Callsign} {m2.Count}× Client), Heimatplätze, Kniebrett je Flug, Start nach {st2 / 60:0} min");
+                  && z.Entries.Any(e => e.FullName.StartsWith("KNEEBOARD/IMAGES/Kampagne-") && e.FullName.EndsWith($" {mf2.Callsign}-1-Auftrag.png")) && Math.Abs(st2 - due) < 61,
+                $"Mehrspieler: zwei Spielerflüge in einer Mission ({mf.Callsign}, {mf2.Callsign} {m2.Count}× Client), Heimatplätze, Kniebrett je Flug, Start nach {st2 / 60:0} min ({act}, fällig nach {due / 60:0} min)");
         }
         // Mehrspieler-Ende: Mensch in Maschine 2 landet → alle gelandet → Mission ausgewertet; nie besetzter zweiter Flug geht zurück in die Staffel
         int mt0 = (int)(mp.MissionStart - mp.MissionStart.Date).TotalSeconds;
