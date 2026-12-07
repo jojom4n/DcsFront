@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Pilotenkarriere je Mensch (DCS-Spielername): Logbuch, Rang, Abschüsse, Orden. Wird ein Mensch abgeschossen, trägt sein Logbuch
 /// das Schicksal (vermisst → CSAR, gefangen, gefallen), nicht der Staffelpilot des Platzes. Gefallen/gefangen: nächster Einsatz = neuer Pilot.
@@ -21,7 +21,7 @@ public class Career : Pilot
     /// Mensch in dieser Maschine (Merker who:F12-1=Name ab dem Einsteigen; nach „Nächster Einsatz“ heißt die Maschine F57-1)
     public static Career? In(World w, string unit) => w.DcsNotes.LastOrDefault(s => s.StartsWith("who:") && Bridge.Real(w, s[4..s.IndexOf('=')]) == unit) is { } s ? Active(w, s[(s.IndexOf('=') + 1)..]) : null;
     static Flight? FlightOf(World w, string unit) => w.Flights.FirstOrDefault(f => unit.StartsWith($"F{f.Id}-"));
-    static Sortie New(World w, string unit, Flight? f) => new() { T = w.Time, Unit = unit, Callsign = f?.Callsign ?? "", Type = f?.Type ?? "", Task = f?.Task ?? "", Target = f == null ? "" : DcsCampaign.Air.TargetName(w, f.TargetKind, f.Target) };
+    static Sortie New(World w, string unit, Flight? f) => new() { T = w.Time, Unit = unit, Callsign = f?.Callsign ?? "", Type = f?.Type ?? "", Task = f?.Task ?? "", Target = f == null ? "" : DcsFront.Air.TargetName(w, f.TargetKind, f.Target) };
 
     public static void Board(World w, string unit, string name)
     {

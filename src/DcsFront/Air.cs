@@ -1,6 +1,6 @@
-﻿using System.Text.RegularExpressions;
+using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Luftkrieg: ATO-Planung (Pakete, Routen um Bedrohungen, Timing), Ausführung und Kampfauflösung außerhalb von DCS.
 static class Air

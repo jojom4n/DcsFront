@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
-/// Rückkanal DCS -> Kampagne: das Missionsskript schreibt "DCSCAMP|token|art|absZeit|..." per env.info in dcs.log,
+/// Rückkanal DCS -> Kampagne: das Missionsskript schreibt "DCSFRONT|token|art|absZeit|..." per env.info in dcs.log,
 /// hier wird mitgelesen. Kein Eingriff in MissionScripting.lua, keine Adminrechte. Während der Mission folgt die Kriegsuhr DCS.
 static class Bridge
 {
@@ -21,12 +21,12 @@ static class Bridge
     /// Hook auch in jedes andere DCS-Profil (Dedicated Server), sobald er im Spielprofil steckt (Setup-Option „hook“). Wirkt ab dem nächsten Start des Servers.
     public static void SyncHooks()
     {
-        var mine = Path.Combine(AppContext.BaseDirectory, "mod", "DcsCampaignHook.lua");
-        if (!File.Exists(Path.Combine(Program.SavedGames, "Scripts", "Hooks", "DcsCampaignHook.lua")) || !File.Exists(mine)) return;
+        var mine = Path.Combine(AppContext.BaseDirectory, "mod", "DcsFrontHook.lua");
+        if (!File.Exists(Path.Combine(Program.SavedGames, "Scripts", "Hooks", "DcsFrontHook.lua")) || !File.Exists(mine)) return;
         var body = File.ReadAllBytes(mine);
         foreach (var p in Profiles().Where(p => Directory.Exists(Path.Combine(p, "Config"))))
         {
-            var dst = Path.Combine(p, "Scripts", "Hooks", "DcsCampaignHook.lua");
+            var dst = Path.Combine(p, "Scripts", "Hooks", "DcsFrontHook.lua");
             try { if (!File.Exists(dst) || !File.ReadAllBytes(dst).AsSpan().SequenceEqual(body)) { Directory.CreateDirectory(Path.GetDirectoryName(dst)!); File.WriteAllBytes(dst, body); } }
             catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
@@ -35,7 +35,7 @@ static class Bridge
     /// Läuft die Mission in einem anderen DCS-Profil (Dedicated Server, eigener Server aus dem Spiel mit anderem Profil)? Dann dessen dcs.log – das Token der Mission steht drin.
     public static string? Find(World w, string cur, IEnumerable<string>? logs = null)
     {
-        var tag = Encoding.UTF8.GetBytes($"DCSCAMP|{w.Mission}|");
+        var tag = Encoding.UTF8.GetBytes(Tag + w.Mission + "|");
         foreach (var f in (logs ?? Profiles().Select(p => Path.Combine(p, "Logs", "dcs.log"))).Where(f => File.Exists(f) && !string.Equals(Path.GetFullPath(f), Path.GetFullPath(cur), StringComparison.OrdinalIgnoreCase)))
         {
             using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -94,14 +94,15 @@ static class Bridge
 
     static double N(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
+    public const string Tag = "DCSFRONT|";
     /// Logzeilen auswerten (auch für den Selbsttest).
     public static void Feed(World w, IEnumerable<string> lines)
     {
         foreach (var line in lines)
         {
-            int i = line.IndexOf("DCSCAMP|", StringComparison.Ordinal);
+            int i = line.IndexOf(Tag, StringComparison.Ordinal);
             if (i < 0) continue;
-            var p = line[(i + 8)..].TrimEnd('\r').Split('|');
+            var p = line[(i + Tag.Length)..].TrimEnd('\r').Split('|');
             if (w.Mission == "" || p.Length < 3 || p[0] != w.Mission) continue;
             if (p.Length > 3) p[3] = Real(w, p[3]);                                      // nächster Einsatz: Maschine gehört jetzt zu einem neuen Flug
             if (p[1] == "KILL" && p.Length > 4) p[4] = Real(w, p[4]);
@@ -169,12 +170,12 @@ static class Bridge
         if (mark == null)
         {
             w.DcsNotes.Add($"home:{w.Time.Ticks}");
-            Miz.Cmd("heim.lua", "trigger.action.outText('Warclock: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
+            Miz.Cmd("heim.lua", "trigger.action.outText('DcsFront: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
             return false;
         }
         if (w.Time < new DateTime(long.Parse(mark[5..])).AddMinutes(5)) return false;
         End(w, "all players landed");
-        Miz.Cmd("ende.lua", "trigger.action.outText('Warclock: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
+        Miz.Cmd("ende.lua", "trigger.action.outText('DcsFront: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
         return true;
     }
 

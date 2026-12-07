@@ -1,31 +1,31 @@
-﻿; Warclock Installer (Inno Setup 6). Bauen: installer\build.cmd -> dist\Warclock-Setup.exe
-; Keine Adminrechte, keine Änderung an DCS. Spielstand (%LOCALAPPDATA%\DCS-Kampagne) bleibt beim Deinstallieren.
-; Interne Namen (Ordner, DcsCampaign.exe, AppId) bleiben – Spielstände und Updates hängen daran.
+; DcsFront Installer (Inno Setup 6). Bauen: installer\build.cmd -> dist\DcsFront-Setup.exe
+; Keine Adminrechte, keine Änderung an DCS. Spielstand (%LOCALAPPDATA%\DcsFront) bleibt beim Deinstallieren.
+; Namen von DCS-Kampagne/Warclock auf DcsFront umbenannt (Ordner, exe, AppId): eigene Installation, alte Spielstände (%LOCALAPPDATA%\DCS-Kampagne) werden nicht übernommen.
 #define Src ".."
-#define AppVer GetStringFileInfo(Src + "\tmp\sc\DcsCampaign.exe", "ProductVersion")
+#define AppVer GetStringFileInfo(Src + "\tmp\sc\DcsFront.exe", "ProductVersion")
 
 [Setup]
-AppId={{8F3A9C52-1E7B-4B6D-A2C4-DC5A7C0A7C02}
-AppName=Warclock
+AppId={{9B310C5F-1692-4041-8D19-F131E8DB3C34}
+AppName=DcsFront
 AppVersion={#AppVer}
-AppVerName=Warclock {#AppVer}
+AppVerName=DcsFront {#AppVer}
 AppPublisher=Iceman1991
 VersionInfoVersion={#AppVer}
-DefaultDirName={localappdata}\Programs\DCS-Kampagne
-DefaultGroupName=Warclock
+DefaultDirName={localappdata}\Programs\DcsFront
+DefaultGroupName=DcsFront
 UsePreviousGroup=no
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 OutputDir={#Src}\dist
-OutputBaseFilename=Warclock-Setup
-SetupIconFile={#Src}\src\DcsCampaign\app.ico
-UninstallDisplayIcon={app}\DcsCampaign.exe
+OutputBaseFilename=DcsFront-Setup
+SetupIconFile={#Src}\src\DcsFront\app.ico
+UninstallDisplayIcon={app}\DcsFront.exe
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
-UninstallDisplayName=Warclock
+UninstallDisplayName=DcsFront
 LanguageDetectionMethod=none
 ShowLanguageDialog=no
 CloseApplications=yes
@@ -38,11 +38,11 @@ Name: "hook"; Description: "Live connection to DCS: hook in Saved Games\DCS\Scri
 Name: "splash"; Description: "Splash Damage script (Stevey666, recommended, download separately – see README): build it into every campaign mission (realistic blast radius, cook-offs)"
 
 [Files]
-Source: "{#Src}\tmp\sc\DcsCampaign.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Src}\tmp\sc\DcsFront.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\tmp\sc\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs
 Source: "{#Src}\tmp\sc\mod\*"; DestDir: "{app}\mod"; Flags: ignoreversion recursesubdirs
-Source: "{#Src}\tmp\sc\mod\DcsCampaignHook.lua"; DestDir: "{code:SavedGames}\Scripts\Hooks"; Tasks: hook; Flags: ignoreversion
-Source: "{#Src}\tmp\sc\scripts\Splash_Damage*.lua"; DestDir: "{localappdata}\DCS-Kampagne\scripts"; Tasks: splash; Flags: ignoreversion skipifsourcedoesntexist uninsneveruninstall
+Source: "{#Src}\tmp\sc\mod\DcsFrontHook.lua"; DestDir: "{code:SavedGames}\Scripts\Hooks"; Tasks: hook; Flags: ignoreversion
+Source: "{#Src}\tmp\sc\scripts\Splash_Damage*.lua"; DestDir: "{localappdata}\DcsFront\scripts"; Tasks: splash; Flags: ignoreversion skipifsourcedoesntexist uninsneveruninstall
 Source: "{#Src}\installer\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "{#Src}\installer\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
@@ -53,30 +53,30 @@ Filename: "{app}\options.ini"; Section: "Options"; Key: "Splash"; String: "1"; T
 Filename: "{app}\options.ini"; Section: "Options"; Key: "Splash"; String: "0"; Tasks: not splash; Flags: uninsdeletesection
 
 [Icons]
-Name: "{group}\Warclock"; Filename: "{app}\DcsCampaign.exe"; WorkingDir: "{app}"; Flags: runminimized
+Name: "{group}\DcsFront"; Filename: "{app}\DcsFront.exe"; WorkingDir: "{app}"; Flags: runminimized
 Name: "{group}\Campaign missions (folder)"; Filename: "{code:SavedGames}\Missions\Kampagne"
 Name: "{group}\Readme"; Filename: "{app}\README.txt"
-Name: "{group}\Uninstall Warclock"; Filename: "{uninstallexe}"
+Name: "{group}\Uninstall DcsFront"; Filename: "{uninstallexe}"
 
 [InstallDelete]
-; Startmenü-Ordner vor dem Namen Warclock
-Type: filesandordirs; Name: "{userprograms}\DCS-Kampagne"
+; Startmenü-Ordner vor dem Namen DcsFront
+Type: filesandordirs; Name: "{userprograms}\DcsFront"
 ; deutsche Einträge älterer Versionen
 Type: files; Name: "{app}\LIESMICH.txt"
 Type: files; Name: "{group}\Kampagnen-Missionen (Ordner).lnk"
 Type: files; Name: "{group}\Liesmich.lnk"
-Type: files; Name: "{group}\DCS-Kampagne deinstallieren.lnk"
+Type: files; Name: "{group}\DcsFront deinstallieren.lnk"
 
 [Dirs]
 Name: "{code:SavedGames}\Missions\Kampagne"; Flags: uninsneveruninstall
 
 [Run]
-Filename: "{app}\DcsCampaign.exe"; WorkingDir: "{app}"; Description: "Start Warclock now"; Flags: postinstall nowait skipifsilent runminimized
+Filename: "{app}\DcsFront.exe"; WorkingDir: "{app}"; Description: "Start DcsFront now"; Flags: postinstall nowait skipifsilent runminimized
 
 [Code]
 var Saved: String;
 
-{ Saved Games\DCS (bzw. DCS.openbeta, falls nur das existiert) – wie DcsCampaign.exe }
+{ Saved Games\DCS (bzw. DCS.openbeta, falls nur das existiert) – wie DcsFront.exe }
 function SavedGames(Param: String): String;
 var Base: String;
 begin

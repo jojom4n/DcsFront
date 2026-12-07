@@ -11,7 +11,7 @@ Stand 2026-10-09 · nur Plan, noch nichts umgesetzt.
   - ALQ-131, ALQ-184, ALQ-184 Long, SPS-141, L005 Sorbtsiya, Sky-Shadow
   - interne Systeme: FA-18C (ALQ-165), F-15E, M-2000C, JF-17, F-16C
 - **Was die Kampagne heute tut:**
-  - Ein „Jammer“-Flug im Umkreis von 120 km bringt jede Batterie auf 40 % Reichweite, pauschal für alle Ziele (`mod/DcsCampaign.lua` ~400).
+  - Ein „Jammer“-Flug im Umkreis von 120 km bringt jede Batterie auf 40 % Reichweite, pauschal für alle Ziele (`mod/DcsFront.lua` ~400).
   - In der abstrakten Simulation gilt dasselbe, dazu Pk ×0,6 (`Air.cs:1335`).
   - Spieler-ECM zählt gar nicht.
 

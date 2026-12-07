@@ -3,7 +3,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 public record Town(string Name, double X, double Z, double Light);
 public record Base(int Id, string Name, double X, double Z, double Elev, double RwyHdg, string Rwy);

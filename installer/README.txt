@@ -1,7 +1,7 @@
-Warclock – real-time dynamic campaign for DCS World (Caucasus, Persian Gulf)
+DcsFront – real-time dynamic campaign for DCS World (Caucasus, Persian Gulf)
 ============================================================================
 
-Start: Start menu → Warclock. A small (minimized) window keeps the campaign running,
+Start: Start menu → DcsFront. A small (minimized) window keeps the campaign running,
 the interface opens in your browser: http://localhost:8642/
 Closing the window = pausing the campaign (progress is saved, also automatically every minute).
 Main menu (☰ top right): Continue, New campaign (theater, side, fog of war, aircraft carrier, seed), Load save.
@@ -10,7 +10,7 @@ no carrier. With a carrier, the F/A-18C and F-14B take off and land on the ship 
 north of Abu Dhabi); it steams back and forth into the wind. TACAN 75X TRU or 74X STN, ICLS 11, radio 127.5 AM,
 Supercarrier additionally Link 4 336.0 and ACLS.
 Splash Damage (recommended, not included): download Splash_Damage_*.lua by Stevey666 from the DCS User Files
-(https://www.digitalcombatsimulator.com/en/files/3344761/) and put it into %LOCALAPPDATA%\DCS-Kampagne\scripts. With the setup option ticked,
+(https://www.digitalcombatsimulator.com/en/files/3344761/) and put it into %LOCALAPPDATA%\DcsFront\scripts. With the setup option ticked,
 the campaign builds the newest version there into every mission (if it is missing, the event log says so). Unchecked: missions without it.
 The running war goes into the archive (saves\kampagne-date.json) and can be loaded again.
 Theaters (the map must be installed in DCS, otherwise greyed out):
@@ -152,11 +152,11 @@ In the cockpit: F10 → Campaign (requires the live hook)
    Multiplayer: once everyone has landed, the mission only ends after 5 minutes – time for "Next sortie".
 
 Files
- - Save: %LOCALAPPDATA%\DCS-Kampagne\saves\kampagne.json (plus kampagne.json.bak)
+ - Save: %LOCALAPPDATA%\DcsFront\saves\dcsfront.json (plus dcsfront.json.bak)
  - Missions: Saved Games\DCS\Missions\Kampagne
  - No changes to DCS files, no admin rights, no graphics card required.
- - Live hook (only if chosen during installation): Saved Games\DCS\Scripts\Hooks\DcsCampaignHook.lua,
-   commands via %TEMP%\DcsCampaign-Cmd.
+ - Live hook (only if chosen during installation): Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua,
+   commands via %TEMP%\DcsFront-Cmd.
 
 Known limitations
  - Bridge hits are detected by the impact point (about 600 m radius).

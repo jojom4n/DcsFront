@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Jede weitere installierte DCS-Karte (Syrien, Sinai, Kola, Afghanistan, Irak, …) ohne handgemachte Startlage:
 /// Projektion aus den Funkfeuern gerechnet (Beacons.lua hat x/z und Lat/Lon), Plätze aus Funkfeuern und Funk (genaue Namen und Lage),
@@ -324,7 +324,7 @@ static class Auto
             int n = 0;
             foreach (var a in Air.Where(a => a.S == s))
             {
-                var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsCampaign.Air.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
+                var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsFront.Air.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
                 sqns.Add((s, s == Side.Red ? "Russia" : "USA", a.Type, a.Name, b.Id, a.N, a.Roles));
             }
         }

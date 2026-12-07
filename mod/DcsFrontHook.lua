@@ -1,13 +1,13 @@
--- DCS-Kampagne (Hook, optional): reicht Live-Befehle der App in die laufende Kampagnenmission – neue Flüge, Verbände, Konvois, Entfernen.
+-- DcsFront (Hook, optional): reicht Live-Befehle der App in die laufende Kampagnenmission – neue Flüge, Verbände, Konvois, Entfernen.
 -- Ort: Saved Games\DCS\Scripts\Hooks (wie SRS), keine Änderung an DCS-Dateien. Die App legt Lua-Befehle als
--- %TMP%\DcsCampaign-Cmd\*.lua ab; der Hook führt sie per net.dostring_in('mission', 'a_do_script(...)') im Missionsskript aus und löscht sie.
+-- %TMP%\DcsFront-Cmd\*.lua ab; der Hook führt sie per net.dostring_in('mission', 'a_do_script(...)') im Missionsskript aus und löscht sie.
 -- Ohne Kampagnenmission passiert nichts (jeder Befehl prüft das Token der Mission).
 -- Mehrspieler: load.miz enthält den Pfad der neuen Kampagnenmission – der Server lädt sie (net.load_mission).
--- Platzwahl: Maschinen, die gelandet, verloren oder von der KI heimgeflogen werden (DCSCAMP.blocked), sind gesperrt.
+-- Platzwahl: Maschinen, die gelandet, verloren oder von der KI heimgeflogen werden (DCSFRONT.blocked), sind gesperrt.
 -- Nur der Server (oder Einzelspieler) führt Befehle aus; ein beigetretener Client auf demselben PC lässt sie liegen.
--- Waffen-Lager: einmal je DCS-Start CLSID -> wsType der Waffe aus der DCS-Datenbank nach %TMP%\DcsCampaign-Weapons.txt (Platzlager in der Mission).
+-- Waffen-Lager: einmal je DCS-Start CLSID -> wsType der Waffe aus der DCS-Datenbank nach %TMP%\DcsFront-Weapons.txt (Platzlager in der Mission).
 local lfs = require('lfs')
-local dir = (os.getenv('TMP') or os.getenv('TEMP') or '') .. '\\DcsCampaign-Cmd'
+local dir = (os.getenv('TMP') or os.getenv('TEMP') or '') .. '\\DcsFront-Cmd'
 local cb, nextPoll, exported = {}, 0, false
 local Sim = Sim or DCS
 
@@ -25,9 +25,9 @@ local function exportWeapons()
     end
   end
   if #out == 0 then return end
-  local h = io.open((os.getenv('TMP') or os.getenv('TEMP') or '') .. '\\DcsCampaign-Weapons.txt', 'w')
+  local h = io.open((os.getenv('TMP') or os.getenv('TEMP') or '') .. '\\DcsFront-Weapons.txt', 'w')
   if h then h:write(table.concat(out, '\n'), '\n') h:close() end
-  net.log('DcsCampaignHook: ' .. #out .. ' launchers exported')
+  net.log('DcsFrontHook: ' .. #out .. ' launchers exported')
 end
 
 local function client() return DCS.isMultiplayer and DCS.isMultiplayer() and DCS.isServer and not DCS.isServer() end
@@ -51,7 +51,7 @@ function cb.onSimulationFrame()
       local ok, err
       if f == 'load.miz' then ok, err = pcall(net.load_mission, code)
       else ok, err = pcall(net.dostring_in, 'mission', 'a_do_script(' .. string.format('%q', code) .. ')') end
-      if not ok then net.log('DcsCampaignHook: ' .. tostring(err)) end
+      if not ok then net.log('DcsFrontHook: ' .. tostring(err)) end
     end
   end
 end
@@ -59,7 +59,7 @@ end
 function cb.onPlayerTryChangeSlot(playerID, side, slotID)
   local ok, name = pcall(DCS.getUnitProperty, slotID, DCS.UNIT_NAME)
   if not ok or type(name) ~= 'string' then return end
-  local ok2, r = pcall(net.dostring_in, 'server', 'return DCSCAMP and DCSCAMP.blocked and DCSCAMP.blocked[' .. string.format('%q', name) .. '] and "1" or ""')
+  local ok2, r = pcall(net.dostring_in, 'server', 'return DCSFRONT and DCSFRONT.blocked and DCSFRONT.blocked[' .. string.format('%q', name) .. '] and "1" or ""')
   if ok2 and r == '1' then
     net.send_chat_to('Campaign: this aircraft has landed, is lost or is flying home under AI control - please choose another slot.', playerID)
     return false
@@ -67,4 +67,4 @@ function cb.onPlayerTryChangeSlot(playerID, side, slotID)
 end
 
 Sim.setUserCallbacks(cb)
-net.log('DcsCampaignHook loaded')
+net.log('DcsFrontHook loaded')

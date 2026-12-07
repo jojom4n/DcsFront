@@ -1,7 +1,7 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 public enum Side { None = 0, Red = 1, Blue = 2 }
 

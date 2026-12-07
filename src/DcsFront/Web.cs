@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Engine-Host: Uhr, Speichern, lokaler Webserver (nur localhost, keine Adminrechte) mit Fog of War.
 static class Web
@@ -15,7 +15,7 @@ static class Web
     static DateTime lastSave = DateTime.UtcNow;
     static double acc;
     static DateTime skip;                       // „+1 h“: mit 1024× hinspulen statt springen (Karte bleibt flüssig)
-    public static string SaveFile => Path.Combine(Program.Dir, "saves", "kampagne.json");
+    public static string SaveFile => Path.Combine(Program.Dir, "saves", "dcsfront.json");
     static readonly byte[] Blank = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");   // transparente 1×1 px: Hintergrund, wenn keine Kampagne läuft
     static readonly string WebDir = Path.Combine(AppContext.BaseDirectory, "web");
     public static readonly int[] Speeds = [0, 1, 2, 4, 8, 16, 32, 64, 256, 1024];
@@ -39,13 +39,13 @@ static class Web
                 if (staticJson.Contains("\"Lon0\"")) { Open(port); return 0; }
                 if (staticJson.Contains("\"Speeds\""))
                 {
-                    Console.WriteLine($"An older Warclock instance is still running on port {port} and would serve an outdated UI. Close its console window and start Warclock again.");
+                    Console.WriteLine($"An older DcsFront instance is still running on port {port} and would serve an outdated UI. Close its console window and start DcsFront again.");
                     Console.ReadLine();
                     return 1;
                 }
             }
             catch { }
-            Console.WriteLine($"Port {port} is in use by another program – Warclock cannot start. Press Enter to close.");
+            Console.WriteLine($"Port {port} is in use by another program – DcsFront cannot start. Press Enter to close.");
             Console.ReadLine();
             return 1;
         }
@@ -54,8 +54,8 @@ static class Web
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
-        Console.Title = "Warclock";
-        Console.WriteLine($"Warclock is running: http://localhost:{port}/  (close this window to quit, progress is saved)");
+        Console.Title = "DcsFront";
+        Console.WriteLine($"DcsFront is running: http://localhost:{port}/  (close this window to quit, progress is saved)");
         Open(port);
         while (true)
         {
@@ -87,7 +87,7 @@ static class Web
     }
 
     /// Laufender Krieg bleibt im Archiv (vor „Neu“ und „Laden“)
-    static void Archive() { if (File.Exists(SaveFile)) File.Copy(SaveFile, Path.Combine(Path.GetDirectoryName(SaveFile)!, $"kampagne-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), true); }
+    static void Archive() { if (File.Exists(SaveFile)) File.Copy(SaveFile, Path.Combine(Path.GetDirectoryName(SaveFile)!, $"dcsfront-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), true); }
 
     /// Uhrtempo für Uhr und Karte: DCS-Mission 0 (Bridge treibt, Karte rechnet mit 1×), Vorspulen 1024×, sonst gewählt
     static double Rate(World w) => w.Mission != "" ? 0 : skip > w.Time ? 1024 : w.Speed;
@@ -123,7 +123,7 @@ static class Web
             var path = c.Request.Url!.AbsolutePath;
             if (!c.Request.IsLocal) { res.StatusCode = 403; res.Close(); return; }        // Mitspieler kommen nur über den Lan-Proxy
             string? you = null;
-            if (c.Request.Headers["X-Dcscamp-Remote"] != null && path.StartsWith("/api/"))   // Mitspieler: Name + Code des Hosts
+            if (c.Request.Headers["X-Dcsfront-Remote"] != null && path.StartsWith("/api/"))   // Mitspieler: Name + Code des Hosts
             {
                 you = Regex.Replace(Uri.UnescapeDataString(c.Request.Headers["X-Who"] ?? ""), @"[^\p{L}\p{N} _.-]", "").Trim();
                 if (you.Length > 16) you = you[..16];
@@ -199,14 +199,14 @@ static class Web
                 skip = W.Time.AddMinutes(Math.Clamp((int)j["Minutes"]!, 1, 24 * 60)); return null;
             case "save": Save(); return null;
             case "saves":
-                return Directory.GetFiles(Path.GetDirectoryName(SaveFile)!, "kampagne*.json").OrderByDescending(File.GetLastWriteTime)
+                return Directory.GetFiles(Path.GetDirectoryName(SaveFile)!, "dcsfront*.json").OrderByDescending(File.GetLastWriteTime)
                     .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = f == SaveFile });
             case "load":
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
                 if (f == SaveFile) return null;
-                if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
+                if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
                 var w = Load(f) ?? throw new ArgumentException("Save file is unreadable");
                 Save(); Archive();
                 W = w; W.Speed = 0; Save(); return null;
@@ -215,7 +215,7 @@ static class Web
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
-                if (!Path.GetFileName(f).StartsWith("kampagne") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
+                if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
                 if (f == SaveFile)
                 {
                     foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".kaputt" }) if (File.Exists(e)) File.Delete(e);   // alle Spuren: die .bak darf den Krieg nicht auferstehen lassen
@@ -517,7 +517,7 @@ static class Web
             {
                 NetworkStream a = c.GetStream(), b = up.GetStream();
                 if (ReadHead(a) is not { } rq) return;
-                b.Write(Rewrite(rq.Head, $"Host: localhost:{Port}", "X-Dcscamp-Remote: 1", "Connection: close")); b.Write(rq.Body);
+                b.Write(Rewrite(rq.Head, $"Host: localhost:{Port}", "X-Dcsfront-Remote: 1", "Connection: close")); b.Write(rq.Body);
                 _ = a.CopyToAsync(b);                                   // Rest des Körpers
                 if (ReadHead(b) is not { } rs) return;
                 a.Write(Rewrite(rs.Head, "Connection: close")); a.Write(rs.Body);
@@ -538,7 +538,7 @@ static class Web
         return null;
     }
     static byte[] Rewrite(string head, params string[] set) => Encoding.Latin1.GetBytes(string.Join("\r\n",
-        head.Split("\r\n").Where((l, i) => i == 0 || !Regex.IsMatch(l, @"^(host|connection|keep-alive|x-dcscamp-[\w-]*)\s*:", RegexOptions.IgnoreCase)).Concat(set)) + "\r\n\r\n");
+        head.Split("\r\n").Where((l, i) => i == 0 || !Regex.IsMatch(l, @"^(host|connection|keep-alive|x-dcsfront-[\w-]*)\s*:", RegexOptions.IgnoreCase)).Concat(set)) + "\r\n\r\n");
 
     static object View(string? you = null)
     {

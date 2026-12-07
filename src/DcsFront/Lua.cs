@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Lua-Tabellen lesen (DCS-Datendateien) und schreiben (.miz). Tabellen = Dictionary mit String-Schlüsseln ("1","2",… für Listen).
 static class Lua

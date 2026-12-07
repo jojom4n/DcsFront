@@ -1,16 +1,16 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 static class Program
 {
-    public static readonly string? Dev = Environment.GetEnvironmentVariable("DCSCAMP_DEV");   // Entwickler-Lauf: eigener Datenordner, kein Browser
+    public static readonly string? Dev = Environment.GetEnvironmentVariable("DCSFRONT_DEV");   // Entwickler-Lauf: eigener Datenordner, kein Browser
     /// Optional parts chosen in the setup ({app}\options.ini, e.g. "Splash=0"); without the file (developer, tests) everything is on.
     public static bool Opt(string key) => !(File.Exists(Path.Combine(AppContext.BaseDirectory, "options.ini"))
         && File.ReadLines(Path.Combine(AppContext.BaseDirectory, "options.ini")).Any(l => l.Trim().Equals(key + "=0", StringComparison.OrdinalIgnoreCase)));
-    public static string Dir => Dev ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCS-Kampagne");
+    public static string Dir => Dev ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DcsFront");
     public static string SavedGames => new[] { "DCS", "DCS.openbeta" }.Select(n => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games", n))
         .FirstOrDefault(Directory.Exists) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games", "DCS");
 
@@ -121,7 +121,7 @@ static class Program
         Check(cut.Count == 0, "Nachschubnetz zusammenhängend " + string.Join(", ", cut));
         var json = w.ToJson();
         Check(World.FromJson(json, th).ToJson() == json, $"Speichern/Laden verlustfrei ({json.Length / 1024} KB)");
-        var sf = Path.Combine(Path.GetTempPath(), "DcsCampaign-Load.json");
+        var sf = Path.Combine(Path.GetTempPath(), "DcsFront-Load.json");
         File.WriteAllText(sf, "{kaputt"); File.WriteAllText(sf + ".bak", json);
         Check(Web.Load(sf)?.ToJson() == json && File.Exists(sf + ".kaputt"), "Spielstand kaputt → Sicherung geladen");
 
@@ -340,13 +340,13 @@ static class Program
             ?? (Air.Offers(w).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn) : null);
         if (pf == null) { check(false, $"{set.Name}: kein spielbarer Angriffsflug"); return; }
         pf.Player = true; pf.Start = "kalt";
-        var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestSyria");
+        var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestSyria");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         Miz.Fly(w, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         string Entry(string n) { using var rd = new StreamReader(z.GetEntry(n)!.Open()); return rd.ReadToEnd(); }
-        var (ms, data) = (Entry("mission"), Entry("l10n/DEFAULT/DcsCampaignData.lua"));
+        var (ms, data) = (Entry("mission"), Entry("l10n/DEFAULT/DcsFrontData.lua"));
         var types = new[] { "Merkava_Mk4", "leopard-2A4", "Challenger2", "T155_Firtina", "BMP-1", "T-55" }.Where(data.Contains).ToList();
         check(ms.Contains("\"Syria\"") && ms.Contains("[2] = 47") && ms.Contains("[3] = 3") && types.Count > 0,
             $"{set.Name}: Mission gebaut ({pf.Callsign} {pf.Type} {pf.Task} ab {w.Objs.First(o => o.Id == Air.SqnOf(w, pf).Base).Name}, Bodenverbände {string.Join(", ", types)})");
@@ -447,7 +447,7 @@ static class Program
         Sim.Advance(c, c.Time.AddMinutes(30));
         if (c.Flights.FirstOrDefault(f => f.Task == "Transport" && f.Type == "C-130J-30" && !f.Done) is not { } pf) { check(false, "Lufttransport: kein C-130J-Flug geplant"); return; }
         pf.Player = true;
-        var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-Lift");
+        var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Lift");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         Miz.Fly(c, dir);
@@ -486,7 +486,7 @@ static class Program
         var dp = p.Objs.First(o => o.Kind == OK.Depot);
         double s0 = dp.Stock;
         p.Mission = "tok"; p.MissionStart = p.Time.Date;
-        Bridge.Feed(p, [$"DCSCAMP|tok|DEAD|{(p.Time - p.Time.Date).TotalSeconds:0}|O{dp.Id}-1/{Scenario.Statics[OK.Depot].Length}|{dp.X:0}|{dp.Z:0}"]);
+        Bridge.Feed(p, [$"DCSFRONT|tok|DEAD|{(p.Time - p.Time.Date).TotalSeconds:0}|O{dp.Id}-1/{Scenario.Statics[OK.Depot].Length}|{dp.X:0}|{dp.Z:0}"]);
         p.Mission = "";
         check(shut && lost > 0 && fuel0 > 0 && ab.Fuel < fuel0 * 0.5 && first && dp.P("Warehouses") < 0.8 && dp.P("Fuel tanks") > 0.9 && dp.Stock < s0,
             $"Teile: {ab.Name} {rwy} → geschlossen, {shl}; Tanklager brennt, Instandsetzung Piste zuerst (offen nach 3 h, Shelters {ab.P("Shelters"):P0}); DCS-Gebäude 1 → Warehouses {dp.P("Warehouses"):P0}");
@@ -533,7 +533,7 @@ static class Program
             try { Air.Swap(w, f, q.Id); } catch (ArgumentException) { continue; }
             var b = w.Objs.First(o => o.Id == q.Base);
             f.Player = true;
-            var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-Swap");
+            var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Swap");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
             Miz.Fly(w, dir);
@@ -580,10 +580,10 @@ static class Program
               && ea == "ok" && a.Start == "heiß" && eb != "ok" && b.Start != "heiß" && sp != "ok" && w.Speed == 0 && da == "ok" && a.Player && a.Owner == "",
             $"Mehrspieler: Paket {pk.Key} frei ({pk.Count()} Flüge, alle Client); vorher „{early}“; Bob auf Alices Flug „{tb}“; Alice an Bobs Flug „{eb}“; Tempo „{sp}“; Alice gibt frei → offen");
         // Dedicated Server: Mission läuft in einem anderen Profil – dessen dcs.log hat das Token
-        var dir = Directory.CreateTempSubdirectory("DcsCampaign-Logs").FullName;
+        var dir = Directory.CreateTempSubdirectory("DcsFront-Logs").FullName;
         string[] logs = [Path.Combine(dir, "client.log"), Path.Combine(dir, "server.log"), Path.Combine(dir, "old.log")];
         w.Mission = "tok42";
-        File.WriteAllText(logs[0], "INFO EDCORE\n"); File.WriteAllText(logs[1], new string('x', 2 << 20) + "\nSCRIPTING: DCSCAMP|tok42|START|21600\n"); File.WriteAllText(logs[2], "DCSCAMP|tok41|START|1\n");
+        File.WriteAllText(logs[0], "INFO EDCORE\n"); File.WriteAllText(logs[1], new string('x', 2 << 20) + "\nSCRIPTING: DCSFRONT|tok42|START|21600\n"); File.WriteAllText(logs[2], "DCSFRONT|tok41|START|1\n");
         var found = Bridge.Find(w, logs[0], logs);
         w.Mission = "tok43";
         check(found == logs[1] && Bridge.Find(w, logs[0], logs) == null && Bridge.Find(w, logs[1], logs) == null, $"Dedicated Server: dcs.log mit dem Token gefunden ({Path.GetFileName(found ?? "–")}), fremde/alte Missionen nicht");
@@ -700,7 +700,7 @@ static class Program
         if (Air.Offers(w).FirstOrDefault(o => o.Task == "CAS") is not { } of) { check(false, "JTAC: kein CAS-Angebot"); return; }
         var pf = Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn);
         pf.Player = true; pf.Start = "kalt";
-        var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestJtac");
+        var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestJtac");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Miz.Fly(w, dir);
         var j = Miz.JtacOf(w, pf);
@@ -734,7 +734,7 @@ static class Program
         if (hc.Where(f => !f.Done).OrderBy(f => Air.SqnOf(w, f).Player ? 0 : 1).FirstOrDefault() is { } pf)
         {
             pf.Player = true;
-            var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-Heli");
+            var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Heli");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
             Miz.Fly(w, dir);
@@ -773,7 +773,7 @@ static class Program
                 if (pf != null)
                 {
                     pf.Player = true; pf.Start = "kalt";
-                    var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestCv");
+                    var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestCv");
                     if (Directory.Exists(dir)) Directory.Delete(dir, true);
                     Directory.CreateDirectory(dir);
                     Miz.Fly(w, dir);
@@ -792,32 +792,32 @@ static class Program
     {
         var luae = Path.Combine(Theater.FindDcs(), "bin", "luae.exe");
         if (!File.Exists(luae)) { check(true, "Lua-Syntax: luae.exe der DCS-Installation fehlt – nicht geprüft"); return; }
-        var chk = Path.Combine(Path.GetTempPath(), "DcsCampaign-chk.lua");
+        var chk = Path.Combine(Path.GetTempPath(), "DcsFront-chk.lua");
         File.WriteAllText(chk, "for i = 1, #arg do local f, e = loadfile(arg[i]) print(f and 'OK' or ('FEHLER ' .. tostring(e))) end");
         var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "mod"), "*.lua");
         using var p = Process.Start(new ProcessStartInfo(luae, string.Join(" ", files.Prepend(chk).Select(f => $"\"{f}\""))) { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(20000);
         check(o.Split('\n').Count(l => l.StartsWith("OK")) == files.Length, $"Lua-Syntax ({files.Length} Dateien, Lua aus DCS): " + o.Replace("\r", "").Replace("\n", " ").Trim());
-        var bub = Path.Combine(Path.GetTempPath(), "DcsCampaign-bubble.lua");
+        var bub = Path.Combine(Path.GetTempPath(), "DcsFront-bubble.lua");
         File.WriteAllText(bub, BubbleLua);
-        using var q = Process.Start(new ProcessStartInfo(luae, $"\"{bub}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsCampaign.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        using var q = Process.Start(new ProcessStartInfo(luae, $"\"{bub}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var bo = q.StandardOutput.ReadToEnd().Replace("\r", "").Trim(); q.WaitForExit(20000);
         var last = bo.Split('\n')[^1].Split('|');
         check(last[0] == "OK" && !bo.Contains("FEHLER Zeitplan"), last.Length > 1 ? last[1] + (bo.Contains("FEHLER Zeitplan") ? " · " + bo : "") : "Bubble-Test: " + bo);
         var ct = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tests", "campaigntest.lua"));   // Repo: Skript mit DCS-Attrappen
         if (!File.Exists(ct)) return;
-        using var r = Process.Start(new ProcessStartInfo(luae, $"\"{ct}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsCampaign.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        using var r = Process.Start(new ProcessStartInfo(luae, $"\"{ct}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var ro = r.StandardOutput.ReadToEnd().Replace("\r", "").Trim(); r.WaitForExit(20000);
-        check(ro.EndsWith("ALLES OK"), "Missionsskript mit DCS-Attrappen (Bubble, Züge, Hook, Mehrspieler, IADS): " + string.Join(" · ", ro.Split('\n').Where(l => !l.StartsWith("DCSCAMP"))));
-        using var h = Process.Start(new ProcessStartInfo(luae, $"\"{Path.Combine(Path.GetDirectoryName(ct)!, "hooktest.lua")}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsCampaignHook.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        check(ro.EndsWith("ALLES OK"), "Missionsskript mit DCS-Attrappen (Bubble, Züge, Hook, Mehrspieler, IADS): " + string.Join(" · ", ro.Split('\n').Where(l => !l.StartsWith("DCSFRONT"))));
+        using var h = Process.Start(new ProcessStartInfo(luae, $"\"{Path.Combine(Path.GetDirectoryName(ct)!, "hooktest.lua")}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFrontHook.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var ho = h.StandardOutput.ReadToEnd().Replace("\r", "").Trim(); h.WaitForExit(20000);
         check(ho.EndsWith("ALLES OK"), "Hook mit DCS-Attrappen (Befehle, Mehrspieler-Client/Server, Waffenliste): " + ho);
     }
 
-    /// Bubble-Logik des Missionsskripts mit DCS-Attrappen (Aufruf: luae bubble.lua DcsCampaign.lua).
+    /// Bubble-Logik des Missionsskripts mit DCS-Attrappen (Aufruf: luae bubble.lua DcsFront.lua).
     const string BubbleLua = """
--- Bubble-Logik von mod/DcsCampaign.lua mit DCS-Attrappen: Spieler bei 0/0, Bodengruppen 5–50 km, Luftgruppen 20–180 km.
--- Erwartet: das Nächste zuerst, Budget Boden 300 Fahrzeuge / Luft 40 Maschinen. Aufruf: luae bubble.lua ../mod/DcsCampaign.lua
+-- Bubble-Logik von mod/DcsFront.lua mit DCS-Attrappen: Spieler bei 0/0, Bodengruppen 5–50 km, Luftgruppen 20–180 km.
+-- Erwartet: das Nächste zuerst, Budget Boden 300 Fahrzeuge / Luft 40 Maschinen. Aufruf: luae bubble.lua ../mod/DcsFront.lua
 local T, sched, groups, spawned = 0, {}, {}, {}
 local function auto() return setmetatable({}, { __index = function() return auto() end, __call = function() return nil end }) end
 setmetatable(_G, { __index = function(_, k) return auto() end })
@@ -847,7 +847,7 @@ local function entry(k, cat, d, n, r)
 end
 for i = 10, 1, -1 do entry("U" .. i, 2, i * 5000, 40, 55560) end           -- fern zuerst in der Liste: die Reihenfolge darf nicht zählen
 for i = 12, 1, -1 do entry("F" .. i, 0, i * 15000, 4, 185200) end
-DCSCAMP = { token = "t", side = 2, player = "F1-1", max = 300, maxAir = 40, spawn = S }
+DCSFRONT = { token = "t", side = 2, player = "F1-1", max = 300, maxAir = 40, spawn = S }
 
 dofile(arg[1])
 T = 5
@@ -901,7 +901,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
                 ?? (Air.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // KI hat zufällig keinen geplant: aus der Auftragsliste
             if (pf == null) { check(false, "Golf: spielbarer Angriffsflug"); continue; }
             pf.Player = true; pf.Start = "kalt";
-            var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestGolf");
+            var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestGolf");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
             Miz.Fly(m, dir);
@@ -948,7 +948,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
                 ?? (Air.Offers(w).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn) : null);
             if (pf == null) { check(false, $"{set.Name}: kein spielbarer Angriffsflug"); continue; }
             pf.Player = true; pf.Start = "kalt";
-            var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestAuto");
+            var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestAuto");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
             Miz.Fly(w, dir);
@@ -1017,7 +1017,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
     static void MizTest(World m, Flight pf, Action<bool, string> check)
     {
         pf.Player = true; pf.Start = "kalt";
-        var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-Test");
+        var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Test");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "alt.miz"), "alt");
@@ -1054,12 +1054,12 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         Walk(Lua.Parse(mission)["mission"]);
         int loose = gl.Count(g => Lua.Get(Lua.Get(Lua.Get(g, "route"), "points"), "1") is { } p && Lua.Get(p, "ETA_locked") is not true);
         check(gl.Count > 5 && loose == 0, $"Missionseditor: erster Wegpunkt mit fixierter Zeit ({gl.Count} Gruppen, {loose} ohne)");
-        var data = Lua.Parse(File.ReadAllText(Path.Combine(x, "l10n", "DEFAULT", "DcsCampaignData.lua")));
-        check(Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSCAMP"), "bridges")).Any(b => Math.Abs(Lua.Num(b, "x") - gone.X) < 1), $"Zerstörte Brücke {gone.Name} wird in DCS gesprengt");
-        var spawn = Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSCAMP"), "spawn"));
+        var data = Lua.Parse(File.ReadAllText(Path.Combine(x, "l10n", "DEFAULT", "DcsFrontData.lua")));
+        check(Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSFRONT"), "bridges")).Any(b => Math.Abs(Lua.Num(b, "x") - gone.X) < 1), $"Zerstörte Brücke {gone.Name} wird in DCS gesprengt");
+        var spawn = Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSFRONT"), "spawn"));
         string Key(Dictionary<string, object?> e) => e["k"] as string ?? "";
         var ship = m.Convoys.First(c => c.Ship && c.InDcs); var rail = m.Convoys.First(c => c.Rail && c.InDcs);
-        check(spawn.Any(e => Key(e) == $"C{ship.Id}" && Lua.Num(e, "cat") == 3) && spawn.Any(e => Key(e) == $"C{rail.Id}") && Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSCAMP"), "trains")).Any(),
+        check(spawn.Any(e => Key(e) == $"C{ship.Id}" && Lua.Num(e, "cat") == 3) && spawn.Any(e => Key(e) == $"C{rail.Id}") && Lua.Arr<Dictionary<string, object?>>(Lua.Get(data.GetValueOrDefault("DCSFRONT"), "trains")).Any(),
             "Fahrplan: Frachter als Schiffsgruppe, Güterzug für das Gleis-Skript");
         var mates = m.Flights.Where(o => o.Pkg == pf.Pkg && o != pf && !o.Done).ToList();
         double late = spawn.Where(e => Key(e).StartsWith('F')).Select(e => Lua.Num(Lua.Get(Lua.Get(Lua.Get(e, "g"), "route"), "points") is var p ? Lua.Get(p, "1") : null, "ETA")).DefaultIfEmpty().Max();
@@ -1119,7 +1119,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
             File.WriteAllText(Path.Combine(dir, "check.lua"), "for i = 1, #arg do assert(loadfile(arg[i])) end print('LUA OK')");
             var psi = new ProcessStartInfo(luae) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             psi.ArgumentList.Add(Path.Combine(dir, "check.lua"));
-            foreach (var f in new[] { "mission", "warehouses", "l10n/DEFAULT/dictionary", "l10n/DEFAULT/mapResource", "l10n/DEFAULT/DcsCampaignData.lua", "l10n/DEFAULT/DcsCampaign.lua" })
+            foreach (var f in new[] { "mission", "warehouses", "l10n/DEFAULT/dictionary", "l10n/DEFAULT/mapResource", "l10n/DEFAULT/DcsFrontData.lua", "l10n/DEFAULT/DcsFront.lua" })
                 psi.ArgumentList.Add(Path.Combine(x, f));
             using var p = Process.Start(psi)!;
             var o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
@@ -1128,12 +1128,12 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         }
 
         int t0 = (int)(m.MissionStart - m.MissionStart.Date).TotalSeconds;
-        string Ln(int dt, string kind, string rest = "") => $"2026-10-12 06:00:00.000 INFO    SCRIPTING (Main): DCSCAMP|{m.Mission}|{kind}|{t0 + dt}{(rest == "" ? "" : "|" + rest)}";
+        string Ln(int dt, string kind, string rest = "") => $"2026-10-12 06:00:00.000 INFO    SCRIPTING (Main): DCSFRONT|{m.Mission}|{kind}|{t0 + dt}{(rest == "" ? "" : "|" + rest)}";
         var site = spawn.Select(e => Key(e)).Where(k => k.StartsWith('O')).Select(k => m.Objs.First(o => o.Id == int.Parse(k[1..]))).FirstOrDefault(o => o.Kind == OK.Sam);
         var unit = spawn.Select(e => Key(e)).Where(k => k.StartsWith('U')).Select(k => m.Units.First(u => u.Id == int.Parse(k[1..]))).FirstOrDefault();
         var bridge = m.Objs.First(o => o.Kind == OK.Bridge);
         double hs = site?.Health ?? 0, hu = unit?.Str ?? 0, hb = bridge.Health;
-        var lines = new List<string> { Ln(0, "START"), "DCSCAMP|anderes|END|1", Ln(1400, "BIRTH", $"F{pf.Id}-1|Testpilot"), Ln(1500, "TAKEOFF", $"F{pf.Id}-1"), Ln(2000, "POS", $"F{pf.Id} {pf.Callsign}|{pf.Route[2].X:0}|{pf.Route[2].Z:0}|6000") };
+        var lines = new List<string> { Ln(0, "START"), "DCSFRONT|anderes|END|1", Ln(1400, "BIRTH", $"F{pf.Id}-1|Testpilot"), Ln(1500, "TAKEOFF", $"F{pf.Id}-1"), Ln(2000, "POS", $"F{pf.Id} {pf.Callsign}|{pf.Route[2].X:0}|{pf.Route[2].Z:0}|6000") };
         if (site != null) lines.Add(Ln(2100, "SPAWN", $"O{site.Id} {site.Name}|6"));
         if (unit != null) lines.Add(Ln(2100, "SPAWN", $"U{unit.Id} {unit.Name}|4"));
         Bridge.Feed(m, lines);
@@ -1154,7 +1154,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         var cmd = Directory.Exists(Miz.CmdDir) ? Directory.GetFiles(Miz.CmdDir, "*.lua") : [];
         var ctext = cmd.Length == 1 ? File.ReadAllText(cmd[0]) : "";
         Bridge.Feed(m, [Ln(2701, "CMD", "1|0|1")]);
-        check(ctext.Contains($"DCSCAMP.token == \"{m.Mission}\"") && ctext.Contains($"\"C{gone2.Id}\"") && m.DcsNotes.Contains("hook"),
+        check(ctext.Contains($"DCSFRONT.token == \"{m.Mission}\"") && ctext.Contains($"\"C{gone2.Id}\"") && m.DcsNotes.Contains("hook"),
             $"Live-Befehl für den Hook: {cmd.Length} Datei, entfernt den angekommenen Frachter, Quittung erkannt");
         // F10 → Kampagne: Lage, JTAC an der Front, Pop-up-Ziel (Divert); nach der Landung nächster Einsatz mit derselben Maschine
         string Last() { var l = Directory.GetFiles(Miz.CmdDir, "*.lua").Order().ToList(); return l.Count == 0 ? "" : File.ReadAllText(l[^1]); }
@@ -1203,7 +1203,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         var cw = World.FromJson(snap, m.Th); var cf = cw.Flights.First(f => f.Id == pf.Id); var cq = Air.SqnOf(cw, cf);
         Miz.Fly(cw, dir);
         int ct0 = (int)(cw.MissionStart - cw.MissionStart.Date).TotalSeconds;
-        string Cn(int dt, string kind, string rest) => $"DCSCAMP|{cw.Mission}|{kind}|{ct0 + dt}|{rest}";
+        string Cn(int dt, string kind, string rest) => $"DCSFRONT|{cw.Mission}|{kind}|{ct0 + dt}|{rest}";
         var enemy = cw.Nodes.First(n => n.Owner == cf.Side.Enemy()); var cfoe = cw.Flights.First(f => f.Side != cf.Side);
         int slot = cf.Pilots[0];
         Bridge.Feed(cw, [Cn(0, "START", ""), Cn(100, "BIRTH", $"F{cf.Id}-1|Maverick"), Cn(200, "TAKEOFF", $"F{cf.Id}-1"), Cn(900, "EJECT", $"F{cf.Id}-1"),
@@ -1232,7 +1232,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // Lagerabgleich: DCS meldet 5 t Kerosin und 3 Waffen weniger als geplant
         var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
         double wf = wo.Fuel; int wa = Air.Stores(ab, wo).GetValueOrDefault(wc);
-        Bridge.Feed(ab, [$"DCSCAMP|{ab.Mission}|START|{at0}", $"DCSCAMP|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSCAMP|{ab.Mission}|END|{at0 + 10}"]);
+        Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
         check(ab.Mission == "" && af.Status == "geplant" && af.Player && !af.InDcs, $"Abbruch vor dem Start: {af.Callsign} bleibt geplant ({af.Status})");
         check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Air.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
             $"Lagerabgleich {wo.Name}: Kerosin {wf:0.#} → {wo.Fuel:0.#} t (−5), {wc} {wa} → {Air.Stores(ab, wo).GetValueOrDefault(wc)} (−3)");
@@ -1250,9 +1250,9 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         else
         {
             int dt0 = (int)(db.MissionStart - db.MissionStart.Date).TotalSeconds;
-            Bridge.Feed(db, [$"DCSCAMP|{db.Mission}|START|{dt0}", $"DCSCAMP|{db.Mission}|TAKEOFF|{dt0 + 60}|F{sf.Id}-1", $"DCSCAMP|{db.Mission}|KILL|{dt0 + 600}|F{sf.Id}-1|U{db.Units.First(u => u.Side != sf.Side).Id}-1|GBU-12"]);
+            Bridge.Feed(db, [$"DCSFRONT|{db.Mission}|START|{dt0}", $"DCSFRONT|{db.Mission}|TAKEOFF|{dt0 + 60}|F{sf.Id}-1", $"DCSFRONT|{db.Mission}|KILL|{dt0 + 600}|F{sf.Id}-1|U{db.Units.First(u => u.Side != sf.Side).Id}-1|GBU-12"]);
             db.Objs.First(o => o.Id == sf.Target).Health = 0.1;
-            Bridge.Feed(db, [$"DCSCAMP|{db.Mission}|END|{dt0 + 900}"]);
+            Bridge.Feed(db, [$"DCSFRONT|{db.Mission}|END|{dt0 + 900}"]);
             var r = db.Sorties.FirstOrDefault(x => x.Flight == sf.Id);
             check(r is { Grade: 0, Ground: 1, Player: true } && r.Log.Any(l => l.Contains("takes off")) && db.News.LastOrDefault()?.Contains(sf.Callsign) == true && db.Sorties.All(x => db.Flights.First(f => f.Id == x.Flight).Pkg == sf.Pkg),
                 $"Nachbesprechung: {sf.Callsign} {sf.Task} → {(r == null ? "keine Bewertung" : $"{new[] { "Erfolg", "teilweise", "Fehlschlag" }[r.Grade]}: {r.Why}, {r.Log.Count} Meldungen")}; Paket: {db.Sorties.Count} Flüge bewertet");
@@ -1270,7 +1270,7 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         var mg = new List<object?>(); void Walk2(object? o) { if (o is not Dictionary<string, object?> d) return; if (d.ContainsKey("groupId")) mg.Add(d); else foreach (var v in d.Values) Walk2(v); }
         Walk2(Lua.Parse(Entry("mission"))["mission"]);
         var mu = Lua.Tabs(Lua.Get(mg.First(g => Lua.Get(g, "name") as string == $"F{mf.Id} {mf.Callsign}"), "units")).Select(u => Lua.Str(u, "skill")).ToList();
-        check(mu.Count == 2 && mu[0] is not ("Client" or "Player") && mu[1] == "Client" && !Entry("mission").Contains("\"Player\"") && Entry("l10n/DEFAULT/DcsCampaignData.lua").Contains("[\"mp\"] = true"),
+        check(mu.Count == 2 && mu[0] is not ("Client" or "Player") && mu[1] == "Client" && !Entry("mission").Contains("\"Player\"") && Entry("l10n/DEFAULT/DcsFrontData.lua").Contains("[\"mp\"] = true"),
             $"Mehrspieler: Besatzung KP → Maschine 1 KI ({mu.FirstOrDefault()}), Maschine 2 Client-Platz");
         var load = Path.Combine(Miz.CmdDir, "load.miz");
         check(File.Exists(load) && File.ReadAllText(load) == mp.MissionFile, "Mehrspieler: Hook lädt die neue Mission auf dem Server");
@@ -1283,14 +1283,14 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
             double off = act switch { "From Parking Area" => -25, "From Parking Area Hot" => -10, "From Runway" => -2, _ => double.NaN };
             double due = double.IsNaN(off) ? 0 : (mf2.Takeoff.AddMinutes(off) - mp.MissionStart).TotalSeconds;
             if (due <= 600) due = 0;   // ein Slot in den ersten zehn Minuten: die Staffel steht beim Öffnen der Mission schon auf dem Vorfeld
-            var cd = Entry("l10n/DEFAULT/DcsCampaignData.lua");
+            var cd = Entry("l10n/DEFAULT/DcsFrontData.lua");
             check(m2.Count == mf2.Alive && m2.All(s => s == "Client") && cd.Contains($"[\"F{mf.Id}\"]") && cd.Contains($"[\"F{mf2.Id}\"]") && Entry("l10n/DEFAULT/dictionary").Contains(mf2.Callsign)
                   && z.Entries.Any(e => e.FullName.StartsWith("KNEEBOARD/IMAGES/Kampagne-") && e.FullName.EndsWith($" {mf2.Callsign}-1-Auftrag.png")) && Math.Abs(st2 - due) < 61,
                 $"Mehrspieler: zwei Spielerflüge in einer Mission ({mf.Callsign}, {mf2.Callsign} {m2.Count}× Client), Heimatplätze, Kniebrett je Flug, Start nach {st2 / 60:0} min ({act}, fällig nach {due / 60:0} min)");
         }
         // Mehrspieler-Ende: Mensch in Maschine 2 landet → alle gelandet → Mission ausgewertet; nie besetzter zweiter Flug geht zurück in die Staffel
         int mt0 = (int)(mp.MissionStart - mp.MissionStart.Date).TotalSeconds;
-        string Mn(int dt, string kind, string rest) => $"DCSCAMP|{mp.Mission}|{kind}|{mt0 + dt}|{rest}";
+        string Mn(int dt, string kind, string rest) => $"DCSFRONT|{mp.Mission}|{kind}|{mt0 + dt}|{rest}";
         Bridge.Feed(mp, [Mn(0, "START", ""), Mn(600, "BIRTH", $"F{mf.Id}-2|Max"), Mn(900, "TAKEOFF", $"F{mf.Id}-1"), Mn(920, "TAKEOFF", $"F{mf.Id}-2"), Mn(3000, "LAND", $"F{mf.Id}-2|Kutaisi"), Mn(3400, "T", "")]);   // 5 min Nachlauf für „Nächster Einsatz“
         check(mp.Mission == "" && File.Exists(Path.Combine(Miz.CmdDir, "ende.lua")) && mf.Status != "gestrichen" && (mf2 == null || mf2.Status == "gestrichen" && mf2.Result == "Player did not take off"),
             $"Mehrspieler: alle Spieler gelandet → Mission ausgewertet, KI-Flügelmann fliegt weiter ({mf.Status}), leerer Flug zurück in die Staffel ({mf2?.Status})");

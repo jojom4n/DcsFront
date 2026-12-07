@@ -1,4 +1,4 @@
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Startlage Syrien: Syrien mit russischem Kontingent (Rot) gegen Israel, Jordanien und die Türkei mit der NATO (Blau).
 /// Zwei Kriegsschauplätze, vier Achsen: Golan und Jarmuk im Süden, Aleppo und Idlib–Hatay im Norden, verbunden über Homs–Hama.

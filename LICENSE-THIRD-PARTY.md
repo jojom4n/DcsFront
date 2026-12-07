@@ -1,7 +1,7 @@
-# Warclock – third-party software and licenses
+# DcsFront – third-party software and licenses
 
-Warclock itself is licensed under the GNU GPL 3.0 (see `LICENSE`). This file lists the
-third-party software **bundled with** or **consumed at runtime by** Warclock.
+DcsFront itself is licensed under the GNU GPL 3.0 (see `LICENSE`). This file lists the
+third-party software **bundled with** or **consumed at runtime by** DcsFront.
 
 ## Bundled
 
@@ -35,4 +35,4 @@ Imagery is used with attribution, as required by the service. Attribution string
 in the app (map corner, "Satellite" basemap only): **© Esri, Maxar, Earthstar Geographics**.
 Service copyright text (service metadata, `f=json`): *"Source: Esri, Vantor, Earthstar
 Geographics, and the GIS User Community"*. Esri and its data providers are not affiliated
-with Warclock.
+with DcsFront.
