@@ -18,6 +18,8 @@ Our own work on top of Warclock (all on `develop`):
 - Save games can be deleted from the main menu; deleting the running campaign really wipes it
 - DCS-ATC dropped: no external download, install or launch
 - Console no longer spams null references when no campaign is running; the parking-spot note at mission generation is gone
+- The program always starts on the main menu: the last save is no longer loaded by itself, and "Continue" brings back the most recent save on disk (an archived one if it is newer)
+- Starting a new campaign or loading a save right after program start (no campaign in memory) no longer fails, and the situation map no longer crashes with a MapLibre error while no campaign is running
 
 ## 0.9.0 – 2026-10-09
 

@@ -124,6 +124,15 @@ static class Program
         var sf = Path.Combine(Path.GetTempPath(), "DcsFront-Load.json");
         File.WriteAllText(sf, "{kaputt"); File.WriteAllText(sf + ".bak", json);
         Check(Web.Load(sf)?.ToJson() == json && File.Exists(sf + ".kaputt"), "Spielstand kaputt → Sicherung geladen");
+        // Start ohne Kampagne (kein Auto-Load mehr): „Neu“ und „Laden“ dürfen nicht an einem leeren World hängen
+        var keepW = Web.W; Web.W = null!;
+        string Menu(string p, string body) { try { Web.Api(p, System.Text.Json.Nodes.JsonNode.Parse(body)!, new System.Collections.Specialized.NameValueCollection()); return "ok"; } catch (Exception e) { return e is ArgumentException or InvalidOperationException ? e.Message : $"CRASH {e.GetType().Name}"; } }
+        var uninstalled = Scenario.All.FirstOrDefault(x => !Theater.Installed(x.Map));
+        string stMenu = Menu("state", "{}"), svMenu = Menu("saves", "{}"), loadMenu = Menu("load", "{\"File\":\"dcsfront-none.json\"}");
+        string newMenu = uninstalled == null ? "skipped" : Menu("new", $"{{\"Setup\":\"{uninstalled.Id}\"}}");
+        Check(Web.W == null && stMenu == "ok" && svMenu == "ok" && loadMenu.Contains("unreadable") && (uninstalled == null || newMenu.Contains("not installed")),
+            $"Start ohne Kampagne: Menü-Endpunkte ohne World im Speicher (Laden: {loadMenu}; Neu: {newMenu})");
+        Web.W = keepW;
 
         sw.Restart();
         for (int d = 1; d <= 3; d++) { Sim.Advance(w, w.Time.AddDays(1)); Report(w, d); }

@@ -1542,7 +1542,7 @@ function screen() {
     const sv = saves[saveSel], hasArch = saves.some(x => !x.Current), canLoad = hasArch && !(sv && sv.Current), keys = S.Nodes.filter(n => n.Key === n.Id);
     const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
     return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
-      <button class="mi primary" data-act="cont" ${hasWar ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideDe(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : 'no campaign running'}</span></button>
+      <button class="mi primary" data-act="cont" ${hasWar || W.Save ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideDe(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : W.Save ? `Saved war: ${esc(W.Save)} · ${esc(String((saves.find(x => x.File === W.Save) || {}).T || '').slice(0, 16).replace('T', ' '))}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
       <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DcsFront\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\DcsFront</div></div>
@@ -1608,7 +1608,10 @@ const ACT = {
   setrun: d => { st.run = +d.v; saveSt(); spdOpen = false; if (W.Speed) setSpeed(st.run); else render(); },
   plus1: () => { spdOpen = false; run(() => api('advance', { Minutes: 60 })); },
   menu: () => { st.screen = 'menu'; saveSt(); spdOpen = false; getSaves(); if (W.Speed && !W.Mission) setSpeed(0); else render(); },
-  cont: () => { st.screen = 'map'; saveSt(); render(); },
+  cont: () => {                                       // Krieg nur auf der Platte (kein Auto-Load beim Start): erst laden, dann Karte
+    if (!W.Nowar) { st.screen = 'map'; saveSt(); render(); return; }
+    run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
+  },
   save: d => { saveSel = +d.i; render(); },
   loadsel: () => dlg(`<div class="card-h">Load save?</div><div class="nc-b"><p><b class="mono">${esc(saves[saveSel].File)}</b></p><p>The current war is archived and can be loaded again later.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
   loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // Schauplatz kann wechseln: Straßennetz, Karte neu
@@ -1782,7 +1785,8 @@ async function loadImg(src) {
   $('#toast').hidden = true;
   const oldServer = typeof S.Map !== 'object';                       // ältere Instanz (vor MapLibre): keine TM-Parameter
   if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
-  if (webgl2 && !oldServer) {
+  const theater = !oldServer && S.Terrain.X1 > S.Terrain.X0 && S.Tiles.dem.MaxZoom > 0;   // ohne Kampagne liefert /api/static einen leeren Höhenraster-Rahmen: damit würde MapLibre mit entarteten Bounds in der Kamera-Matrix abstürzen – ohne Krieg gibt es keine Karte, das Menü füllt den Schirm
+  if (webgl2 && theater) {
     // Water mask: white = water, one pixel per height-grid cell. Never drawn – it only tells the client which
     // side of a coastline a point is on, so its DCS grid frame is all it needs.
     const mask = await loadImg('/bg/sea.png');
