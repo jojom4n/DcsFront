@@ -1,4 +1,4 @@
-﻿namespace DcsCampaign;
+namespace DcsFront;
 
 /// Startlage: Karte, Gebiete, Achsen, Kräfte, Logistik – alles, was eine Kampagne von der anderen unterscheidet. Positionen in DCS x/z der Karte.
 public sealed record Setup

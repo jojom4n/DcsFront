@@ -1,5 +1,5 @@
--- DCS-Kampagne: meldet, was in der Kampagnenmission passiert, über dcs.log an DcsCampaign.exe (liest mit).
--- Nur env.info – keine Änderung an MissionScripting.lua nötig. Zeilen: DCSCAMP|token|art|absZeit|...
+-- DcsFront: meldet, was in der Kampagnenmission passiert, über dcs.log an DcsFront.exe (liest mit).
+-- Nur env.info – keine Änderung an MissionScripting.lua nötig. Zeilen: DCSFRONT|token|art|absZeit|...
 --   START / T (jede Minute) / POS gruppe x z höhe / DEAD name x z / KILL schütze ziel waffe / EJECT, PILOTDEAD, TAKEOFF name
 --   LAND name platz / IMPACT waffe x z sprengstoff_kg / BRIDGE x z treffer typen / TRAIN gruppe ergebnis / END
 --   SPAWN gruppe einheiten / OUT gruppe einheiten x z: Fahrplan-Gruppe in der Bubble um die Spieler erzeugt bzw. beim Verlassen entfernt
@@ -9,11 +9,11 @@
 --   MENU einheit frage [schlüssel]: F10 → Kampagne (lage, jtac, ziele, weiter, pick) – die App antwortet über den Hook (say/mark/smoke/menu)
 -- Mehrspieler-Namen: "F12-2K" = KI-Ersatz, "F12-2U" = Platz zum Wieder-Einsteigen; gemeldet wird immer "F12-2".
 do
-  local D = DCSCAMP or {}
+  local D = DCSFRONT or {}
   local token = D.token or "?"
   local function f0(v) return string.format("%.0f", v) end
   local function log(kind, ...)
-    local parts = { "DCSCAMP", token, kind, f0(timer.getAbsTime()) }
+    local parts = { "DCSFRONT", token, kind, f0(timer.getAbsTime()) }
     for _, v in ipairs({ ... }) do parts[#parts + 1] = (tostring(v):gsub("|", "/")) end
     env.info(table.concat(parts, "|"))
   end
@@ -31,10 +31,10 @@ do
   local function key(n) return n and n:match("^(%a%d+)") end
   local dead, quiet = {}, {}          -- tote Einheiten (nicht wieder erzeugen); Gruppen, die das Skript gerade selbst entfernt
   local gone, seated = {}, {}         -- Mehrspieler: Maschinen, die das Skript gerade ersetzt (kein Verlust); besetzte Plätze "F12-2U"
-  D.blocked = {}                      -- Plätze, die nicht mehr wählbar sind (gelandet, verloren, KI fliegt) – liest DcsCampaignHook.lua
+  D.blocked = {}                      -- Plätze, die nicht mehr wählbar sind (gelandet, verloren, KI fliegt) – liest DcsFrontHook.lua
   local function block(n) D.blocked[n] = true D.blocked[n .. "U"] = true end
   local mp = {}                       -- Mehrspieler-Funktionen (unten)
-  -- Platzlager (DCSCAMP.wh = { [Platz-ID] = { wsType, … } }): Rest Kerosin (kg) und Waffen melden, alle 10 min und zum Missionsende
+  -- Platzlager (DCSFRONT.wh = { [Platz-ID] = { wsType, … } }): Rest Kerosin (kg) und Waffen melden, alle 10 min und zum Missionsende
   local function whlog()
     if not D.wh then return end
     for _, ab in ipairs(world.getAirbases() or {}) do
@@ -103,11 +103,11 @@ do
         end
       end
     end)
-    if not ok then env.error("DCSCAMP " .. tostring(err)) end
+    if not ok then env.error("DCSFRONT " .. tostring(err)) end
   end
   world.addEventHandler(H)
 
-  -- Schon zerstörte Brücken (DCSCAMP.bridges) auch in DCS sprengen. Lage aus Kartendaten: Brückenobjekt im Umkreis von 600 m suchen.
+  -- Schon zerstörte Brücken (DCSFRONT.bridges) auch in DCS sprengen. Lage aus Kartendaten: Brückenobjekt im Umkreis von 600 m suchen.
   -- BRIDGE x z treffer [Objekttypen in der Nähe, wenn keine Brücke erkannt]
   timer.scheduleFunction(function()
     for _, b in ipairs(D.bridges or {}) do
@@ -153,7 +153,7 @@ do
   end
 
   -- ---------- Fahrplan + Bubble ----------
-  -- DCSCAMP.spawn: { n = Gruppe, k = "F12"/"U5"/"O7"/"C9", c = Land, cat = 0 Flugzeug / 2 Boden / 3 Schiff, r = Bubble-Radius m, dep = Ziel-Schlüssel, g = Gruppe wie im Editor }
+  -- DCSFRONT.spawn: { n = Gruppe, k = "F12"/"U5"/"O7"/"C9", c = Land, cat = 0 Flugzeug / 2 Boden / 3 Schiff, r = Bubble-Radius m, dep = Ziel-Schlüssel, g = Gruppe wie im Editor }
   -- Planposition aus den Wegpunkt-ETAs. Erscheint eine Gruppe später als geplant, setzt das Skript sie dorthin und lässt passierte Punkte weg.
   local S = D.spawn or {}
   local byKey, trains = {}, {}
@@ -212,7 +212,7 @@ do
     if #alive == 0 then e.done = true return end
     g.units = alive
     local ok, err = pcall(coalition.addGroup, e.c, e.cat, g)
-    if not ok or not Group.getByName(e.n) then env.error("DCSCAMP spawn " .. e.n .. ": " .. tostring(err)) e.done = true return end
+    if not ok or not Group.getByName(e.n) then env.error("DCSFRONT spawn " .. e.n .. ": " .. tostring(err)) e.done = true return end
     e.live, e.on = true, nil
     log("SPAWN", e.n, #alive)
     if e.train then
@@ -283,7 +283,7 @@ do
     for _, it in ipairs(m.items or {}) do missionCommands.addCommandForGroup(g, it.l, picks[g], ask, { m.u, "pick", it.k }) end
   end
 
-  -- Live-Befehle der App über den Hook (DcsCampaignHook.lua): { seq, add = { Einträge wie DCSCAMP.spawn }, del = { Schlüssel } }. Quittung CMD seq adds dels.
+  -- Live-Befehle der App über den Hook (DcsFrontHook.lua): { seq, add = { Einträge wie DCSFRONT.spawn }, del = { Schlüssel } }. Quittung CMD seq adds dels.
   -- Dazu Antworten auf F10: say = { { u, t, s, x, z } }, mark = { { u, t, x, z } }, smoke = { { x, z, c } }, menu = { { u, t, items = { { l, k } } } }.
   function D.cmd(c)
     for _, e in ipairs(c.add or {}) do
@@ -505,7 +505,7 @@ do
   end, nil, timer.getTime() + 5)
 
   -- ---------- Mehrspieler: verlassene Maschinen fliegt die KI heim, Spieler können sie wieder übernehmen ----------
-  -- Mensch verlässt F12-2 in der Luft → KI-Ersatz "F12-2K" an derselben Stelle fliegt zum Heimatplatz (DCSCAMP.homes) und landet;
+  -- Mensch verlässt F12-2 in der Luft → KI-Ersatz "F12-2K" an derselben Stelle fliegt zum Heimatplatz (DCSFRONT.homes) und landet;
   -- alle 30 s liegt an seiner Position ein freier Spielerplatz "F12-2U". Steigt dort jemand ein, verschwindet der KI-Ersatz.
   -- ponytail: Ersatz fliegt ohne Waffen (Stationen bräuchten CLSIDs); ob DCS Plätze zur Laufzeit anbietet, zeigt der Test unten.
   local heim = {}                     -- "F12-2" -> { t = Typ, c = Land }
@@ -550,7 +550,7 @@ do
         local q, v = k:getPoint(), k:getVelocity()
         seated[n .. "U"] = nil
         local ok, err = pcall(plane, n .. "U", r.c, r.t, "Client", { x = q.x, y = q.y + 150, z = q.z }, v, (k:getFuel() or 0.5) * ((k:getDesc() or {}).fuelMassMax or 3000))
-        if not ok then env.error("DCSCAMP slot " .. n .. ": " .. tostring(err)) end
+        if not ok then env.error("DCSFRONT slot " .. n .. ": " .. tostring(err)) end
       end
     end
     return t + 30

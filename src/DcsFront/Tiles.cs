@@ -2,7 +2,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Basemap tiles: the DCS picture (nodesMap.png) and the height grid (lightmap) of the running map, converted
 /// to Web Mercator as a standard {z}/{x}/{y} pyramid (256 px) and cached on disk. Nothing here is theatre

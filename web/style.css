@@ -1,4 +1,4 @@
-/* DCS-Kampagne – Design v2: Karte im Vollbild, Fenster schweben darüber. Schriften lokal (IBM Plex, sonst Bahnschrift). */
+/* DcsFront – Design v2: Karte im Vollbild, Fenster schweben darüber. Schriften lokal (IBM Plex, sonst Bahnschrift). */
 :root {
   --bg:#0b0d0f; --panel:rgba(16,19,22,.93); --panel2:#191d21; --panel3:#20252a; --line:#22272c; --line2:#31373e; --text:#e2e5e8; --dim:#8a929b; --faint:#5c646d;
   --accent:#e3a83b; --on-accent:#140f06; --blue:#6cb4ff; --red:#ff6a5c; --ok:#5fbf74; --warn:#e6b44a; --none:#a3a8ad;

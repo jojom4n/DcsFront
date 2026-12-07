@@ -4,13 +4,13 @@ Guidance for AI assistants (and humans) working in this repository.
 
 ## What this project is
 
-**Warclock** — a standalone dynamic-campaign generator for DCS World. It runs a
+**DcsFront** — a standalone dynamic-campaign generator for DCS World. It runs a
 persistent war in the background, builds a DCS mission for the flight you pick from
 the ATO, and folds the results back into the campaign. GPL-3.0, Windows-only.
 
-- `src/DcsCampaign/` — the C# application (single project, `net8.0-windows`, WinForms).
+- `src/DcsFront/` — the C# application (single project, `net8.0-windows`, WinForms).
 - `web/` — the browser UI served by the app (`app.js`, MapLibre assets, geojson data).
-- `mod/` — the DCS mission-side Lua (`DcsCampaign.lua`) injected into generated missions.
+- `mod/` — the DCS mission-side Lua (`DcsFront.lua`) injected into generated missions.
 - `installer/` — Inno Setup script, `build.cmd`, the full user manual (`README.txt`).
 - `tests/` — Lua scripts run inside DCS (`campaigntest.lua`, `hooktest.lua`), not a .NET test project.
 - `docs/` — design notes and generated map assets.
@@ -23,12 +23,12 @@ loadout/pylon data tables), `Web.cs` (HTTP server + API), `Model.cs`, `Tasking.c
 ## Build and verify
 
 ```
-dotnet build -c Release src/DcsCampaign/DcsCampaign.csproj     # must end: Errori: 0
-DCSCAMP_DEV='C:\Users\<you>\AppData\Local\Temp\warclock-dev' src/DcsCampaign/bin/Release/net8.0-windows/DcsCampaign.exe --test
+dotnet build -c Release src/DcsFront/DcsFront.csproj     # must end: Errori: 0
+DCSFRONT_DEV='C:\Users\<you>\AppData\Local\Temp\dcsfront-dev' src/DcsFront/bin/Release/net8.0-windows/DcsFront.exe --test
 ```
 
-`DCSCAMP_DEV` is required for headless runs and its value **is the data directory**, so
-it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSCAMP_DEV=1`
+`DCSFRONT_DEV` is required for headless runs and its value **is the data directory**, so
+it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSFRONT_DEV=1`
 writes saves into a junk `.\1\` folder next to the current directory). It also stops the
 browser from opening. The self-test prints `OK …` / `FEHLER …` lines; the exit code is
 the number of `FEHLER`. Baseline on `develop`: **75 OK / 0 FEHLER**.
@@ -87,7 +87,7 @@ is never rebased.
 ## Working notes
 
 - Data tables are **embedded resources** (`weapons.txt`, `pylons.txt` in
-  `src/DcsCampaign/`, referenced by `DcsCampaign.csproj`). Add data there, not in code.
+  `src/DcsFront/`, referenced by `DcsFront.csproj`). Add data there, not in code.
 - Local datamine caches (`dcs_db.json`, `dcs_missiles.json`, `dcs_templates.json`) are
   gitignored, machine-specific, and must never be committed.
 - The threat/route model in `Air.cs` (`ThreatGrid`, `Reach`, `BuildRoute`) is the part

@@ -1,5 +1,5 @@
--- Offline-Test mod\DcsCampaign.lua mit nachgebauter DCS-API:
--- "C:\Program Files\Eagle Dynamics\DCS World\bin\luae.exe" tests\campaigntest.lua mod\DcsCampaign.lua
+-- Offline-Test mod\DcsFront.lua mit nachgebauter DCS-API:
+-- "C:\Program Files\Eagle Dynamics\DCS World\bin\luae.exe" tests\campaigntest.lua mod\DcsFront.lua
 local T, queue, out, handlers = 0, {}, {}, {}
 env = { info = function(s) out[#out + 1] = s end, error = function(s) print("ENV ERROR " .. s) end }
 timer = { getTime = function() return T end, getAbsTime = function() return 25200 + T end,
@@ -10,7 +10,7 @@ world = { event = { S_EVENT_SHOT = 1, S_EVENT_TAKEOFF = 3, S_EVENT_LAND = 4, S_E
 coalition = { side = { RED = 1, BLUE = 2 }, getCountryCoalition = function(c) return c == 0 and 1 or 2 end }
 AI = { Option = { Ground = { id = { ALARM_STATE = 9 }, val = { ALARM_STATE = { AUTO = 0, GREEN = 1, RED = 2 } } } } }
 local alarms = {}
-coalition.getPlayers = function() return {} end           -- Einzelspieler-Weg: Spieler über DCSCAMP.player
+coalition.getPlayers = function() return {} end           -- Einzelspieler-Weg: Spieler über DCSFRONT.player
 Group = { Category = { AIRPLANE = 0 } }
 local function obj(n, x, z)
   return { getName = function() return n end, getPoint = function() return { x = x, y = 5000, z = z } end,
@@ -27,7 +27,7 @@ coalition.getGroups = function(side)
 end
 local function pt(x, z, eta, alt, tasks) return { x = x, y = z, alt = alt or 0, ETA = eta, type = "Turning Point", action = "Turning Point", task = { id = "ComboTask", params = { tasks = tasks or {} } } } end
 local function units(pre, n, x, z) local u = {} for i = 1, n do u[i] = { name = pre .. "-" .. i, type = "T", x = x + i * 10, y = z } end return u end
-DCSCAMP = { token = "tok", bridges = { { x = 500, z = 600 } }, player = "F12-1", max = 400,
+DCSFRONT = { token = "tok", bridges = { { x = 500, z = 600 } }, player = "F12-1", max = 400,
             trains = { { g = "C7 Zug", id = 7, n = 4, c = 2, tx = 9000, tz = 9000 }, { g = "C8 Zug", id = 8, n = 2, c = 0, tx = 60000, tz = 60000 } },
             spawn = {
               -- Flug: startet t=100 bei (0,0), fliegt bis t=1100 nach (100 km, 0), dann Landung; Dauerauftrag CAP am ersten Punkt
@@ -137,10 +137,10 @@ groups["F20 Colt 1"] = nil run(1400)
 run(2300)
 ok(not groups["F20 Colt 1"], "gelandeter Flug kommt nicht wieder")
 -- Live-Befehle über den Hook: neuer Konvoi nahe dem Spieler, dann wieder entfernen
-DCSCAMP.cmd({ seq = 3, add = { { n = "C30 Konvoi", k = "C30", c = 2, cat = 2, r = 74080, g = { name = "C30 Konvoi", route = { points = { pt(5000, 0, 0) } }, units = units("C30", 2, 5000, 0) } } }, del = {}, msg = { "Lage 10:00: Gori eingenommen" } })
+DCSFRONT.cmd({ seq = 3, add = { { n = "C30 Konvoi", k = "C30", c = 2, cat = 2, r = 74080, g = { name = "C30 Konvoi", route = { points = { pt(5000, 0, 0) } }, units = units("C30", 2, 5000, 0) } } }, del = {}, msg = { "Lage 10:00: Gori eingenommen" } })
 run(2320)
 ok(groups["C30 Konvoi"], "Live-Befehl: neuer Konvoi erscheint in der Bubble")
-DCSCAMP.cmd({ seq = 4, add = {}, del = { "C30" } })
+DCSFRONT.cmd({ seq = 4, add = {}, del = { "C30" } })
 run(2340)
 ok(not groups["C30 Konvoi"] and destroyed["C30 Konvoi"], "Live-Befehl: Konvoi entfernt und kommt nicht wieder")
 ok(alarms["O40 SAM"] == 2, "IADS: Batterie geht auf Sendung, Ziel in Reichweite und Netz lebt")
@@ -153,14 +153,14 @@ run(2351)
 run(2500)
 ok(alarms["O40 SAM"] == 2, "IADS: Netz weg, autonom wieder auf Sendung")
 groups["F30 Jam"] = { units = { { x = 60000, y = 0 } } }               -- Störer 30 km hinter der Batterie, Spieler 30 km davor
-DCSCAMP.jam = { { n = "F30 Jam", s = 2 } }
+DCSFRONT.jam = { { n = "F30 Jam", s = 2 } }
 run(2510)
 ok(alarms["O40 SAM"] == 1, "IADS: Störer – Ziel außerhalb Burn-through (16 km), Radar aus")
 me.x, me.z = 20000, 0 run(2520)
 ok(alarms["O40 SAM"] == 2, "IADS: Ziel innerhalb Burn-through – Radar an")
 groups["F30 Jam"] = nil me.x, me.z = 100, 200 run(2530)
 -- Mehrspieler: Mensch verlässt F12-2 in der Luft → KI-Ersatz fliegt heim, Platz zum Wieder-Einsteigen, Sperren
-DCSCAMP.mp, DCSCAMP.homes = true, { F12 = { ad = 22, x = 7000, z = 8000, c = 2 } }
+DCSFRONT.mp, DCSFRONT.homes = true, { F12 = { ad = 22, x = 7000, z = 8000, c = 2 } }
 local function plane(n, inair, player)
   return { getName = function() return n end, getPoint = function() return { x = 1000, y = 4000, z = 2000 } end, getVelocity = function() return { x = 200, y = 0, z = 0 } end,
            inAir = function() return inair end, getTypeName = function() return "FA-18C_hornet" end, getFuel = function() return 0.5 end,
@@ -171,9 +171,9 @@ fire({ id = 21, initiator = u2 })
 fire({ id = 8, initiator = u2 })                                      -- DCS entfernt die verlassene Maschine: kein Verlust
 local k = groups["F12-2K"]
 ok(k and k.units[1].skill == "High" and k.route.points[2].airdromeId == 22 and k.units[1].payload.fuel == 2450, "KI-Ersatz fliegt mit Restsprit zum Heimatplatz")
-ok(DCSCAMP.blocked["F12-2"] and not DCSCAMP.blocked["F12-2U"], "alter Platz gesperrt, Wieder-Einstieg offen")
+ok(DCSFRONT.blocked["F12-2"] and not DCSFRONT.blocked["F12-2U"], "alter Platz gesperrt, Wieder-Einstieg offen")
 fire({ id = 21, initiator = plane("F12-3", false, "Moritz") })
-ok(not groups["F12-3K"] and not DCSCAMP.blocked["F12-3"], "am Boden verlassen: Platz bleibt frei")
+ok(not groups["F12-3K"] and not DCSFRONT.blocked["F12-3"], "am Boden verlassen: Platz bleibt frei")
 fire({ id = 6, initiator = plane("F12-4", true, "Paul") })
 fire({ id = 21, initiator = plane("F12-4", true, "Paul") })
 ok(not groups["F12-4K"], "ausgestiegen: kein KI-Ersatz")
@@ -186,34 +186,34 @@ fire({ id = 15, initiator = plane("F12-2U", true, "Max") })
 ok(not groups["F12-2K"] and destroyed["F12-2K"], "Spieler übernimmt: KI-Ersatz weg")
 fire({ id = 8, initiator = plane("F12-2K", true) })                   -- Entfernen des Ersatzes: kein Verlust
 fire({ id = 4, initiator = plane("F12-2U", false, "Max"), place = obj("Kutaisi", 0, 0) })
-ok(DCSCAMP.blocked["F12-2U"], "nach der Landung gesperrt")
+ok(DCSFRONT.blocked["F12-2U"], "nach der Landung gesperrt")
 fire({ id = 12 })
 
 local s = table.concat(out, "\n")
 print(s)
 local function want(p) if not s:find(p, 1, true) then print("FEHLT: " .. p) fail = fail + 1 end end
-want("DCSCAMP|tok|START|25200")
+want("DCSFRONT|tok|START|25200")
 want("|SAM|27545|O40|harm") want("|SAM|27550|O40|auto") want("|O40|jam") want("|O40|clear")
-want("DCSCAMP|tok|IMPACT|25211|Mk_84|1000|2000|429.0")
-want("DCSCAMP|tok|KILL|25212|F12-1|O5-1-r|AGM_88")
-want("DCSCAMP|tok|DEAD|25212|O5-1-r|300|400")
-want("DCSCAMP|tok|EJECT|25212|F12-1")
-want("DCSCAMP|tok|LAND|25212|F12-1|Kutaisi")
-want("DCSCAMP|tok|T|25205")
-want("DCSCAMP|tok|POS|25265|F12 Enfield 1|100|200|5000")
-want("DCSCAMP|tok|END|") want("|WH|25800|22|41500|4,4,7,24=7") want("|WH|27761|22|41500|4,4,7,24=7")
-want("DCSCAMP|tok|BRIDGE|25202|500|600|1|")
-want("DCSCAMP|tok|SPAWN|25204|C7 Zug|4")
-want("DCSCAMP|tok|TRAIN|25204|C7 Zug|ok|B")
-want("DCSCAMP|tok|TRAIN|25204|C8 Zug|no track|\n")
-want("DCSCAMP|tok|SPAWN|25304|F20 Colt 1|2")
-want("DCSCAMP|tok|SPAWN|25304|U6 Ziel|2")
-want("DCSCAMP|tok|OUT|")
+want("DCSFRONT|tok|IMPACT|25211|Mk_84|1000|2000|429.0")
+want("DCSFRONT|tok|KILL|25212|F12-1|O5-1-r|AGM_88")
+want("DCSFRONT|tok|DEAD|25212|O5-1-r|300|400")
+want("DCSFRONT|tok|EJECT|25212|F12-1")
+want("DCSFRONT|tok|LAND|25212|F12-1|Kutaisi")
+want("DCSFRONT|tok|T|25205")
+want("DCSFRONT|tok|POS|25265|F12 Enfield 1|100|200|5000")
+want("DCSFRONT|tok|END|") want("|WH|25800|22|41500|4,4,7,24=7") want("|WH|27761|22|41500|4,4,7,24=7")
+want("DCSFRONT|tok|BRIDGE|25202|500|600|1|")
+want("DCSFRONT|tok|SPAWN|25204|C7 Zug|4")
+want("DCSFRONT|tok|TRAIN|25204|C7 Zug|ok|B")
+want("DCSFRONT|tok|TRAIN|25204|C8 Zug|no track|\n")
+want("DCSFRONT|tok|SPAWN|25304|F20 Colt 1|2")
+want("DCSFRONT|tok|SPAWN|25304|U6 Ziel|2")
+want("DCSFRONT|tok|OUT|")
 want("|U5 Btl|3|")
 want("|POS|")
 want("|C7 Rail|")
-want("DCSCAMP|tok|CMD|27500|3|1|0")
-want("DCSCAMP|tok|CMD|27520|4|0|1")
+want("DCSFRONT|tok|CMD|27500|3|1|0")
+want("DCSFRONT|tok|CMD|27520|4|0|1")
 ok(booms == 2, "Brücke + Pistenkrater: " .. booms .. " Explosionen statt 2")
 ok(smokes == 1, "Rauch über dem Wrack")
 ok(pushed[1] and pushed[1].n == "U11 Art" and pushed[1].task.id == "FireAtPoint" and pushed[1].task.params.point.x == 15000, "Artillerie feuert auf die feindliche Front")

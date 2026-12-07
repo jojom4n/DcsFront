@@ -1,4 +1,4 @@
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// DCS-Koordinaten (x = Nord, z = Ost, Meter) <-> Lat/Lon. Transversal-Mercator je Karte (Mittelmeridian, Versatz), Use() schaltet um.
 // ponytail: eine Projektion für den ganzen Prozess – es läuft immer nur eine Karte; parallel mehrere Karten bräuchten die Projektion am World.

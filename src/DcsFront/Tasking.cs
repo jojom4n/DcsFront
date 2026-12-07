@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// F10-Menü „Kampagne“ im Cockpit (wie BMS): Lage, CAS-Check-in beim JTAC, Pop-up-Ziel im Flug (Divert), nächster Einsatz nach der Landung.
-/// Frage = MENU-Zeile in dcs.log (Bridge), Antwort = Hook-Befehl an DCSCAMP.cmd: Text (say; {POS} setzt die Mission als Koordinaten ein),
+/// Frage = MENU-Zeile in dcs.log (Bridge), Antwort = Hook-Befehl an DCSFRONT.cmd: Text (say; {POS} setzt die Mission als Koordinaten ein),
 /// map marker, smoke, choice menu.
 static class Tasking
 {
@@ -185,6 +185,6 @@ static class Tasking
         if (at is { } p && mark != null) c["mark"] = new List<object?> { D(("u", unit), ("t", mark), ("x", Math.Round(p.X)), ("z", Math.Round(p.Z))) };
         if (at is { } s && smoke) c["smoke"] = new List<object?> { D(("x", Math.Round(s.X)), ("z", Math.Round(s.Z)), ("c", 1)) };
         if (menu != null) c["menu"] = new List<object?> { menu };
-        Miz.Cmd($"{w.MissionSeq:00000}.lua", Lua.Write("DCSCAMP_CMD", c) + $"if DCSCAMP and DCSCAMP.token == {Lua.Quote(w.Mission)} and DCSCAMP.cmd then DCSCAMP.cmd(DCSCAMP_CMD) end\n");
+        Miz.Cmd($"{w.MissionSeq:00000}.lua", Lua.Write("DCSFRONT_CMD", c) + $"if DCSFRONT and DCSFRONT.token == {Lua.Quote(w.Mission)} and DCSFRONT.cmd then DCSFRONT.cmd(DCSFRONT_CMD) end\n");
     }
 }

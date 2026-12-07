@@ -1,13 +1,13 @@
-Warclock – third-party software and licenses
+DcsFront – third-party software and licenses
 ============================================
 
-Warclock is an unofficial fan project. It is not affiliated with or endorsed by Eagle Dynamics
+DcsFront is an unofficial fan project. It is not affiliated with or endorsed by Eagle Dynamics
 (DCS World). All trademarks belong to their owners. DCS World and its maps/modules are not included.
 
-Warclock itself is licensed under the GNU GPL 3.0 (LICENSE.txt).
+DcsFront itself is licensed under the GNU GPL 3.0 (LICENSE.txt).
 
 Bundled
-  .NET 8 Runtime (inside DcsCampaign.exe) ... MIT ... https://github.com/dotnet/runtime
+  .NET 8 Runtime (inside DcsFront.exe) ... MIT ... https://github.com/dotnet/runtime
 
   MapLibre GL JS 6.19.0 (web/vendor/maplibre/, map basemap) ... BSD-3-Clause
   Full license: web/vendor/maplibre/LICENSE (also covers bundled upstream code:
@@ -19,6 +19,6 @@ Runtime (online only, with "Satellite" basemap + network; nothing stored on disk
 
 Recommended, not included: Splash Damage script by Stevey666
   Download it yourself from https://www.digitalcombatsimulator.com/en/files/3344761/
-  Warclock embeds an unchanged copy into generated missions if you place Splash_Damage_*.lua
-  into %LOCALAPPDATA%\DCS-Kampagne\scripts (setup task "Splash Damage"). It remains the work
+  DcsFront embeds an unchanged copy into generated missions if you place Splash_Damage_*.lua
+  into %LOCALAPPDATA%\DcsFront\scripts (setup task "Splash Damage"). It remains the work
   of its author; credit and support via the DCS forum thread.

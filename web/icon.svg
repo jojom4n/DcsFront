@@ -3,13 +3,19 @@
   <rect x="8" y="8" width="240" height="240" rx="44" fill="#191d21"/>
   <g clip-path="url(#c)">
     <rect width="256" height="256" fill="#0b0d0f"/>
-    <polygon points="0,0 256,0 0,256" fill="#6cb4ff" opacity=".32"/>
-    <polygon points="256,0 256,256 0,256" fill="#ff6a5c" opacity=".32"/>
+    <polygon points="24,64 78,52 108,74 150,58 188,76 232,64 232,0 24,0" fill="#6cb4ff" opacity=".34"/>
+    <polygon points="24,64 78,52 108,74 150,58 188,76 232,64 232,256 24,256" fill="#ff6a5c" opacity=".30"/>
+    <g stroke="#e2e5e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".9">
+      <path d="M24 64 L78 52 L108 74 L150 58 L188 76 L232 64"/>
+    </g>
+    <g stroke="#e2e5e8" stroke-width="6" stroke-linecap="round" fill="none" opacity=".75">
+      <path d="M62 96 L74 84 M92 40 L102 52 M176 96 L166 84 M198 40 L188 52"/>
+    </g>
   </g>
   <circle cx="128" cy="128" r="84" fill="none" stroke="#e3a83b" stroke-width="12"/>
   <g stroke="#e3a83b" stroke-width="12" stroke-linecap="square">
     <line x1="128" y1="22" x2="128" y2="56"/><line x1="128" y1="200" x2="128" y2="234"/>
     <line x1="22" y1="128" x2="56" y2="128"/><line x1="200" y1="128" x2="234" y2="128"/>
   </g>
-  <path transform="translate(128 128) rotate(45) scale(.86) translate(-128 -126)" fill="#e2e5e8" d="M128 40 L133 60 L135 84 L190 152 L190 162 L136 160 L138 176 L160 194 L160 204 L132 200 L128 212 L124 200 L96 204 L96 194 L118 176 L120 160 L66 162 L66 152 L121 84 L123 60 Z"/>
+  <path transform="translate(128 152) rotate(45) scale(.62) translate(-128 -126)" fill="#e2e5e8" d="M128 40 L133 60 L135 84 L190 152 L190 162 L136 160 L138 176 L160 194 L160 204 L132 200 L128 212 L124 200 L96 204 L96 194 L118 176 L120 160 L66 162 L66 152 L121 84 L123 60 Z"/>
 </svg>

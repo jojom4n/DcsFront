@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Missionsgenerator: übernommener Flug + alles Relevante entlang seiner Route als .miz (Format des Missionseditors, version 20).
 /// Namen für den Rückkanal (Bridge): Flug "F{id} Rufname", Maschine "F{id}-n", Verband "U{id}-n", Stellung "O{id}-n-r|l|x"
@@ -230,10 +230,10 @@ static class Miz
     }
 
     // ---------- Live-Befehle (Hook) ----------
-    // Die App legt Lua-Befehle in %TEMP%\DcsCampaign-Cmd ab, der Hook Saved Games\DCS\Scripts\Hooks\DcsCampaignHook.lua führt sie im Missionsskript aus
-    // (DCSCAMP.cmd). Ohne Hook bleibt es beim Fahrplan aus der .miz; nach 5 min ohne Quittung (CMD) legt die App nichts mehr ab.
+    // Die App legt Lua-Befehle in %TEMP%\DcsFront-Cmd ab, der Hook Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua führt sie im Missionsskript aus
+    // (DCSFRONT.cmd). Ohne Hook bleibt es beim Fahrplan aus der .miz; nach 5 min ohne Quittung (CMD) legt die App nichts mehr ab.
 
-    public static string CmdDir = Program.Dev != null ? Path.Combine(Program.Dev, "Cmd") : Path.Combine(Path.GetTempPath(), "DcsCampaign-Cmd");
+    public static string CmdDir = Program.Dev != null ? Path.Combine(Program.Dev, "Cmd") : Path.Combine(Path.GetTempPath(), "DcsFront-Cmd");
     public static void Cmds(bool clear)
     {
         Directory.CreateDirectory(CmdDir);
@@ -283,8 +283,8 @@ static class Miz
         (w.MissionGids, w.MissionGid, w.MissionUid, w.MissionMsg) = (x.Gids, x.Gid, x.Uid, w.Time);
         w.DcsNotes.AddRange(del.Select(k => "del:" + k));
         foreach (var c in ai) for (int n = 1; n <= c.Pilots.Count; n++) w.DcsNotes.Add($"pilot:F{c.Id}-{n}={c.Pilots[n - 1]}");
-        var code = Lua.Write("DCSCAMP_CMD", D(("seq", ++w.MissionSeq), ("add", x.Spawn), ("del", del.Cast<object?>().ToList()), ("msg", msg)))
-            + $"if DCSCAMP and DCSCAMP.token == {Lua.Quote(w.Mission)} and DCSCAMP.cmd then DCSCAMP.cmd(DCSCAMP_CMD) end\n";
+        var code = Lua.Write("DCSFRONT_CMD", D(("seq", ++w.MissionSeq), ("add", x.Spawn), ("del", del.Cast<object?>().ToList()), ("msg", msg)))
+            + $"if DCSFRONT and DCSFRONT.token == {Lua.Quote(w.Mission)} and DCSFRONT.cmd then DCSFRONT.cmd(DCSFRONT_CMD) end\n";
         Cmd($"{w.MissionSeq:00000}.lua", code);
     }
 
@@ -1384,7 +1384,7 @@ static class Miz
                 ("funcStartup", L("if mission.trig.conditions[1]() then mission.trig.actions[1]() end")))),
             ("triggers", D(("zones", D()))),
             ("trigrules", L(D(("actions", L([.. Keys.Select(k => (object?)D(("file", k), ("predicate", "a_do_script_file")))])),
-                ("colorItem", "0xffffffff"), ("comment", "Warclock: data + feedback + Splash Damage"), ("eventlist", ""), ("predicate", "triggerStart"), ("rules", D())))),
+                ("colorItem", "0xffffffff"), ("comment", "DcsFront: data + feedback + Splash Damage"), ("eventlist", ""), ("predicate", "triggerStart"), ("rules", D())))),
             ("version", 23), ("weather", Weather(x.W.Wx)));
     }
 
@@ -1405,7 +1405,7 @@ static class Miz
     /// CLSID -> (wsType der Waffe "a,b,c,d", Waffen je Station). Der Hook schreibt die Liste einmal je DCS-Start aus der DCS-Datenbank, hier aufgehoben. null = noch nie gelaufen.
     public static Dictionary<string, (string Ws, int N)>? WsMap()
     {
-        string tmp = Path.Combine(Path.GetTempPath(), "DcsCampaign-Weapons.txt"), keep = Path.Combine(Program.Dir, "Weapons-wsType.txt");
+        string tmp = Path.Combine(Path.GetTempPath(), "DcsFront-Weapons.txt"), keep = Path.Combine(Program.Dir, "Weapons-wsType.txt");
         try { if (File.Exists(tmp) && (!File.Exists(keep) || File.GetLastWriteTimeUtc(tmp) > File.GetLastWriteTimeUtc(keep))) { Directory.CreateDirectory(Program.Dir); File.Copy(tmp, keep, true); } }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
         if (!File.Exists(keep)) return null;
@@ -1480,7 +1480,7 @@ static class Miz
     const string Options = """
 options =
 {
-    ["playerName"] = "Warclock",
+    ["playerName"] = "DcsFront",
     ["miscellaneous"] =
     {
         ["chat_window_at_start"] = true,
@@ -1514,7 +1514,7 @@ options =
         var splash = Splash;
         if (splash == null && Program.Opt("Splash")) x.W.Log(x.W.Player, "ato", $"Splash Damage script missing ({Path.Combine(Program.Dir, "scripts")}\\Splash_Damage_*.lua) – mission built without it.");
         var mine = pages.Select(pg => pg.F).ToList();
-        var script = Path.Combine(AppContext.BaseDirectory, "mod", "DcsCampaign.lua");
+        var script = Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua");
         if (!File.Exists(script)) throw new InvalidOperationException("Mission script missing: " + script);
         var tmp = path + ".tmp";
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
@@ -1525,20 +1525,20 @@ options =
             Text("warehouses", Lua.Write("warehouses", Warehouses(x.W, Demand(x), WsMap())));
             Text("l10n/DEFAULT/dictionary", Lua.Write("dictionary", D(("DictKey_descriptionText_1", pages[0].Brief), ("DictKey_descriptionBlueTask_2", string.Join("\n\n", pages.Select(pg => pg.Task))),
                 ("DictKey_descriptionRedTask_3", ""), ("DictKey_descriptionNeutralsTask_5", ""), ("DictKey_sortie_4", string.Join(", ", mine.Select(m => $"{m.Callsign} – {m.Task}"))))));
-            var res = D(("ResKey_1", "DcsCampaignData.lua"), ("ResKey_2", "DcsCampaign.lua"));
+            var res = D(("ResKey_1", "DcsFrontData.lua"), ("ResKey_2", "DcsFront.lua"));
             if (splash != null) { res["ResKey_3"] = Path.GetFileName(splash); Put("l10n/DEFAULT/" + Path.GetFileName(splash), File.ReadAllBytes(splash)); }
             Text("l10n/DEFAULT/mapResource", Lua.Write("mapResource", res));
             Text("theatre", x.W.Th.Map.Id);
             Text("options", Options);
             var gone = x.W.Objs.Where(o => o.Kind == OK.Bridge && o.Health < 0.3).Select(o => (object?)D(("x", Math.Round(o.X)), ("z", Math.Round(o.Z)))).ToArray();
-            Text("l10n/DEFAULT/DcsCampaignData.lua", Lua.Write("DCSCAMP", D(("token", token), ("bridges", L(gone)), ("trains", x.Trains),   // zerstörte Brücken sprengen, Züge aufs Gleis
+            Text("l10n/DEFAULT/DcsFrontData.lua", Lua.Write("DCSFRONT", D(("token", token), ("bridges", L(gone)), ("trains", x.Trains),   // zerstörte Brücken sprengen, Züge aufs Gleis
                     ("player", $"F{mine[0].Id}-1"), ("max", MaxGround[Math.Clamp(x.W.Perf, 0, 2)]), ("maxAir", MaxAir[Math.Clamp(x.W.Perf, 0, 2)]), ("spawn", x.Spawn),                                              // Fahrplan + Bubble
                     ("side", mine[0].Side == Side.Red ? 1 : 2), ("mp", x.W.Mp),
                     ("jam", L([.. x.W.Flights.Where(f => f.Task == "Jammer" && x.Gids.ContainsKey($"F{f.Id}")).Select(f => (object?)D(("n", Gn(f)), ("s", f.Side == Side.Red ? 1 : 2)))])),   // Störer: IADS sieht nur innerhalb Burn-through
                     ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // Mehrspieler: KI fliegt verlassene Maschinen heim
                     ("awacs", x.Awacs), ("smoke", x.Smoke), ("craters", x.Craters),
                     ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // Platzlager zum Rückmelden
-            Put("l10n/DEFAULT/DcsCampaign.lua", File.ReadAllBytes(script));
+            Put("l10n/DEFAULT/DcsFront.lua", File.ReadAllBytes(script));
             if (x.W.Report.Count > 0) Put("KNEEBOARD/IMAGES/Kampagne-0-Lage.png", TextPage(x.W.Report));
             for (int i = 0; i < pages.Count; i++)                                // mehrere Flüge: Seiten mit Rufnamen, alle sehen alle
             {

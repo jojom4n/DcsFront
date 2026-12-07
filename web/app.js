@@ -1,5 +1,5 @@
 'use strict';
-// DCS-Kampagne – Oberfläche (Design v2): Karte im Vollbild auf Canvas (DCS-Koordinaten x = Nord, z = Ost), Fenster schweben darüber.
+// DcsFront – Oberfläche (Design v2): Karte im Vollbild auf Canvas (DCS-Koordinaten x = Nord, z = Ost), Fenster schweben darüber.
 // Daten von /api/state (jede Sekunde).
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -53,8 +53,8 @@ const baseName = q => W.ob.get(q.Base)?.Name ?? '?';
 const editable = f => !!f && own(f) && f.Status === 'geplant' && !W.Mission && (!W.You || f.Owner === W.You);
 const hostOnly = () => W.Mission || W.You ? 'disabled' : '';                     // Ausrüstung je Muster stellt der Host
 const rt = f => pending && pending.id === f.Id ? pending.r : f.Route;
-const store = (k, v) => { try { localStorage.setItem('dcscamp.' + k, JSON.stringify(v)); } catch { } };
-const recall = k => { try { return JSON.parse(localStorage.getItem('dcscamp.' + k)); } catch { return null; } };
+const store = (k, v) => { try { localStorage.setItem('dcsfront.' + k, JSON.stringify(v)); } catch { } };
+const recall = k => { try { return JSON.parse(localStorage.getItem('dcsfront.' + k)); } catch { return null; } };
 
 const ov = $('#ov'), ctx = ov.getContext('2d'), mapEl = $('#map');
 let S, W, sea, terr, terrKey = '', map, zFit, bnd, netOn = true, tileErrs = [], panning = false, clickGuard = false, HB = [];   // HB: zuletzt gezeichnete Symbole [Art, Id, x, y] für Klicks
@@ -105,7 +105,7 @@ function load() {
   if (loading) return loading.then(load);                  // läuft schon: danach frisch holen
   loading = (async () => {
     try { W = await api('state'); }
-    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsCampaign.exe running?'); return; }
+    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsFront.exe running?'); return; }
     try { W.at = performance.now(); if (!W.Nowar) index(); render(); }
     catch (e) { console.error(e); toast('Display error: ' + e.message); }    // nicht als „No connection“ tarnen
   })().finally(() => loading = null);
@@ -1257,7 +1257,7 @@ const tgtWp = x => x.Route.find(p => p.Kind === 'target' || p.Kind === 'orbit') 
 /// Mehrspieler: Host lädt Mitspieler ein (Link + Code), Mitspieler sieht, als wer er drin ist
 const invite = () => W.You ? `<div class="msg">Joined as <b>${esc(W.You)}</b> – claim a flight below (“Claim” = slot opened by the host), plan it, the host generates the mission.</div>`
   : !W.Mp ? '' : W.Invite ? `<div class="msg">Players open in their browser: ${W.Invite.Ips.map(ip => `<b class="mono">http://${ip}:${W.Invite.Port}/?code=${W.Invite.Code}</b>`).join(' or ') || 'no network found'}<br>Online: ${W.Online.length ? W.Online.map(esc).join(', ') : 'nobody yet'} · over the internet they need a VPN (e.g. the one you use for the DCS server) or port ${W.Invite.Port} forwarded</div>`
-  : '<div class="row"><button data-act="invite">Invite players over the network</button><span class="dim">they plan their own flights in their browser · Windows may ask once whether Warclock may use the network</span></div>';
+  : '<div class="row"><button data-act="invite">Invite players over the network</button><span class="dim">they plan their own flights in their browser · Windows may ask once whether DcsFront may use the network</span></div>';
 const FTAB = {
   list(f) {
     let h = '';
@@ -1382,7 +1382,7 @@ const FTAB = {
       + '<div class="msg">Multiplayer: DCS → Multiplayer → New Server → this mission (folder Kampagne). Other players take the “Player” slots, the AI flies the rest. If someone leaves while airborne, the AI flies their aircraft home – slot “…U” in the slot list brings it back. Once everyone has landed the campaign debriefs; the server loads the next mission by itself (needs the live-connection hook). Dedicated server on this PC: works the same – the app copies the hook into its Saved Games profile (restart the server once), load this mission there or any mission first, then “Fly” sends the next one.</div>';
     if (a) h += a.filter(l => l.startsWith('⚠')).map(l => `<div class="msg warn">${esc(l)}</div>`).join('') || '<div class="msg">Check: fuel, air defences and timing OK.</div>';
     if (W.You) return h + `<p class="note">The host generates the mission. In DCS take the slots of ${esc(f.Callsign)} (${esc(W.You)}).</p>`;
-    return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${W.mine.length} flights)` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\Kampagne (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
+    return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${W.mine.length} flights)` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\DcsFront (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
   },
 };
 
@@ -1541,11 +1541,11 @@ function screen() {
   if (st.screen === 'menu') {
     const sv = saves[saveSel], hasArch = saves.some(x => !x.Current), canLoad = hasArch && !(sv && sv.Current), keys = S.Nodes.filter(n => n.Key === n.Id);
     const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
-    return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">Warclock</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
+    return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
       <button class="mi primary" data-act="cont" ${hasWar ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideDe(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
-      <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DCS-Kampagne\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Kampagne</div></div>
+      <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DcsFront\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\DcsFront</div></div>
       <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.File)}</b><span>${x.Current ? 'current war' : 'archive'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this save">✕</button></span></div>`).join('')}</div></div>
       ${hasWar ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideDe(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
@@ -1777,11 +1777,11 @@ async function loadImg(src) {
   if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
   for (;;) {                                                              // App startet noch (oder wird gerade aktualisiert): weiter versuchen
     try { S = await api('static'); break; }
-    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsCampaign.exe running?'); await new Promise(ok => setTimeout(ok, 1500)); }
+    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsFront.exe running?'); await new Promise(ok => setTimeout(ok, 1500)); }
   }
   $('#toast').hidden = true;
   const oldServer = typeof S.Map !== 'object';                       // ältere Instanz (vor MapLibre): keine TM-Parameter
-  if (oldServer) toast('An older Warclock instance is still running and serves this page – close its console window and start Warclock again', false, true);
+  if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
   if (webgl2 && !oldServer) {
     // Water mask: white = water, one pixel per height-grid cell. Never drawn – it only tells the client which
     // side of a coastline a point is on, so its DCS grid frame is all it needs.

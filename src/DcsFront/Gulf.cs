@@ -1,4 +1,4 @@
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Startlagen Persischer Golf: Iran (Rot) gegen die Emirate, Oman und die USA (Blau). Drei Lagen zur Wahl.
 static class Gulf

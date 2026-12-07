@@ -1,4 +1,4 @@
-namespace DcsCampaign;
+namespace DcsFront;
 
 /// Bodenkrieg, Logistik, Aufklärung, Wetter. Takt 1 Minute Kriegszeit.
 static class Sim

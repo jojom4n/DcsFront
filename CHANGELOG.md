@@ -1,5 +1,24 @@
 # Changelog
 
+
+## Unreleased
+
+Renamed from Warclock to **DcsFront**. Everything follows the new name: program and installer (`DcsFront.exe`, `DcsFront-Setup.exe`), data folder `%LOCALAPPDATA%\DcsFront`, mission folder `Saved Games\DCS\Missions\DcsFront`, saves `dcsfront.json`, the hook `mod\DcsFrontHook.lua`, the log tag `DCSFRONT|` and the environment variable `DCSFRONT_DEV`. Old installations and their saves under `%LOCALAPPDATA%\DCS-Kampagne` are not taken over – start a new campaign.
+
+Our own work on top of Warclock (all on `develop`):
+
+- Routes plan around real SAM engagement bands, above ground, with radar horizon over the crest between site and waypoint – per theatre
+- Loadout stations filled correctly: the standard DCS pylon table is bundled and weapon names completed
+- Native DTC cartridges for F-16C, F-14B(U) and AH-64D; the FA-18C cartridge is built from scratch
+- `.miz` completed to what the mission editor writes on save (`theatre`, `options`, missing structure)
+- Missions rated 1–4 stars by real SAM coverage instead of guesswork
+- Situation map rebuilt on MapLibre with the game's own basemap: real borders, country names and relief, correct on every installed DCS theatre
+- Syria scenarios: *Golan Counterstrike* and *Two-Front War*; start positions generated from the map data of any other installed DCS map
+- Multiplayer fixes; the in-game F10 test-slot command removed
+- Save games can be deleted from the main menu; deleting the running campaign really wipes it
+- DCS-ATC dropped: no external download, install or launch
+- Console no longer spams null references when no campaign is running; the parking-spot note at mission generation is gone
+
 ## 0.9.0 – 2026-10-09
 
 First public release (previously developed as "DCS-Kampagne").
