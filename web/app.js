@@ -688,7 +688,6 @@ function topbar() {
     const dt = Math.round((T(p.Takeoff) - now()) / 60e3);
     right = `<div class="pf" data-act="myflt" style="cursor:pointer" title="Open planning · Takeoff ${hm(p.Takeoff)} · TOT ${hm(p.Tot)} · ${esc(p.Task)}"><span class="lbl">Your flight</span><b class="mono">${esc(p.Callsign)}</b><span class="cd mono">${dt > 0 ? `T−${Math.floor(dt / 60)}:${pad(dt % 60)}` : esc(en(p.Status))}</span></div><button class="pri" data-act="fly" ${p.Status !== 'geplant' ? 'disabled' : ''} ${W.You ? 'hidden' : ''}>Fly</button>`;
   }
-  if (W.Atc) right = `<div class="stat warn" title="DCS-ATC: tower, AWACS and radio belong to the campaign"><i></i>${esc(W.Atc)}</div>${/nicht|abgebrochen|not|abort|fail/i.test(W.Atc) ? '<button data-act="atc">Retry</button>' : ''}` + right;
   const dd = spdOpen && !W.Mission ? `<div class="dd">${S.Speeds.filter(v => v).map(v => `<button data-act="setrun" data-v="${v}" class="${v === run ? 'sel' : ''}"><span class="mono">${v}×</span>${v === 1 ? '<span class="dim">real time</span>' : ''}</button>`).join('')}<span class="ddsep"></span><button data-act="plus1"><span class="mono">+1 h</span><span class="dim">skip ahead</span></button></div>` : '';
   put($('#top'), `<div class="op">Op ${esc(S.MapName)}</div><span class="vsep"></span>
     <div class="clk mono" title="War time (local) · ${dtg(W.Time)}">${hm(W.Time)}<span>${day(W.Time)} · Day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
@@ -1357,7 +1356,6 @@ const ACT = {
   kload: () => run(() => api('kit', { Type: W.pf.Type, Load: kprof })),
   kdrop: () => run(() => api('kit', { Type: W.pf.Type, Drop: kprof })),
   fly: () => run(async () => flyDlg(await api('fly', {}))),
-  atc: () => run(() => api('atc', {})),
   end: () => dlg(`<div class="card-h">End mission?</div><div class="nc-b"><p>${W.MissionLive ? 'Everything DCS has reported so far is applied; the rest is simulated by the campaign again.' : 'The mission has not been started in DCS yet. Your flight will be cancelled.'}</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="stop" data-act="endok">End mission</button></div>`),
   endok: () => run(async () => { await api('end', {}); dlgClose(); openWin('deb'); }),
   dlgclose: dlgClose,

@@ -150,7 +150,6 @@ In the cockpit: F10 → Campaign (requires the live hook)
  - Next sortie (after landing at a friendly airfield): tasks from this airfield; the aircraft becomes a
    new flight with the same callsign, ground crew (F8) refuels and rearms, then off again.
    Multiplayer: once everyone has landed, the mission only ends after 5 minutes – time for "Next sortie".
- Each of these radio calls is also written to %TEMP%\DcsCampaign-Funk.txt – DCS-ATC can speak it.
 
 Files
  - Save: %LOCALAPPDATA%\DCS-Kampagne\saves\kampagne.json (plus kampagne.json.bak)
@@ -158,12 +157,6 @@ Files
  - No changes to DCS files, no admin rights, no graphics card required.
  - Live hook (only if chosen during installation): Saved Games\DCS\Scripts\Hooks\DcsCampaignHook.lua,
    commands via %TEMP%\DcsCampaign-Cmd.
-
-DCS-ATC (setup option, tower, AWACS, radio): if chosen and missing or a newer release is out, the campaign downloads the public release on startup
-(github.com/Iceman1991/DCS-ATC-Release, about 790 MB) and installs it; its setup asks once for admin rights.
-Progress is shown in the header bar. "Fly" also starts DCS-ATC if it is not already running.
-In campaign missions, ATC's extra traffic, ATC tankers/AWACS and random fog switch off – traffic,
-tankers, AWACS and weather come from the campaign; the AWACS is voiced by DCS-ATC (no more text picture from the campaign).
 
 Known limitations
  - Bridge hits are detected by the impact point (about 600 m radius).
@@ -176,8 +169,8 @@ Known limitations
    truck convoy remains (TRAIN line in dcs.log and in the debriefing – not yet tested in DCS). Stations are at the
    towns, the lines between them are straight.
  - Freighters stop 4 km off the port (DCS ships do not run aground), in the Gulf further out depending on the coast.
- - Gulf: the campaign only knows parking spots after the first mission on that map (via DCS-ATC, which records them
-   in every mission) – until then takeoff from the runway. Gulf scenarios not yet tested in DCS.
+ - Gulf: parking spots are unknown there (no airfield data file for that map) – takeoff is from the runway.
+   Gulf scenarios not yet tested in DCS.
  - Gulf: coast and islands are approximated by polygons (the coastal plain is at 0 m in the height grid).
  - Multiplayer: verified in the self-test, not yet tested in DCS – especially AI + players in one flight, the
    "…U" slot for rejoining and slot locking. The AI flies

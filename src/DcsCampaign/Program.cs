@@ -7,7 +7,7 @@ namespace DcsCampaign;
 static class Program
 {
     public static readonly string? Dev = Environment.GetEnvironmentVariable("DCSCAMP_DEV");   // Entwickler-Lauf: eigener Datenordner, kein Browser
-    /// Optionale Teile laut Setup ({app}\options.ini, z. B. "Atc=0"); ohne Datei (Entwickler, Tests) alles an.
+    /// Optional parts chosen in the setup ({app}\options.ini, e.g. "Splash=0"); without the file (developer, tests) everything is on.
     public static bool Opt(string key) => !(File.Exists(Path.Combine(AppContext.BaseDirectory, "options.ini"))
         && File.ReadLines(Path.Combine(AppContext.BaseDirectory, "options.ini")).Any(l => l.Trim().Equals(key + "=0", StringComparison.OrdinalIgnoreCase)));
     public static string Dir => Dev ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DCS-Kampagne");
@@ -274,7 +274,6 @@ static class Program
         NavyTest(th, Check);
         BdaTest(th, Check);
         CarrierTest(Check);
-        AtcTest(Check);
         LuaTest(Check);
         GulfTest(Check);
         SyriaTest(Check);
@@ -692,7 +691,7 @@ static class Program
             $"Startdialog: {set.Sqns[sw].Type} → AV-8B ({string.Join(",", av.Roles)}), Ka-50 III auf {kb.Name} ({ka.Size}), Rot −1 Staffel, AV-8B-Flug {f?.Task} {f?.Load}, {th.Payloads.Count(kv => kv.Value.Count > 0)} Muster mit Beladungen");
     }
 
-    /// CAS-Spielerflug: JTAC an der Kontaktlinie mit Sicht aufs Ziel, Blau dazu MQ-9 als FAC(A), Funkkanal – DCS-ATC erkennt beide an Name und FAC-Aufgabe.
+    /// Player CAS flight: JTAC at the line of contact with sight of the target, blue also an MQ-9 as FAC(A), radio channel – both recognised by name and FAC task.
     static void JtacTest(Theater th, Action<bool, string> check)
     {
         var w = Scenario.Create(th, 1, "kaukasus");
@@ -784,24 +783,6 @@ static class Program
                       && ms.Contains($"\"{type}\"") && ms.Contains("\"linkUnit\"") && ms.Contains("\"parking_id\"") && ms.Contains("\"TakeOffParking\"") && ms.Contains("ActivateICLS") && ms.Contains("ActivateLink4") == (type != "Stennis"),
                     $"Träger {set.Map} {type}: auf See, {sam:0} km außerhalb roter SAM-Ringe, an Bord {string.Join(", ", navy.Distinct())}, Spielerflug {pf?.Callsign} {pf?.Type} vom Deck");
             }
-    }
-
-    /// DCS-ATC: Setup aus einem Release-Zip holen (Aufbau wie DCS-ATC.zip), Installation erkennen.
-    static void AtcTest(Action<bool, string> check)
-    {
-        var dir = Path.Combine(Path.GetTempPath(), "DcsCampaign-TestAtc");
-        if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        Directory.CreateDirectory(dir);
-        var zip = Path.Combine(dir, "DCS-ATC.zip");
-        using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
-        {
-            foreach (var n in new[] { "LIESMICH.txt", "DCS-ATC-Setup.exe" }) using (var sw = new StreamWriter(z.CreateEntry(n).Open())) sw.Write(n);
-        }
-        var setup = Atc.Unpack(zip, dir);
-        check(Path.GetFileName(setup) == "DCS-ATC-Setup.exe" && File.ReadAllText(setup) == "DCS-ATC-Setup.exe" && Atc.Url.StartsWith("https://github.com/Iceman1991/DCS-ATC-Release/")
-              && Atc.Newer("v0.13.0-alpha", "0.12.0-alpha") && Atc.Newer("v0.12.1", "0.12.0-alpha") && !Atc.Newer("v0.12.0-alpha", "0.12.0-alpha") && !Atc.Newer("v0.9.9-alpha", "0.12.0-alpha") && !Atc.Newer(null, "0.12.0-alpha") && !Atc.Newer("v1.0", null),
-            $"DCS-ATC: Setup aus dem Release-Zip, hier {(Atc.Exe is { } e ? "installiert: " + e : "nicht installiert – die App lädt es beim Start")}");
-        Directory.Delete(dir, true);
     }
 
     /// Missionsskript und Hook: Lua-Syntax mit dem Lua der DCS-Installation (binluae.exe) prüfen; ohne DCS übersprungen.
@@ -1170,7 +1151,6 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         check(ctext.Contains($"DCSCAMP.token == \"{m.Mission}\"") && ctext.Contains($"\"C{gone2.Id}\"") && m.DcsNotes.Contains("hook"),
             $"Live-Befehl für den Hook: {cmd.Length} Datei, entfernt den angekommenen Frachter, Quittung erkannt");
         // F10 → Kampagne: Lage, JTAC an der Front, Pop-up-Ziel (Divert); nach der Landung nächster Einsatz mit derselben Maschine
-        Tasking.FunkFile = Path.Combine(dir, "funk.txt");
         string Last() { var l = Directory.GetFiles(Miz.CmdDir, "*.lua").Order().ToList(); return l.Count == 0 ? "" : File.ReadAllText(l[^1]); }
         var fr0 = Sim.Front(m, m.Axes[0])!.Value; (pf.X, pf.Z) = (m.Nodes[fr0.B].X, m.Nodes[fr0.B].Z);   // über der eigenen Front
         Bridge.Feed(m, [Ln(2710, "MENU", $"F{pf.Id}-1|lage")]); var c1 = Last();
@@ -1178,9 +1158,8 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
         Bridge.Feed(m, [Ln(2730, "MENU", $"F{pf.Id}-1|ziele")]); var c3 = Last();
         var dk = Regex.Match(c3, "\\[\"k\"\\] = \"(D:[^\"]+)\"").Groups[1].Value;
         Bridge.Feed(m, [Ln(2740, "MENU", $"F{pf.Id}-1|pick|{dk}")]); var c4 = Last();
-        check(c1.Contains("[\"say\"]") && c2.Contains("[\"smoke\"]") && c2.Contains("{POS}") && dk != "" && pf.Task == dk.Split(':')[1] && c4.Contains("[\"mark\"]") && File.ReadAllLines(Tasking.FunkFile).Length >= 4,
-            $"F10 Kampagne: Lage, JTAC mit Rauch und Koordinaten, Pop-up-Ziel {dk} übernommen ({pf.Task} {Air.TargetName(m, pf.TargetKind, pf.Target)}), Funksprüche für DCS-ATC");
-        Console.WriteLine("       " + File.ReadAllLines(Tasking.FunkFile)[1]);
+        check(c1.Contains("[\"say\"]") && c2.Contains("[\"smoke\"]") && c2.Contains("{POS}") && dk != "" && pf.Task == dk.Split(':')[1] && c4.Contains("[\"mark\"]"),
+            $"F10 Kampagne: Lage, JTAC mit Rauch und Koordinaten, Pop-up-Ziel {dk} übernommen ({pf.Task} {Air.TargetName(m, pf.TargetKind, pf.Target)})");
         // Hubschrauber landet im Gelände neben einem abgeschossenen Piloten: aufgenommen, zählt nicht als Landung; die Lage nennt ihn mit Rauch
         var ty0 = pf.Type; pf.Type = "UH-1H";
         var dq = Air.SqnOf(m, pf); var dn = new Downed { Id = m.NewId(), Side = pf.Side, Sqn = dq.Id, Pilot = 0, X = pf.X + 3000, Z = pf.Z, T = m.Time };

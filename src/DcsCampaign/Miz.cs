@@ -178,8 +178,7 @@ static class Miz
             int n = Math.Min(5, (int)Math.Ceiling((0.7 - o.P("Runway")) * 8));
             for (int i = 0; i < n; i++) { var p = Geo.Move(new P(b.X, b.Z), b.RwyHdg, (i - (n - 1) / 2.0) * 300); x.Craters.Add(D(("x", Math.Round(p.X)), ("z", Math.Round(p.Z)))); }
         }
-        x.Awacs = Atc.Exe != null ? null                                   // mit DCS-ATC spricht die das AWACS, kein Textbild der Kampagne
-            : w.Flights.FirstOrDefault(c => c.Side == f.Side && c.Task == "AWACS" && !c.Done && c.Status != "gestrichen" && c.Land > t0)?.Callsign;
+        x.Awacs = w.Flights.FirstOrDefault(c => c.Side == f.Side && c.Task == "AWACS" && !c.Done && c.Status != "gestrichen" && c.Land > t0)?.Callsign;
 
         var token = Guid.NewGuid().ToString("N")[..10];
         dir ??= Dir;
@@ -349,7 +348,6 @@ static class Miz
         {
             var all = w.Th.Parking.GetValueOrDefault(b.Id)?.Where(p => (Air.Helo(f.Type) ? HeloSpots : PlaneSpots).Contains(p.Type)).ToList() ?? [];
             if (all.Count >= f.Alive) { var s0 = all.MinBy(p => p.Num); spots = all.OrderBy(p => Geo.Dist(p.X, p.Z, s0.X, s0.Z)).Take(f.Alive).ToList(); }
-            else { start = "Startbahn"; x.Notes.Add($"Parking spots at {b.Name} unknown (learned via DCS-ATC with the first mission on this map) – runway start."); }
         }
         double spd = Air.PerfOf(f.Type).Spd, hdg, alt;
         P lead;
@@ -733,7 +731,7 @@ static class Miz
             : t.Contains(" sr") || t.Contains(" tr") || t.Contains(" str") || t.Contains("radar") || t.Contains("ewr") || t is "fps-117" or "hawk cwar" or "tor 9a331" or "snr_75v" ? "r" : "x";
     }
 
-    // ---------- JTAC und FAC(A) für CAS: DCS-ATC erkennt sie an Name („JTAC …“, „FACA …“) und FAC-Aufgabe (Rufzeichen, Frequenz, Lasercode) ----------
+    // ---------- JTAC and FAC(A) for CAS: named „JTAC …“ / „FACA …“ with a FAC task (callsign, frequency, laser code) ----------
     public const double JtacF = 133.0;
     public const int Laser = 1688;
     public record Fac(string Cs, int Idx, string Faca, int FacaIdx, P Pos, P Tgt);
@@ -762,8 +760,8 @@ static class Miz
 
     static Dictionary<string, object?> FacTask(int idx) => Tk("FAC", D(("callname", idx), ("number", 1), ("designation", "Auto"), ("datalink", true), ("frequency", JtacF * 1e6), ("modulation", 0), ("laserCode", Laser)));
 
-    /// CAS der Spieler: JTAC (Hummer/UAZ) an der Kontaktlinie, Blau dazu eine MQ-9 als FAC(A) über dem Ziel. Unsichtbar, unverwundbar, schießen nicht;
-    /// ohne DCS-ATC spricht der DCS-eigene JTAC (F-Menü). Die Kampagne rechnet sie nicht (Namen ohne Kampagnen-Schlüssel).
+    /// Player CAS: JTAC (Hummer/UAZ) at the line of contact, blue also flies an MQ-9 as FAC(A) over the target. Invisible, immortal, never fires;
+    /// DCS's own JTAC voice (F menu) talks to them. The campaign does not score them (names carry no campaign key).
     static void Facs(Ctx x)
     {
         var done = new HashSet<string>();
@@ -1121,8 +1119,7 @@ static class Miz
                     ("jam", L([.. x.W.Flights.Where(f => f.Task == "Jammer" && x.Gids.ContainsKey($"F{f.Id}")).Select(f => (object?)D(("n", Gn(f)), ("s", f.Side == Side.Red ? 1 : 2)))])),   // Störer: IADS sieht nur innerhalb Burn-through
                     ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // Mehrspieler: KI fliegt verlassene Maschinen heim
                     ("awacs", x.Awacs), ("smoke", x.Smoke), ("craters", x.Craters),
-                    ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))])))))   // Platzlager zum Rückmelden
-                + Lua.Write("DCSATC_OPTIONS", D(("traffic", 0), ("tanker", false), ("awacs", false), ("fog", false))));   // DCS-ATC: kein eigener Verkehr, Kampagne stellt Tanker/AWACS
+                    ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // Platzlager zum Rückmelden
             Put("l10n/DEFAULT/DcsCampaign.lua", File.ReadAllBytes(script));
             if (x.W.Report.Count > 0) Put("KNEEBOARD/IMAGES/Kampagne-0-Lage.png", TextPage(x.W.Report));
             for (int i = 0; i < pages.Count; i++)                                // mehrere Flüge: Seiten mit Rufnamen, alle sehen alle

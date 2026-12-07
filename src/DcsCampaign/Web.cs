@@ -47,7 +47,6 @@ static class Web
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
-        Atc.Ensure();                                                    // DCS-ATC fehlt: im Hintergrund laden und installieren
         Console.Title = "Warclock";
         Console.WriteLine($"Warclock is running: http://localhost:{port}/  (close this window to quit, progress is saved)");
         Open(port);
@@ -392,8 +391,7 @@ static class Web
                 W.Log(W.Player, "ato", "Commander: priorities " + string.Join(", ", Air.Attack.Select(a => $"{a} {new[] { "off", "normal", "high" }[c.Prio.GetValueOrDefault(a, 1)]}")) + (c.Focus >= 0 ? $", main effort {W.Axes[c.Focus].Name}" : "") + ".");
                 return null;
             }
-            case "fly": { var r = Miz.Fly(W); Atc.Launch(); return r; }
-            case "atc": Atc.Ensure(); return null;
+            case "fly": return Miz.Fly(W);
             case "end": Bridge.End(W, "Mission ended by you"); Save(); return null;
         }
         throw new ArgumentException("unknown: " + p);
@@ -482,7 +480,7 @@ static class Web
         return new
         {
             w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : Rate(w), Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.Name, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
-            Online = Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && Lan > 0 ? new { Port = Lan, Code, Ips } : null, Cmd = w.CmdOf(me), Atc = Atc.State,
+            Online = Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && Lan > 0 ? new { Port = Lan, Code, Ips } : null, Cmd = w.CmdOf(me),
             Owners = w.Nodes.Select(n => (int)n.Owner),
             Fronts = w.Axes.Select(a => Sim.Front(w, a) is var (r, b) ? new[] { r, b } : null),
             Line = Sim.Line(w).Select(p => new { p.Side, p.X, p.Z }),

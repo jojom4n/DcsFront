@@ -403,7 +403,6 @@ static class Bridge
     {
         if (w.Mission == "") return;
         Career.End(w);
-        if (w.Th.Parking.Count == 0) w.Th.LearnAirfields();                   // erste Mission auf einer neuen Karte: ab jetzt Start vom Abstellplatz
         bool live = w.MissionLive;
         foreach (var f in w.Flights.Where(f => f.InDcs))
         {
