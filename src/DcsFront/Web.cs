@@ -16,6 +16,13 @@ static class Web
     static double acc;
     static DateTime skip;                       // „+1 h“: mit 1024× hinspulen statt springen (Karte bleibt flüssig)
     public static string SaveFile => Path.Combine(Program.Dir, "saves", "dcsfront.json");
+    /// Neuester Spielstand auf der Platte (auch ein Archiv): „Continue“ nach dem Start nimmt den, nicht nur dcsfront.json
+    static string NewestSave()
+    {
+        var d = Path.GetDirectoryName(SaveFile)!;
+        var f = Directory.Exists(d) ? Directory.GetFiles(d, "dcsfront*.json").MaxBy(File.GetLastWriteTime) : null;
+        return f == null ? "" : Path.GetFileName(f);
+    }
     static readonly byte[] Blank = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");   // transparente 1×1 px: Hintergrund, wenn keine Kampagne läuft
     static readonly string WebDir = Path.Combine(AppContext.BaseDirectory, "web");
     public static readonly int[] Speeds = [0, 1, 2, 4, 8, 16, 32, 64, 256, 1024];
@@ -50,7 +57,7 @@ static class Web
             return 1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SaveFile)!);
-        W = Load()!;
+        W = null!;                                              // kein Auto-Load des letzten Speichstands: der Start zeigt immer das Hauptmenü, der Krieg wird über „Load save“ geholt
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
@@ -199,16 +206,18 @@ static class Web
                 skip = W.Time.AddMinutes(Math.Clamp((int)j["Minutes"]!, 1, 24 * 60)); return null;
             case "save": Save(); return null;
             case "saves":
-                return Directory.GetFiles(Path.GetDirectoryName(SaveFile)!, "dcsfront*.json").OrderByDescending(File.GetLastWriteTime)
-                    .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = f == SaveFile });
+                var svd = Path.GetDirectoryName(SaveFile)!;                       // vor dem ersten Speichern existiert der Ordner schlicht nicht
+                return (Directory.Exists(svd) ? Directory.GetFiles(svd, "dcsfront*.json") : []).OrderByDescending(File.GetLastWriteTime)
+                    .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = W != null && f == SaveFile });   // „current“ nur was wirklich im Speicher läuft: der ungeladene Stand ist ladbar
             case "load":
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
-                if (f == SaveFile) return null;
+                if (W != null && f == SaveFile) return null;                    // läuft schon: nichts zu tun
                 if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
                 var w = Load(f) ?? throw new ArgumentException("Save file is unreadable");
-                Save(); Archive();
+                if (W != null) { Save(); Archive(); }                           // laufender Krieg: erst sichern, dann archivieren
+                else if (f != SaveFile && File.Exists(SaveFile)) Archive();     // Archiv über den ungeladenen Stand: der alte bleibt als Archiv erhalten
                 W = w; W.Speed = 0; Save(); return null;
             }
             case "delete":
@@ -225,7 +234,7 @@ static class Web
             }
             case "new":
             {
-                if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
+                if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");   // „Neu“ direkt nach dem Start: kein World im Speicher
                 var set = Scenario.Get((string?)j["Setup"] ?? "kaukasus");
                 if (!Theater.Installed(set.Map)) throw new ArgumentException($"Map {set.Map} is not installed in DCS");
                 var th = Theater.Get(set.Map);
@@ -542,7 +551,7 @@ static class Web
 
     static object View(string? you = null)
     {
-        if (W == null) return new { Nowar = true, You = you ?? "" };
+        if (W == null) return new { Nowar = true, You = you ?? "", Save = NewestSave() };   // „Save“: der neueste Stand auf der Platte, den „Continue“ holt
         var w = W; var me = w.Player; var know = w.Intel(me);
         bool Mine(Side s) => s == me || !w.Fog;
         Sight? K(string k) => know.GetValueOrDefault(k);
