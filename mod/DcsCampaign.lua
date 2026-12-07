@@ -3,7 +3,7 @@
 --   START / T (jede Minute) / POS gruppe x z höhe / DEAD name x z / KILL schütze ziel waffe / EJECT, PILOTDEAD, TAKEOFF name
 --   LAND name platz / IMPACT waffe x z sprengstoff_kg / BRIDGE x z treffer typen / TRAIN gruppe ergebnis / END
 --   SPAWN gruppe einheiten / OUT gruppe einheiten x z: Fahrplan-Gruppe in der Bubble um die Spieler erzeugt bzw. beim Verlassen entfernt
---   BIRTH / LEAVE einheit spieler: Mensch steigt ein bzw. verlässt die Maschine / TESTSLOT ergebnis (Mehrspieler-Test)
+--   BIRTH / LEAVE einheit spieler: Mensch steigt ein bzw. verlässt die Maschine
 --   SAM schlüssel harm|auto: IADS – Batterie schaltet vor einem HARM ab bzw. hat ihre Frühwarnung verloren (autonom)
 --   AIHOME einheit ok|fehler: Mehrspieler, Mensch hat die Maschine in der Luft verlassen – KI fliegt sie heim
 --   MENU einheit frage [schlüssel]: F10 → Kampagne (lage, jtac, ziele, weiter, pick) – die App antwortet über den Hook (say/mark/smoke/menu)
@@ -555,25 +555,6 @@ do
     end
     return t + 30
   end, nil, timer.getTime() + 30)
-
-  -- Mehrspieler-Test (Plan Phase 0, Punkt 8): kann ein Skript einen Spielerplatz an beliebiger Stelle anlegen?
-  if D.mp then
-    missionCommands.addCommandForCoalition(D.side, "Test: create player slot here", nil, function()
-      local ok, err = pcall(function()
-        local u = pl[1] and pl[1].u
-        if not (u and u:isExist()) then error("no player airborne") end
-        local q, v = u:getPoint(), u:getVelocity()
-        local h = math.atan2(v.z, v.x)
-        local x, z = q.x + 2000 * math.cos(h), q.z + 2000 * math.sin(h)
-        coalition.addGroup(u:getCountry(), Group.Category.AIRPLANE, { name = "TEST Slot", task = "CAP",
-          units = { { name = "TEST Slot-1", type = u:getTypeName(), skill = "Client", x = x, y = z, alt = q.y, alt_type = "BARO", speed = 200, heading = h,
-                      payload = { pylons = {}, fuel = 4000, flare = 30, chaff = 30, gun = 100 } } },
-          route = { points = { { x = x, y = z, alt = q.y, alt_type = "BARO", type = "Turning Point", action = "Turning Point", speed = 200 } } } })
-      end)
-      log("TESTSLOT", ok and "created" or tostring(err))
-      trigger.action.outTextForCoalition(D.side, ok and "Test slot 'TEST Slot' created - open slot selection to check." or ("Test slot failed: " .. tostring(err)), 20)
-    end)
-  end
 
   log("START")
 end

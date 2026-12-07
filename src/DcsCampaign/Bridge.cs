@@ -153,7 +153,6 @@ static class Bridge
                     if (p[4] != "clear") Deb(w, p[4] switch { "harm" => $"{Who(w, p[3] + "-1")}: radar off – HARM inbound", "jam" => $"{Who(w, p[3] + "-1")}: jammed – radar sees only inside burn-through range", _ => $"{Who(w, p[3] + "-1")}: early warning lost – autonomous, radar on" });
                     break;
                 case "AIHOME" when p.Length >= 5: Deb(w, p[4] == "ok" ? $"{Who(w, p[3])}: player left – AI flies the aircraft home (slot \"…U\" to re-enter)" : $"{Who(w, p[3])}: player left, AI replacement failed ({p[4]})"); break;
-                case "TESTSLOT" when p.Length >= 4: Deb(w, $"Test player slot via script: {p[3]}"); break;
                 case "TRAIN" when p.Length >= 5: Deb(w, $"{p[3]}: {(p[4] == "ok" ? "runs as a real train on the track" : $"runs as a truck column ({p[4]})")}"); break;
                 case "END": End(w, "mission ended in DCS"); return;
             }

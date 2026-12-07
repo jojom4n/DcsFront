@@ -180,5 +180,5 @@ Known limitations
    in every mission) – until then takeoff from the runway. Gulf scenarios not yet tested in DCS.
  - Gulf: coast and islands are approximated by polygons (the coastal plain is at 0 m in the height grid).
  - Multiplayer: verified in the self-test, not yet tested in DCS – especially AI + players in one flight, the
-   "…U" slot for rejoining (test: F10 → "Test: create player slot here") and slot locking. The AI flies
+   "…U" slot for rejoining and slot locking. The AI flies
    abandoned aircraft home without weapons. Kneeboard: all pages of all flights (with callsigns) for everyone.
