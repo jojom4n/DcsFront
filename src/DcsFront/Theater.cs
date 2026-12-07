@@ -8,11 +8,11 @@ namespace DcsFront;
 public record Town(string Name, double X, double Z, double Light);
 public record Base(int Id, string Name, double X, double Z, double Elev, double RwyHdg, string Rwy);
 public record Payload(string Name, int[] Tasks, List<(int Num, string Clsid)> Pylons);
-/// Karte: Projektion (Mittelmeridian, Versatz), höchster Gipfel (Höhenraster ist abgeschnitten), Flugplätze, TACAN, Ortsfilter (x0, x1, z0, z1).
-/// Land: (Lat, Lon) sicher Land, auch wo das Höhenraster 0 m zeigt (flache Küsten).
+/// Map: projection (central meridian, offset), highest peak (height grid is clipped), airfields, TACAN, town filter (x0, x1, z0, z1).
+/// Land: (Lat, Lon) safely land, even where the height grid shows 0 m (flat coasts).
 public record MapDef(string Id, string Name, double Lon0, double FE, double FN, double Top, string Bases, Dictionary<string, string> Tacans, double[]? TownBox = null, Func<double, double, bool>? Land = null);
 
-/// Alles, was aus der DCS-Installation kommt: Städte, Höhen, Flugplätze, Loadouts. Nur lesen, nichts weitergeben.
+/// Everything that comes from the DCS installation: towns, heights, airfields, loadouts. Read only, never pass on.
 public sealed class Theater
 {
     public string Dcs = "";
@@ -26,7 +26,7 @@ public sealed class Theater
     public Dictionary<int, List<(double X, double Z, int Num, int Type)>> Parking = [];
     public Dictionary<string, List<Payload>> Payloads = [];
     public Dictionary<int, double> Uhf = [];
-    // Höhenraster aus extra\lightmap (512 m, Alpha = Höhe 0..HMax, darüber abgeschnitten); Werte aus lightmap.lua
+    // height grid from extra\lightmap (512 m, alpha = height 0..HMax, above that clipped); values from lightmap.lua
     public double HX0 = 260096, HZ0 = -380928, HCell = 512, HMax = 2693.878906;
     public int HW, HH;
     public float[] H = [];
@@ -53,11 +53,11 @@ public sealed class Theater
             new() { ["Al Minhad AFB"] = "99X", ["Bandar Abbas Intl"] = "78X", ["Havadarya"] = "47X", ["Kish Intl"] = "112X", ["Kerman"] = "97X", ["Shiraz Intl"] = "94X", ["Bandar-e-Jask"] = "110X", ["Tunb Kochak"] = "89X" }, Land: Gulf.Land),
     };
     static readonly Dictionary<string, Theater> Cache = [];
-    /// Karte laden (einmal je Prozess) und ihre Projektion einschalten.
+    /// Load the map (once per process) and switch on its projection.
     public static Theater Get(string map) { Theater t; lock (Cache) t = Cache.TryGetValue(map, out var c) ? c : Load(null, map); Geo.Use(t.Map); return t; }
     public static bool Supercarrier => Directory.Exists(Path.Combine(FindDcs(), @"Mods\tech\Supercarrier"));
     public static bool Installed(string map) => Directory.Exists(Path.Combine(FindDcs(), @"Mods\terrains", map));
-    /// Handgepflegte Karte oder aus der Installation gerechnet (Auto)
+    /// Hand-tended map or computed from the installation (auto)
     public static MapDef Def(string map) => Maps.TryGetValue(map, out var m) ? m : Auto.Def(map) ?? throw new ArgumentException($"Map {map} is not installed or not readable");
 
     public static Theater Load(string? dcs = null, string map = "Caucasus")
@@ -67,8 +67,8 @@ public sealed class Theater
         var t = new Theater { Dcs = dcs ?? FindDcs(), Map = m };
         var terr = Path.Combine(t.Dcs, @"Mods\terrains", map);
         var box = Nums(Regex.Match(File.ReadAllText(Path.Combine(terr, @"extra\lightmap\lightmap.lua")), @"box\s*=\s*\{\s*min\s*=\s*\{([^}]*)\}\s*,\s*max\s*=\s*\{([^}]*)\}").Value);
-        (t.HX0, t.HZ0, t.HMax) = (box[3], box[2], box[4]);                  // Zeile 0 = Nordrand (max x), Spalte 0 = Westrand (min z)
-        if (m.Top <= 0) t.Map = m = m with { Top = Math.Max(3000, t.HMax * 1.6) };   // Auto-Karte: höchster Gipfel unbekannt
+        (t.HX0, t.HZ0, t.HMax) = (box[3], box[2], box[4]);                  // row 0 = north edge (max x), column 0 = west edge (min z)
+        if (m.Top <= 0) t.Map = m = m with { Top = Math.Max(3000, t.HMax * 1.6) };   // auto map: highest peak unknown
         t.LoadHeights(Path.Combine(terr, @"extra\lightmap\lightmap.png"));
         var tb = m.TownBox ?? [box[0], box[3], box[2], box[5]];
         var towns = Lua.Get(Lua.Parse(File.ReadAllText(Path.Combine(terr, @"Map\towns.lua"))), "towns") as Dictionary<string, object?> ?? [];
@@ -132,9 +132,9 @@ public sealed class Theater
                 id = (int)D(f[5]);
                 int i = Bases.FindIndex(b => b.Id == id);
                 if (i >= 0) Bases[i] = Bases[i] with { X = D(f[2]), Z = D(f[3]), Elev = D(f[4]), Name = Maps.ContainsKey(Map.Id) ? Bases[i].Name : f[1] };
-                else if (!Maps.ContainsKey(Map.Id)) Bases.Add(new Base(id, f[1], D(f[2]), D(f[3]), D(f[4]), 0, ""));   // Auto-Karte: auch Plätze ohne Funkfeuer, echte Namen
+                else if (!Maps.ContainsKey(Map.Id)) Bases.Add(new Base(id, f[1], D(f[2]), D(f[3]), D(f[4]), 0, ""));   // auto map: also places without beacons, real names
             }
-            else if (f[0] == "R" && f.Length >= 4 && id > 0 && Bases.FindIndex(b => b.Id == id) is var k and >= 0 && Bases[k].RwyHdg == 0)   // Pistenrichtung (rad) für Plätze ohne ILS
+            else if (f[0] == "R" && f.Length >= 4 && id > 0 && Bases.FindIndex(b => b.Id == id) is var k and >= 0 && Bases[k].RwyHdg == 0)   // runway direction (rad) for places without ILS
             {
                 double h = Math.Round((D(f[2]) * 180 / Math.PI % 360 + 360) % 360);
                 int r = (int)Math.Round(h / 10) % 36, o = (r + 18) % 36;
@@ -149,7 +149,7 @@ public sealed class Theater
     static double D(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
     static string Nice(string s) => string.Join(' ', s.Split(' ', '_').Where(w => w.Length > 0).Select(w => w.Length < 2 ? w : char.ToUpper(w[0]) + w[1..].ToLowerInvariant()));
 
-    /// Beladungen aus DCS, dazu eigene aus dem Missionseditor (Saved Games\DCS\MissionEditor\UnitPayloads).
+    /// Loads from DCS, plus own ones from the mission editor (Saved Games\DCS\MissionEditor\UnitPayloads).
     List<Payload> LoadPayloads(string type)
     {
         var file = new[] { Path.Combine(Dcs, @"MissionEditor\data\scripts\UnitPayloads", type + ".lua") }
@@ -169,7 +169,7 @@ public sealed class Theater
         return list;
     }
 
-    /// Was je Station geht: DCS-Standardtabelle (pylons.txt, aus pydcs erzeugt) + alle geladenen Beladungen (eigene aus dem Missionseditor, neue CLSIDs).
+    /// What goes on each station: DCS standard table (pylons.txt, generated with pydcs) + all loaded payloads (own ones from the mission editor, new CLSIDs).
     static readonly Dictionary<string, SortedDictionary<int, List<string>>> PylonTable = ReadPylons();
     static Dictionary<string, SortedDictionary<int, List<string>>> ReadPylons()
     {
@@ -189,7 +189,7 @@ public sealed class Theater
     {
         var r = PylonTable.TryGetValue(type, out var p) ? new SortedDictionary<int, List<string>>(p.ToDictionary(kv => kv.Key, kv => kv.Value.ToList())) : new();
         foreach (var (num, id) in Payloads.GetValueOrDefault(type)?.SelectMany(p => p.Pylons) ?? [])
-            if (num > 0 && Wpn(id).N > 0 && !(r.TryGetValue(num, out var l) ? l : r[num] = []).Any(x => Wpn(x) == Wpn(id))) r[num].Add(id);   // gleicher Name = gleiche Waffe (Mk-83 mit/ohne BRU-32)
+            if (num > 0 && Wpn(id).N > 0 && !(r.TryGetValue(num, out var l) ? l : r[num] = []).Any(x => Wpn(x) == Wpn(id))) r[num].Add(id);   // same name = same weapon (Mk-83 with/without BRU-32)
         foreach (var l in r.Values) l.Sort((a, b) => string.CompareOrdinal(Wpn(a).Name, Wpn(b).Name));
         return r;
     }
@@ -201,9 +201,9 @@ public sealed class Theater
         return s.ReadToEnd().Split('\n').Where(l => l.Length > 0 && l[0] != '#').Select(l => l.TrimEnd('\r').Split(';'))
             .ToDictionary(f => f[0], f => (f[1], int.Parse(f[2])));
     }
-    /// Name und Anzahl einer Waffe (CLSID); Unbekanntes lesbar gemacht.
+    /// Name and number of a weapon (CLSID); unknowns made readable.
     public static (string Name, int N) Wpn(string id) => Weapons.TryGetValue(id, out var w) ? w : (id.Trim('{', '}').Replace('_', ' '), 1);
-    /// Beladungsname aus der Bestückung, wie die DCS-Namen ("AIM-9X*2, GBU-31(V)4/B*2, ATFLIR") – daraus rechnet die Kampagne Raketen und Wirkung.
+    /// Loadout name from the stores, like the DCS names ("AIM-9X*2, GBU-31(V)4/B*2, ATFLIR") – the campaign computes missiles and effect from this.
     public static string LoadName(IEnumerable<string> ids) => string.Join(", ", ids.Select(Wpn).Where(w => w.N > 0).GroupBy(w => w.Name)
         .Select(g => (g.Key, N: g.Sum(w => w.N))).OrderByDescending(g => g.Key.StartsWith("AIM") || g.Key.StartsWith("R-")).Select(g => g.N > 1 ? $"{g.Key}*{g.N}" : g.Key));
 
@@ -228,7 +228,7 @@ public sealed class Theater
 
     (double R, double C) Cell(double x, double z) => ((HX0 - x) / HCell, (z - HZ0) / HCell);
 
-    /// Geländehöhe in m (bilinear). Gipfel über 2694 m sind abgeschnitten -> Clipped().
+    /// Terrain height in m (bilinear). Peaks above 2694 m are clipped -> Clipped().
     public double Height(double x, double z)
     {
         var (r, c) = Cell(x, z);
@@ -239,11 +239,11 @@ public sealed class Theater
         return (h(r0, c0) * (1 - fc) + h(r0, c0 + 1) * fc) * (1 - fr) + (h(r0 + 1, c0) * (1 - fc) + h(r0 + 1, c0 + 1) * fc) * fr;
     }
     public bool Clipped(double x, double z) => Height(x, z) > HMax - 30;
-    /// Sichere Höhe (m) für Gelände um den Punkt; abgeschnittene Gipfel = höchster Gipfel der Karte (Kaukasus: Elbrus).
+    /// Safe height (m) for terrain around the point; clipped peaks = highest peak of the map (Caucasus: Elbrus).
     public double Peak(double x, double z, double radius)
     {
-        // Wahrer Höchstwert über die Höhenzellen, deren Mitte im Radius liegt. Bilinear abgetastete Punkte
-        // unterschätzen schmale Grate: die Tastpunkte liegen auf Zellecken, wo der Wert gegen Null gemittelt wird.
+        // true maximum over the height cells whose centre lies within the radius. Points sampled bilinearly
+        // underestimate narrow ridges: the sample points lie on cell corners, where the value is averaged towards zero.
         double m = 0;
         int r0 = Math.Max(0, (int)Math.Floor((HX0 - x - radius) / HCell)), r1 = Math.Min(HH - 1, (int)Math.Ceiling((HX0 - x + radius) / HCell));
         int c0 = Math.Max(0, (int)Math.Floor((z - radius - HZ0) / HCell)), c1 = Math.Min(HW - 1, (int)Math.Ceiling((z + radius - HZ0) / HCell));
@@ -259,7 +259,7 @@ public sealed class Theater
     bool LandAt(double x, double z) => Map.Land is { } l && Geo.ToLL(x, z) is var (la, lo) && l(la, lo);
     public bool Sea(double x, double z) => Height(x, z) < 1 && !LandAt(x, z);
     public bool Water(double x, double z) => Sea(x, z) && Height(x + 2000, z) < 1 && Height(x - 2000, z) < 1 && Height(x, z + 2000) < 1 && Height(x, z - 2000) < 1;
-    /// Nächster Punkt an Land (Fahrzeuge und Stellungen nicht ins Meer stellen): Kriterium wie der .miz-Snap, damit Spielstand und .miz identisch bleiben.
+    /// Nearest point on land (do not put vehicles and sites into the sea): criterion like the .miz snap, so that save and .miz stay identical.
     public P Land(double px, double pz, double maxR = 8000)
     {
         for (double r = 0; r <= maxR; r += 500)
@@ -284,7 +284,7 @@ public sealed class Theater
         return s;
     }
 
-    /// Schummerung + Höhenfarben + Meer als PNG (Hintergrund der Karte). Pixel = 512 m, Zeile 0 = Norden.
+    /// Shading + height colours + sea as PNG (background of the map). Pixel = 512 m, row 0 = north.
     byte[] MakeRelief()
     {
         using var bmp = new Bitmap(HW, HH, PixelFormat.Format32bppArgb);
@@ -335,7 +335,7 @@ public sealed class Theater
     }
     byte[]? seaMask = null;
 
-    // Id;Name;x;z;Höhe m;Pistenkurs (Grad, rechtweisend);Piste — Positionen wie von DCS (world.getAirbases) gemeldet
+    // Id;Name;x;z;height m;runway heading (degrees, true);runway — positions as reported by DCS (world.getAirbases)
     const string CaucasusBases = """
 12;Anapa-Vityazevo;-4447.8;244022.0;43;222;04/22
 13;Krasnodar-Center;11652.9;366766.3;30;87;09/27

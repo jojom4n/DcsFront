@@ -1,7 +1,7 @@
 namespace DcsFront;
 
-/// DCS-Koordinaten (x = Nord, z = Ost, Meter) <-> Lat/Lon. Transversal-Mercator je Karte (Mittelmeridian, Versatz), Use() schaltet um.
-// ponytail: eine Projektion für den ganzen Prozess – es läuft immer nur eine Karte; parallel mehrere Karten bräuchten die Projektion am World.
+/// DCS coordinates (x = north, z = east, metres) <-> lat/lon. Transverse mercator per map (central meridian, offset), Use() switches over.
+// ponytail: one projection for the whole process – only one map ever runs; several maps in parallel would need the projection on the World.
 static class Geo
 {
     public const double NM = 1852, Ft = 0.3048, Kt = 0.514444;
@@ -17,7 +17,7 @@ static class Geo
            - 35 * E2 * E2 * E2 / 3072 * Math.Sin(6 * phi));
 
     public static (double X, double Z) ToXZ(double lat, double lon) => Tm(lat, lon, Lon0, FE, FN);
-    /// ohne Versatz, beliebiger Mittelmeridian (Projektion einer Karte bestimmen)
+    /// without offset, arbitrary central meridian (determine the projection of a map)
     public static (double X, double Z) Raw(double lat, double lon, double lon0) => Tm(lat, lon, lon0, 0, 0);
 
     static (double North, double East) Tm(double lat, double lon, double lon0, double fe, double fn)
@@ -48,12 +48,12 @@ static class Geo
 
     public static double Dist(double x1, double z1, double x2, double z2) => Math.Sqrt((x1 - x2) * (x1 - x2) + (z1 - z2) * (z1 - z2));
     public static double Dist(P a, P b) => Dist(a.X, a.Z, b.X, b.Z);
-    /// Kurs in Grad (rechtweisend im DCS-Gitter) von a nach b.
+    /// Course in degrees (true in the DCS grid) from a to b.
     public static double Brg(P a, P b) => (Math.Atan2(b.Z - a.Z, b.X - a.X) * 180 / Math.PI + 360) % 360;
     public static P Move(P a, double brgDeg, double m) => new(a.X + Math.Cos(brgDeg * Math.PI / 180) * m, a.Z + Math.Sin(brgDeg * Math.PI / 180) * m);
     public static P Lerp(P a, P b, double f) => new(a.X + (b.X - a.X) * f, a.Z + (b.Z - a.Z) * f);
 
-    /// Abstand Punkt -> Strecke.
+    /// Distance point -> segment.
     public static double SegDist(P p, P a, P b)
     {
         double dx = b.X - a.X, dz = b.Z - a.Z, l2 = dx * dx + dz * dz;
@@ -61,7 +61,7 @@ static class Geo
         return Dist(p.X, p.Z, a.X + f * dx, a.Z + f * dz);
     }
 
-    /// MGRS (UTM-Zone, 100-km-Quadrat, 5+5 Ziffern) wie im Kniebrett/JTAC – Norwegen-Sonderzonen nicht nötig.
+    /// MGRS (UTM zone, 100 km square, 5+5 digits) as in the kneeboard/JTAC – Norway special zones not needed.
     public static string Mgrs(double x, double z) { var (lat, lon) = ToLL(x, z); return MgrsLL(lat, lon); }
     public static string MgrsLL(double lat, double lon)
     {

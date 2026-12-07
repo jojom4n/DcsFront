@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace DcsFront;
 
-/// F10-Menü „Kampagne“ im Cockpit (wie BMS): Lage, CAS-Check-in beim JTAC, Pop-up-Ziel im Flug (Divert), nächster Einsatz nach der Landung.
-/// Frage = MENU-Zeile in dcs.log (Bridge), Antwort = Hook-Befehl an DCSFRONT.cmd: Text (say; {POS} setzt die Mission als Koordinaten ein),
+/// F10 menu "Campaign" in the cockpit (like BMS): situation, CAS check-in with the JTAC, pop-up target in flight (divert), next sortie after landing.
+/// Question = MENU line in dcs.log (Bridge), answer = hook command to DCSFRONT.cmd: text (say; {POS} inserts the mission as coordinates),
 /// map marker, smoke, choice menu.
 static class Tasking
 {
@@ -16,21 +16,21 @@ static class Tasking
         if (w.Mission == "" || Unit.Match(unit) is not { Success: true } m || w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[1].Value)) is not { Player: true } f) return;
         switch (what)
         {
-            case "lage": Lage(w, f, unit); break;
+            case "situation": Situation(w, f, unit); break;
             case "jtac": Jtac(w, f, unit); break;
-            case "ziele": Choices(w, f, unit, false); break;
-            case "weiter": Choices(w, f, unit, true); break;
+            case "tasks": Choices(w, f, unit, false); break;
+            case "next": Choices(w, f, unit, true); break;
             case "pick": Pick(w, f, unit, key); break;
         }
     }
 
-    // ---------- Antworten ----------
+    // ---------- answers ----------
 
-    static void Lage(World w, Flight f, string unit)
+    static void Situation(World w, Flight f, string unit)
     {
         var at = new P(f.X, f.Z);
         var l = new List<string> { $"{f.Callsign}: {f.Task} {Name(w, f)}" + (f.Tot > w.Time ? $", TOT {f.Tot:HH:mm}" : "") };
-        l.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "lage").TakeLast(2).Select(e => $"{e.T:HH:mm} {e.Text}"));
+        l.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "situation").TakeLast(2).Select(e => $"{e.T:HH:mm} {e.Text}"));
         var th = Air.Threats(w, f.Side, Math.Max(f.Alt, 3000)).Where(t => Geo.Dist(t.X, t.Z, at.X, at.Z) < t.R + 55000).OrderBy(t => Geo.Dist(t.X, t.Z, at.X, at.Z)).Take(4)
             .Select(t => $"{t.Name} {Brg(at, new P(t.X, t.Z))} {Nm(at, new P(t.X, t.Z))}").ToList();
         l.Add(th.Count == 0 ? "No known air defenses within 30 NM." : "Threats: " + string.Join(", ", th));
@@ -39,7 +39,7 @@ static class Tasking
         if (w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, at.X, at.Z)) is { } dn && Geo.Dist(dn.X, dn.Z, at.X, at.Z) < 185000)
         {
             var dp = new P(dn.X, dn.Z); var name = Air.PilotOf(w, dn).Name;
-            bool near = Air.Helo(f.Type) && Geo.Dist(dp.X, dp.Z, at.X, at.Z) < 10000;   // Hubschrauber in der Nähe: der Pilot zündet Rauch
+            bool near = Air.Helo(f.Type) && Geo.Dist(dp.X, dp.Z, at.X, at.Z) < 10000;   // helicopter nearby: the pilot lights smoke
             l.Add($"Pilot down: {name} {Brg(at, dp)} {Nm(at, dp)}, location {{POS}}" + (near ? " - popping red smoke, land within 500 m to pick him up." : "."));
             Send(w, unit, string.Join("\n", l), dp, $"Pilot {name}", near);
             return;
@@ -47,7 +47,7 @@ static class Tasking
         Send(w, unit, string.Join("\n", l));
     }
 
-    /// CAS-Check-in: JTAC an der nächsten Kontaktlinie mit Feindberührung, Ziel = stärkster Feindverband dort, Rauch und Marker.
+    /// CAS check-in: JTAC at the nearest contact line with enemy contact, target = strongest enemy formation there, smoke and marker.
     static void Jtac(World w, Flight f, string unit)
     {
         var at = new P(f.X, f.Z);
@@ -78,7 +78,7 @@ static class Tasking
         Send(w, unit, text, tp, $"JTAC {jtac}: {u.Name}", smoke: true);
     }
 
-    /// Auswahl: Pop-up-Ziele im Umkreis (Divert) oder Aufträge vom Platz, auf dem der Spieler steht (nächster Einsatz).
+    /// Choice: pop-up targets in the area (divert) or tasks from the base the player is standing on (next sortie).
     static void Choices(World w, Flight f, string unit, bool next)
     {
         var q = Air.SqnOf(w, f);
@@ -112,7 +112,7 @@ static class Tasking
         if (k[0] == "D") Divert(w, f, unit, x); else Turnaround(w, f, unit, x);
     }
 
-    /// Pop-up-Ziel: der Spielerflug bekommt ein eigenes Paket und einen neuen Zielpunkt (Route ab jetzt direkt dorthin).
+    /// Pop-up target: the player flight gets its own package and a new target point (route straight there from now on).
     static void Divert(World w, Flight f, string unit, Air.Cand x)
     {
         var at = new P(f.X, f.Z); double v = Air.PerfOf(f.Type).Spd;
@@ -127,8 +127,8 @@ static class Tasking
         Send(w, unit, Brief(w, f, at, x, "new tasking"), x.Pos, $"{f.Callsign}: {x.Task} {Air.TargetName(w, x.Kind, x.Id)}");
     }
 
-    /// Nächster Einsatz nach der Landung: die Maschine des Spielers wird ein neuer Flug (gleiches Rufzeichen), die Rotte bleibt im alten.
-    /// Ab jetzt meldet DCS die Maschine unter dem alten Namen – Bridge übersetzt per alias:F12-1=F57-1.
+    /// Next sortie after landing: the player's aircraft becomes a new flight (same callsign), the wingman stays in the old one.
+    /// From now on DCS reports the aircraft under the old name – Bridge translates via alias:F12-1=F57-1.
     static void Turnaround(World w, Flight f, string unit, Air.Cand x)
     {
         var q = Air.SqnOf(w, f);
@@ -136,23 +136,23 @@ static class Tasking
         if (b == null) return;
         int n = int.Parse(Unit.Match(unit).Groups[2].Value);
         int pilot = w.DcsNotes.FirstOrDefault(s => s.StartsWith($"pilot:{unit}=")) is { } ps ? int.Parse(ps.Split('=')[1]) : -1;
-        if (f.Done) { if (q.Repair.Count > 0) q.Repair.RemoveAt(q.Repair.IndexOf(q.Repair.Max())); }   // Rotte schon gelandet: die Maschine des Spielers geht nicht in die Wartung
-        else { f.Alive--; f.N = Math.Max(f.Alive, 1); f.Pilots.Remove(pilot); w.DcsNotes.Remove("land:" + unit); }   // Rotte landet ohne den Spieler
+        if (f.Done) { if (q.Repair.Count > 0) q.Repair.RemoveAt(q.Repair.IndexOf(q.Repair.Max())); }   // wingman already landed: the player's aircraft does not go into maintenance
+        else { f.Alive--; f.N = Math.Max(f.Alive, 1); f.Pilots.Remove(pilot); w.DcsNotes.Remove("land:" + unit); }   // the formation lands without the player
         var p = Pkg(w, f, x, "Next sortie after landing");
         double alt = x.Task is "CAS" or "BAI" or "Interdiction" ? 5000 : 7000;
         var tot = w.Time.AddMinutes(20).AddSeconds(Geo.Dist(b.X, b.Z, x.Pos.X, x.Pos.Z) * 1.15 / Air.PerfOf(q.Type).Spd);   // 20 min nachtanken, aufmunitionieren, rollen
         var nf = Air.NewFlight(w, p, q, x.Task, 1, x.Pos, tot, alt, x.Task == "CAS" ? 30 : 0);
-        (nf.Callsign, nf.Freq, nf.Player, nf.InDcs, nf.Status, nf.Crew, nf.Why, p.Tot) = (f.Callsign, f.Freq, true, true, "in der Luft", "P", p.Why, nf.Tot);
+        (nf.Callsign, nf.Freq, nf.Player, nf.InDcs, nf.Status, nf.Crew, nf.Why, p.Tot) = (f.Callsign, f.Freq, true, true, "airborne", "P", p.Why, nf.Tot);
         if (pilot >= 0) { nf.Pilots = [pilot]; w.DcsNotes.Add($"pilot:F{nf.Id}-1={pilot}"); }
         b.Fuel = Math.Max(0, b.Fuel - Air.PolOf(q.Type)); b.Stock = Math.Max(0, b.Stock - Air.MunOf(x.Task));
         w.DcsNotes.Add($"alias:{unit}=F{nf.Id}-1");
-        w.DcsNotes.Add($"alias:F{f.Id}=F{nf.Id}");                        // Position der Gruppe (Spieler führt sie)
-        w.MissionGids[$"F{nf.Id}"] = w.MissionGids.GetValueOrDefault($"F{f.Id}");   // nicht noch einmal als KI-Gruppe einspielen
+        w.DcsNotes.Add($"alias:F{f.Id}=F{nf.Id}");                        // position of the group (player leads it)
+        w.MissionGids[$"F{nf.Id}"] = w.MissionGids.GetValueOrDefault($"F{f.Id}");   // do not feed it back in as an AI group
         w.Log(f.Side, "ato", $"{f.Callsign} (aircraft {n}) launches again from {b.Name}: {x.Task} {Air.TargetName(w, x.Kind, x.Id)}, TOT {nf.Tot:HH:mm}.");
         Send(w, unit, Brief(w, nf, new P(b.X, b.Z), x, $"next sortie, TOT {nf.Tot:HH:mm}"), x.Pos, $"{f.Callsign}: {x.Task} {Air.TargetName(w, x.Kind, x.Id)}");
     }
 
-    // ---------- Hilfen ----------
+    // ---------- Helpers ----------
 
     static Pkg Pkg(World w, Flight f, Air.Cand x, string why)
     {

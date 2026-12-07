@@ -1,13 +1,13 @@
--- DcsFront: meldet, was in der Kampagnenmission passiert, über dcs.log an DcsFront.exe (liest mit).
--- Nur env.info – keine Änderung an MissionScripting.lua nötig. Zeilen: DCSFRONT|token|art|absZeit|...
---   START / T (jede Minute) / POS gruppe x z höhe / DEAD name x z / KILL schütze ziel waffe / EJECT, PILOTDEAD, TAKEOFF name
---   LAND name platz / IMPACT waffe x z sprengstoff_kg / BRIDGE x z treffer typen / TRAIN gruppe ergebnis / END
---   SPAWN gruppe einheiten / OUT gruppe einheiten x z: Fahrplan-Gruppe in der Bubble um die Spieler erzeugt bzw. beim Verlassen entfernt
---   BIRTH / LEAVE einheit spieler: Mensch steigt ein bzw. verlässt die Maschine
---   SAM schlüssel harm|auto: IADS – Batterie schaltet vor einem HARM ab bzw. hat ihre Frühwarnung verloren (autonom)
---   AIHOME einheit ok|fehler: Mehrspieler, Mensch hat die Maschine in der Luft verlassen – KI fliegt sie heim
---   MENU einheit frage [schlüssel]: F10 → Kampagne (lage, jtac, ziele, weiter, pick) – die App antwortet über den Hook (say/mark/smoke/menu)
--- Mehrspieler-Namen: "F12-2K" = KI-Ersatz, "F12-2U" = Platz zum Wieder-Einsteigen; gemeldet wird immer "F12-2".
+-- DcsFront: reports what happens in the campaign mission to DcsFront.exe via dcs.log (which reads it).
+-- Only env.info – no change to MissionScripting.lua needed. Lines: DCSFRONT|token|kind|absTime|...
+--   START / T (every minute) / POS group x z altitude / DEAD name x z / KILL shooter target weapon / EJECT, PILOTDEAD, TAKEOFF name
+--   LAND name place / IMPACT weapon x z explosive_kg / BRIDGE x z hits types / TRAIN group result / END
+--   SPAWN group units / OUT group units x z: schedule group created in the bubble around the players or removed when leaving it
+--   BIRTH / LEAVE unit player: human boards or leaves the aircraft
+--   SAM key harm|auto: IADS – battery shuts down ahead of a HARM or has lost its early warning (autonomous)
+--   AIHOME unit ok|error: multiplayer, human left the aircraft in flight – the AI flies it home
+--   MENU unit question [key]: F10 -> Campaign (situation, jtac, tasks, next, pick) – the app answers via the hook (say/mark/smoke/menu)
+-- Multiplayer names: "F12-2K" = AI replacement, "F12-2U" = seat to board again; reported is always "F12-2".
 do
   local D = DCSFRONT or {}
   local token = D.token or "?"
@@ -29,12 +29,12 @@ do
     return "0", "0"
   end
   local function key(n) return n and n:match("^(%a%d+)") end
-  local dead, quiet = {}, {}          -- tote Einheiten (nicht wieder erzeugen); Gruppen, die das Skript gerade selbst entfernt
-  local gone, seated = {}, {}         -- Mehrspieler: Maschinen, die das Skript gerade ersetzt (kein Verlust); besetzte Plätze "F12-2U"
-  D.blocked = {}                      -- Plätze, die nicht mehr wählbar sind (gelandet, verloren, KI fliegt) – liest DcsFrontHook.lua
+  local dead, quiet = {}, {}          -- dead units (never respawn them); groups the script just removed itself
+  local gone, seated = {}, {}         -- multiplayer: machines the script just replaced (no loss); occupied seats "F12-2U"
+  D.blocked = {}                      -- seats that are no longer selectable (landed, lost, AI flying) – read by DcsFrontHook.lua
   local function block(n) D.blocked[n] = true D.blocked[n .. "U"] = true end
-  local mp = {}                       -- Mehrspieler-Funktionen (unten)
-  -- Platzlager (DCSFRONT.wh = { [Platz-ID] = { wsType, … } }): Rest Kerosin (kg) und Waffen melden, alle 10 min und zum Missionsende
+  local mp = {}                       -- multiplayer functions (below)
+  -- Airbase stocks (DCSFRONT.wh = { [airbase ID] = { wsType, … } }): report remaining fuel (kg) and weapons, every 10 min and at mission end
   local function whlog()
     if not D.wh then return end
     for _, ab in ipairs(world.getAirbases() or {}) do
@@ -49,8 +49,8 @@ do
   end
   timer.scheduleFunction(function(_, t) whlog() return t + 600 end, nil, timer.getTime() + 600)
 
-  -- Bomben, Raketen, Luft-Boden-Flugkörper verfolgen: letzter Punkt vor dem Verschwinden = Einschlag (Brücken, Pisten)
-  local shots, harms, lost = {}, {}, {}   -- Einschläge; Radar-Flugkörper im Flug (IADS); zerstörte Gruppen-Schlüssel (Frühwarnnetz)
+  -- Track bombs, rockets and air-to-ground missiles: last point before they vanish = impact (bridges, runways)
+  local shots, harms, lost = {}, {}, {}   -- impacts; radar missiles in flight (IADS); destroyed group keys (early-warning network)
   local function track(wpn)
     local ok, d = pcall(wpn.getDesc, wpn)
     if not ok or not d then return end
@@ -81,18 +81,18 @@ do
       if id == E.S_EVENT_DEAD or id == E.S_EVENT_CRASH or id == E.S_EVENT_UNIT_LOST then
         local n, r = name(o), raw(o)
         local skip = n and ((quiet[key(n)] and timer.getTime() - quiet[key(n)] < 5) or (gone[n] and timer.getTime() - gone[n] < 10)
-          or (r:sub(-1) == "U" and not seated[r]))                                    -- leerer Platz zum Wieder-Einsteigen ist keine Maschine
+          or (r:sub(-1) == "U" and not seated[r]))                                    -- an empty seat to board again is not an aircraft
         if n and not skip then dead[n] = true lost[key(n)] = true block(n) log("DEAD", n, pos(o)) end
       elseif id == E.S_EVENT_KILL then log("KILL", name(o) or "?", name(e.target) or "?", e.weapon_name or "?")
       elseif id == E.S_EVENT_EJECTION or id == E.S_EVENT_PILOT_DEAD then
         local n = name(o)
-        if n then dead[n] = true end                                                -- Maschine ohne Pilot: kein KI-Ersatz
+        if n then dead[n] = true end                                                -- aircraft without a pilot: no AI replacement
         log(id == E.S_EVENT_EJECTION and "EJECT" or "PILOTDEAD", n or "?")
       elseif id == E.S_EVENT_TAKEOFF then log("TAKEOFF", name(o) or "?")
       elseif id == E.S_EVENT_LAND then
         local p = o and o:getPoint()
         log("LAND", name(o) or "?", raw(e.place) or "", p and f0(p.x) or "", p and f0(p.z) or "")
-        if name(o) and e.place then block(name(o)) end                              -- Hubschrauber im Gelände: Platz bleibt frei
+        if name(o) and e.place then block(name(o)) end                              -- helicopter in the field: the seat stays free
       elseif id == E.S_EVENT_SHOT and e.weapon then track(e.weapon)
       elseif id == E.S_EVENT_MISSION_END then whlog() log("END")
       elseif o and (id == E.S_EVENT_BIRTH or id == E.S_EVENT_PLAYER_LEAVE_UNIT) then
@@ -107,8 +107,8 @@ do
   end
   world.addEventHandler(H)
 
-  -- Schon zerstörte Brücken (DCSFRONT.bridges) auch in DCS sprengen. Lage aus Kartendaten: Brückenobjekt im Umkreis von 600 m suchen.
-  -- BRIDGE x z treffer [Objekttypen in der Nähe, wenn keine Brücke erkannt]
+  -- Blow up bridges already destroyed in the campaign (DCSFRONT.bridges) in DCS too. Position from map data: look for a bridge object within 600 m.
+  -- BRIDGE x z hits [nearby object types when no bridge was recognised]
   timer.scheduleFunction(function()
     for _, b in ipairs(D.bridges or {}) do
       local p = { x = b.x, y = land.getHeight({ x = b.x, y = b.z }), z = b.z }
@@ -124,8 +124,8 @@ do
     end
   end, nil, timer.getTime() + 2)
 
-  -- Güterzug: echten Zug aufs nächste Gleis setzen und die Ersatz-Lkw entfernen; geht das nicht, bleiben die Lkw.
-  -- Ergebnis "ok"|"kein Gleis"|"fehler" + Format: A = ein Zug mit Wagenliste, B = Lok + Wagen als Einheiten.
+  -- Freight train: put the real train on the next track and remove the replacement trucks; if that fails, the trucks stay.
+  -- Result "ok"|"no track"|"error" + format: A = one train with a wagon list, B = loco + wagons as units.
   local function train(t, x, z)
     local cat = Group.Category.TRAIN or 4
     local ax, az = land.getClosestPointOnRoads("railroads", x, z)
@@ -152,9 +152,9 @@ do
     return "error"
   end
 
-  -- ---------- Fahrplan + Bubble ----------
-  -- DCSFRONT.spawn: { n = Gruppe, k = "F12"/"U5"/"O7"/"C9", c = Land, cat = 0 Flugzeug / 2 Boden / 3 Schiff, r = Bubble-Radius m, dep = Ziel-Schlüssel, g = Gruppe wie im Editor }
-  -- Planposition aus den Wegpunkt-ETAs. Erscheint eine Gruppe später als geplant, setzt das Skript sie dorthin und lässt passierte Punkte weg.
+  -- ---------- Schedule + bubble ----------
+  -- DCSFRONT.spawn: { n = group, k = "F12"/"U5"/"O7"/"C9", c = country, cat = 0 aircraft / 2 ground / 3 ship, r = bubble radius m, dep = target key, g = group as in the editor }
+  -- Planned position from the waypoint ETAs. If a group appears later than planned, the script puts it there and drops the waypoints it has passed.
   local S = D.spawn or {}
   local byKey, trains = {}, {}
   for _, t in ipairs(D.trains or {}) do trains[t.g] = t end
@@ -166,7 +166,7 @@ do
     return r
   end
 
-  -- x, z, Höhe, Index des letzten passierten Punkts; nil = noch nicht da, nil + true = Flug vorbei
+  -- x, z, altitude, index of the last passed point; nil = not there yet, nil + true = flight over
   local function plan(e, t)
     local p = e.g.route.points
     if e.cat < 2 and t < (p[1].ETA or 0) then return nil end
@@ -191,7 +191,7 @@ do
       np.x, np.y, np.alt, np.ETA = x, z, alt, t
       if e.cat < 2 then
         np.type, np.action = "Turning Point", "Turning Point"
-        local tasks = np.task.params.tasks                  -- Aufträge des passierten Punkts + Daueraufträge vom Start (CAP, Tanker, AWACS)
+        local tasks = np.task.params.tasks                  -- tasks of the passed point plus the standing tasks from start (CAP, tanker, AWACS)
         if i > 1 then for _, tk in ipairs(p[1].task.params.tasks or {}) do tasks[#tasks + 1] = copy(tk) end end
         for k, tk in ipairs(tasks) do tk.number = k end
       end
@@ -237,7 +237,7 @@ do
     e.n = e.base
   end
 
-  -- ---------- F10 „Kampagne“ je Spielergruppe: Fragen gehen als MENU an die App, Antworten kommen über den Hook ----------
+  -- ---------- F10 "Campaign" per player group: questions go to the app as MENU, answers come back through the hook ----------
   local menus, picks, marks, nextMark = {}, {}, {}, 7300
   local function gidOf(un) local u = Unit.getByName(un or "") return u and u:isExist() and u:getGroup():getID() end
   local function ask(a) log("MENU", a[1], a[2], a[3] or "") end
@@ -247,12 +247,12 @@ do
     if not okg or not un or menus[g] then return end
     local root = missionCommands.addSubMenuForGroup(g, "Campaign")
     menus[g] = root
-    missionCommands.addCommandForGroup(g, "Situation and tasking", root, ask, { un, "lage" })
+    missionCommands.addCommandForGroup(g, "Situation and tasking", root, ask, { un, "situation" })
     missionCommands.addCommandForGroup(g, "CAS: check in with JTAC", root, ask, { un, "jtac" })
-    missionCommands.addCommandForGroup(g, "New target (pop-up)", root, ask, { un, "ziele" })
-    missionCommands.addCommandForGroup(g, "Next sortie (after landing)", root, ask, { un, "weiter" })
+    missionCommands.addCommandForGroup(g, "New target (pop-up)", root, ask, { un, "tasks" })
+    missionCommands.addCommandForGroup(g, "Next sortie (after landing)", root, ask, { un, "next" })
   end
-  local function where(x, z)                                -- Koordinaten wie im Kneeboard: Grad/Minuten, MGRS, Höhe
+  local function where(x, z)                                -- coordinates as on the kneeboard: degrees/minutes, MGRS, altitude
     local h = land.getHeight({ x = x, y = z })
     local lat, lon = coord.LOtoLL({ x = x, y = h, z = z })
     local function dm(v, w, p, n) local a = math.abs(v) local d = math.floor(a) return string.format("%s %0" .. w .. "d°%06.3f'", v >= 0 and p or n, d, (a - d) * 60) end
@@ -275,7 +275,7 @@ do
     marks[g] = nextMark
     trigger.action.markToGroup(nextMark, m.t, { x = m.x, y = land.getHeight({ x = m.x, y = m.z }), z = m.z }, g, true)
   end
-  local function pickmenu(m)                                -- Auswahl unter Kampagne: je Eintrag MENU einheit pick schlüssel
+  local function pickmenu(m)                                -- pick list under Campaign: one MENU unit pick key per entry
     local g = gidOf(m.u)
     if not g or not menus[g] then return end
     if picks[g] then missionCommands.removeItemForGroup(g, picks[g]) end
@@ -283,8 +283,8 @@ do
     for _, it in ipairs(m.items or {}) do missionCommands.addCommandForGroup(g, it.l, picks[g], ask, { m.u, "pick", it.k }) end
   end
 
-  -- Live-Befehle der App über den Hook (DcsFrontHook.lua): { seq, add = { Einträge wie DCSFRONT.spawn }, del = { Schlüssel } }. Quittung CMD seq adds dels.
-  -- Dazu Antworten auf F10: say = { { u, t, s, x, z } }, mark = { { u, t, x, z } }, smoke = { { x, z, c } }, menu = { { u, t, items = { { l, k } } } }.
+  -- Live commands from the app through the hook (DcsFrontHook.lua): { seq, add = { entries as in DCSFRONT.spawn }, del = { keys } }. Receipt: CMD seq adds dels.
+  -- Plus answers to F10: say = { { u, t, s, x, z } }, mark = { { u, t, x, z } }, smoke = { { x, z, c } }, menu = { { u, t, items = { { l, k } } } }.
   function D.cmd(c)
     for _, e in ipairs(c.add or {}) do
       if not byKey[e.k] then S[#S + 1] = e byKey[e.k] = e e.base = e.n end
@@ -296,7 +296,7 @@ do
         e.done = true
       end
     end
-    for _, m in ipairs(c.msg or {}) do trigger.action.outTextForCoalition(D.side or 2, m, 20) end      -- Lage im Funk
+    for _, m in ipairs(c.msg or {}) do trigger.action.outTextForCoalition(D.side or 2, m, 20) end      -- news on the radio
     for _, s in ipairs(c.say or {}) do pcall(say, s) end
     for _, m in ipairs(c.mark or {}) do pcall(mark, m) end
     for _, m in ipairs(c.smoke or {}) do pcall(trigger.action.smoke, { x = m.x, y = land.getHeight({ x = m.x, y = m.z }), z = m.z }, m.c or 1) end
@@ -304,7 +304,7 @@ do
     log("CMD", c.seq, #(c.add or {}), #(c.del or {}))
   end
 
-  local pl = {}                                              -- alle Menschen (Mehrspieler: jeder Client-Platz): x, y, z, g = Gruppen-ID
+  local pl = {}                                              -- all humans (multiplayer: every client seat): x, y, z, g = group ID
   local function near(x, z, r)
     if not x then return false end
     for _, q in ipairs(pl) do if (x - q.x) ^ 2 + (z - q.z) ^ 2 < r * r then return true end end
@@ -317,17 +317,17 @@ do
     end
     local me = #now == 0 and Unit.getByName(D.player or "")
     if me and me:isExist() then local q = me:getPoint() now[1] = { x = q.x, y = q.y, z = q.z, u = me } pcall(kmenu, me) end
-    if #now > 0 then pl = now end                            -- niemand drin (tot, ausgestiegen): letzte Lage behalten
+    if #now > 0 then pl = now end                            -- nobody aboard (dead, exited): keep the last known position
   end
   local function lead(gr)
     for _, u in ipairs(gr:getUnits() or {}) do if u:isExist() then return u:getPoint() end end
   end
-  local function dist(x, z)                                  -- Entfernung zum nächsten Menschen
+  local function dist(x, z)                                  -- distance to the nearest human
     local m
     for _, q in ipairs(pl) do local d = (x - q.x) ^ 2 + (z - q.z) ^ 2 if not m or d < m then m = d end end
     return m and math.sqrt(m)
   end
-  -- Bubble: das Nächste zuerst (gemessen am eigenen Radius), Budget Luft (KI-Maschinen) und Boden (Fahrzeuge, Schiffe) getrennt
+  -- Bubble: nearest first (measured against its own radius), budgets for air (AI aircraft) and ground (vehicles, ships) kept apart
   timer.scheduleFunction(function(_, t)
     players()
     if #pl == 0 then return t + 10 end
@@ -336,7 +336,7 @@ do
       if e.live then
         local gr = Group.getByName(e.n)
         local p = gr and gr:isExist() and lead(gr)
-        if not p then e.live, e.done = false, true          -- vernichtet oder nach der Landung verschwunden
+        if not p then e.live, e.done = false, true          -- destroyed or gone after landing
         elseif not (e.pin and t < e.pin) and not near(p.x, p.z, e.r * 1.25) then out(e, t)
         else n[e.cat < 2] = n[e.cat < 2] + gr:getSize() end
       end
@@ -358,7 +358,7 @@ do
       local air = e.cat < 2
       if not e.live and n[air] < cap[air] then
         n[air] = n[air] + (spawn(e, t) or 0)
-        local d = e.live and e.dep and byKey[e.dep]        -- Angriffsziel kommt mit, solange der Angreifer unterwegs ist
+        local d = e.live and e.dep and byKey[e.dep]        -- the strike target comes along as long as the attacker is on its way
         if d and not d.done then
           if not d.live then n[d.cat < 2] = n[d.cat < 2] + (spawn(d, t) or 0) end
           local p = e.g.route.points
@@ -369,7 +369,7 @@ do
     return t + 10
   end, nil, timer.getTime() + 4)
 
-  -- Spuren des Krieges: Rauch (brennende Wracks, Depots, Kampf an der Front), Pistenkrater auf beschädigten Plätzen
+  -- Traces of the war: smoke (burning wrecks, depots, fighting on the front), runway craters on damaged airbases
   timer.scheduleFunction(function()
     for _, s in ipairs(D.smoke or {}) do
       pcall(trigger.action.effectSmokeBig, { x = s.x, y = land.getHeight({ x = s.x, y = s.z }), z = s.z }, s.p, 0.8)
@@ -379,7 +379,7 @@ do
     end
   end, nil, timer.getTime() + 3)
 
-  -- Artillerie in der Bubble schießt alle 5 min auf die feindliche Front (danach weiter wie geplant)
+  -- Artillery inside the bubble fires at the enemy front every 5 min (then carries on as planned)
   timer.scheduleFunction(function(_, t)
     for _, e in ipairs(S) do
       local gr = e.live and e.fire and Group.getByName(e.n)
@@ -390,14 +390,14 @@ do
     return t + 300
   end, nil, timer.getTime() + 60)
 
-  -- IADS (Skynet-Prinzip): Batterien (iads = Reichweite) bleiben dunkel, bis ein Ziel in Reichweite und in Sicht ist und ihr Netz lebt
-  -- (net = Frühwarnradare/AWACS, die sie laut Kampagne abdecken). Ohne Netz autonom: Radar an wie in DCS üblich.
-  -- Radar-Flugkörper im Anflug: Batterien bis 30 km schalten mit 60 % für 1–2 min ab (kein Ziel für den HARM, schießen aber auch nicht).
+  -- IADS (Skynet principle): batteries (iads = range) stay dark until a target is within range and in sight and their network is alive
+  -- (net = early-warning radars/AWACS that cover them according to the campaign). Without a network they act autonomously: radar on, as DCS usually does.
+  -- Radar missiles incoming: batteries within 30 km shut down for 1-2 min with 60 % probability (no target for the HARM, but they do not shoot either).
   local function emit(gr, on)
     pcall(gr.enableEmission, gr, on)
     pcall(function() gr:getController():setOption(AI.Option.Ground.id.ALARM_STATE, on and AI.Option.Ground.val.ALARM_STATE.RED or AI.Option.Ground.val.ALARM_STATE.GREEN) end)
   end
-  -- Störer (Kampagnenflüge "Jammer", D.jam) bis 120 km: Batterie sieht nur innerhalb der Burn-through-Entfernung (40 % ihrer Reichweite)
+  -- Jammers (campaign flights "Jammer", D.jam) within 120 km: a battery only sees inside its burn-through distance (40 % of its range)
   timer.scheduleFunction(function(_, t)
     local hp, air, jams = {}, {}, {}
     for _, j in ipairs(D.jam or {}) do
@@ -409,7 +409,7 @@ do
       local ok, p = pcall(function() return harms[i]:isExist() and harms[i]:getPoint() end)
       if ok and p then hp[#hp + 1] = { w = harms[i], p = p } else table.remove(harms, i) end
     end
-    local function foes(s)                                     -- Flugzeuge/Hubschrauber der Gegenseite in der Luft, je Takt einmal
+    local function foes(s)                                     -- aircraft/helicopters of the opposite side in the air, once per tick
       if not air[s] then
         air[s] = {}
         for _, cat in ipairs({ 0, 1 }) do
@@ -454,11 +454,11 @@ do
     return t + 5
   end, nil, timer.getTime() + 5)
 
-  -- AWACS-Lagebild alle 5 min: feindliche Luftgruppen bis 120 NM, nächste als Peilung/Entfernung/Höhe vom Spieler
+  -- AWACS picture every 5 min: hostile air groups within 120 NM, the nearest as bearing/range/altitude from the player
   if D.awacs then
     local foe = D.side == 1 and coalition.side.BLUE or coalition.side.RED
     timer.scheduleFunction(function(_, t)
-      for _, q in ipairs(pl) do                                -- Bild je Spieler (Peilung von seiner Position)
+      for _, q in ipairs(pl) do                                -- picture per player (bearing from their position)
         local n, best, bd = 0, nil, 222240
         for _, g in ipairs(coalition.getGroups(foe, Group.Category.AIRPLANE) or {}) do
           local p = lead(g)
@@ -479,11 +479,11 @@ do
     end, nil, timer.getTime() + 90)
   end
 
-  -- Takt für die Kriegsuhr + Positionen: Kampagnenflüge (Gruppen "F<id> ...") und Fahrplan-Bodengruppen in der Bubble
+  -- Tick for the war clock + positions: campaign flights (groups "F<id> ...") and scheduled ground groups inside the bubble
   timer.scheduleFunction(function(_, t)
     log("T")
     for _, side in ipairs({ coalition.side.RED, coalition.side.BLUE }) do
-      for _, g in ipairs(coalition.getGroups(side) or {}) do        -- Flugzeuge und Hubschrauber (Name "F<id> ...")
+      for _, g in ipairs(coalition.getGroups(side) or {}) do        -- aircraft and helicopters (name "F<id> ...")
         local gn = name(g)
         if gn and gn:match("^F%d+ ") then
           for _, u in ipairs(g:getUnits() or {}) do
@@ -504,11 +504,11 @@ do
     return t + 60
   end, nil, timer.getTime() + 5)
 
-  -- ---------- Mehrspieler: verlassene Maschinen fliegt die KI heim, Spieler können sie wieder übernehmen ----------
-  -- Mensch verlässt F12-2 in der Luft → KI-Ersatz "F12-2K" an derselben Stelle fliegt zum Heimatplatz (DCSFRONT.homes) und landet;
-  -- alle 30 s liegt an seiner Position ein freier Spielerplatz "F12-2U". Steigt dort jemand ein, verschwindet der KI-Ersatz.
-  -- ponytail: Ersatz fliegt ohne Waffen (Stationen bräuchten CLSIDs); ob DCS Plätze zur Laufzeit anbietet, zeigt der Test unten.
-  local heim = {}                     -- "F12-2" -> { t = Typ, c = Land }
+  -- ---------- Multiplayer: the AI flies abandoned machines home, players can take them over again ----------
+  -- Human leaves F12-2 in flight -> AI replacement "F12-2K" at the same spot flies to its home airbase (DCSFRONT.homes) and lands;
+  -- every 30 s a free player seat "F12-2U" sits at its position. As soon as someone boards, the AI replacement disappears.
+  -- ponytail: the replacement flies without weapons (stations would need CLSIDs); whether DCS offers seats at runtime is what the test below shows.
+  local heim = {}                     -- "F12-2" -> { t = type, c = country }
   local function plane(nm, c, t, skill, q, v, fuel, h)
     local hdg, spd = math.atan2(v.z, v.x), math.max(120, math.sqrt(v.x ^ 2 + v.z ^ 2))
     local pts = { { x = q.x, y = q.z, alt = q.y, alt_type = "BARO", type = "Turning Point", action = "Turning Point", speed = spd } }
@@ -521,7 +521,7 @@ do
     local n = name(o)
     local h = n and not dead[n] and D.homes and D.homes[n:match("^(F%d+)%-%d+$") or ""]
     local okA, air = pcall(o.inAir, o)
-    if not (h and okA and air) then return end                      -- am Boden, ausgestiegen, tot: nichts zu ersetzen
+    if not (h and okA and air) then return end                      -- on the ground, exited, dead: nothing to replace
     gone[n] = timer.getTime()
     block(n)
     local ok, err = pcall(function()
@@ -532,7 +532,7 @@ do
       D.blocked[n .. "U"] = nil
     end)
     log("AIHOME", n, ok and "ok" or tostring(err))
-    if not ok then gone[n] = nil dead[n] = true log("DEAD", n, pos(o)) end         -- kein Ersatz: Maschine verloren
+    if not ok then gone[n] = nil dead[n] = true log("DEAD", n, pos(o)) end         -- no replacement: machine lost
   end
   mp[E.S_EVENT_BIRTH] = function(o)
     local r, n = raw(o), name(o)
@@ -545,7 +545,7 @@ do
   timer.scheduleFunction(function(_, t)
     for n, r in pairs(heim) do
       local k = Unit.getByName(n .. "K")
-      if not (k and k:isExist()) or D.blocked[n .. "U"] then heim[n] = nil    -- KI gelandet oder abgeschossen
+      if not (k and k:isExist()) or D.blocked[n .. "U"] then heim[n] = nil    -- AI landed or shot down
       else
         local q, v = k:getPoint(), k:getVelocity()
         seated[n .. "U"] = nil

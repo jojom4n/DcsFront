@@ -1,47 +1,47 @@
 namespace DcsFront;
 
-/// Startlage: Karte, Gebiete, Achsen, Kräfte, Logistik – alles, was eine Kampagne von der anderen unterscheidet. Positionen in DCS x/z der Karte.
+/// Order of battle: map, areas, axes, forces, logistics – everything that tells one campaign apart from another. Positions in DCS x/z of the map.
 public sealed record Setup
 {
     public string Id = "", Map = "Caucasus", Name = "", Text = "", BlueText = "", RedText = "", Start = "";
-    public string RedC = "Russia", BlueC = "Georgia", BlueSite = "USA";      // DCS-Länder: Rot; Blau für Gebäude/Wracks; Blau für Flugabwehr/Transporte
-    public int[] RedIds = [], BlueIds = [];                                  // Koalitionen (DCS-Länder-Ids)
+    public string RedC = "Russia", BlueC = "Georgia", BlueSite = "USA";      // DCS countries: Red; Blue for buildings/wrecks; Blue for air defense/transports
+    public int[] RedIds = [], BlueIds = [];                                  // coalitions (DCS country ids)
     public P BullRed, BullBlue;
-    public Func<double, double, Side> Owner = (_, _) => Side.None;           // (Lat, Lon) -> Seite bei Kriegsbeginn, None = neutral
-    public Func<double, double, bool> InWar = (_, _) => true;                // (x, z) im Kampfgebiet (Straßennetz)
-    public int[] BlueBases = [];                                            // alle anderen Plätze: Rot
-    public int[] Neutral = [];                                              // Plätze ohne Seite (kein Objekt, in DCS neutral)
-    public Dictionary<string, string[]> Names = [];                         // Pilotennamen je Land (sonst Rot/Gastland/Blau)
+    public Func<double, double, Side> Owner = (_, _) => Side.None;           // (Lat, Lon) -> side at the start of the war, None = neutral
+    public Func<double, double, bool> InWar = (_, _) => true;                // (x, z) inside the combat area (road network)
+    public int[] BlueBases = [];                                            // all other airfields: Red
+    public int[] Neutral = [];                                              // airfields without a side (no object, neutral in DCS)
+    public Dictionary<string, string[]> Names = [];                         // pilot names per country (otherwise Red/host country/Blue)
     public (string Name, Side Push, string[] Keys)[] Axes = [];
-    public (string A, string B, string Name)[] Passes = [];                 // Pässe, die das 512-m-Raster nicht hergibt
-    public (string A, string B)[] Snow = [];                                // Pässe, die Schneefall sperrt
+    public (string A, string B, string Name)[] Passes = [];                 // passes the 512 m grid does not yield
+    public (string A, string B)[] Snow = [];                                // passes that snowfall closes
     public string SnowText = "";
-    public string[][] Rail = [];                                            // Bahnhöfe in Fahrtrichtung, Abzweige als eigene Linie
-    public (Side S, double X, double Z, string From)[] Sea = [];            // Frachter kommen hierher von See; From: Herkunftshafen auf der Karte (zerstört = keine Frachter)
-    public (Side S, string At, double Mun, double Pol)[] Gates = [];        // Einspeisung von außerhalb der Karte, alle 12 h
+    public string[][] Rail = [];                                            // stations in running order, branches as their own line
+    public (Side S, double X, double Z, string From)[] Sea = [];            // freighters come here from sea; From: origin port on the map (destroyed = no freighters)
+    public (Side S, string At, double Mun, double Pol)[] Gates = [];        // feed-in from outside the map, every 12 h
     public Func<Obj, (double Mun, double Pol)> Cargo = _ => (400, 400);
     public (Side S, UK K, int Ax, string Role, string At, string Tpl, string Name)[] Oob = [];
-    public (OK K, Side S, string At, string Name, double Value, string Sys)[] Objs = [];   // At: Ort im Straßennetz oder (Hinterland) irgendein Ort der Karte
+    public (OK K, Side S, string At, string Name, double Value, string Sys)[] Objs = [];   // At: place in the road network or (hinterland) any place on the map
     public (string Name, double Lat, double Lon)[] Bridges = [];
     public (Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] Sqns = [];
     public (Side S, string At, string Name, string Sys)[] Decoys = [];
-    public (int H, Side S, UK K, string At, string Tpl, string Name)[] Reinf = [];   // Stunde nach Kriegsbeginn
-    public (int H, Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] AirReinf = [];   // neue Staffeln im Krieg (Stunde nach Kriegsbeginn)
-    public (double Lat, double Lon) Cv;                                      // Trägerposition auf offener See (0 = kein Träger möglich)
-    public (Side S, string From, int PerDay)[] Rockets = [];                // Raketen/Drohnen aus einer Startstellung (Objekt; zerstört = keine), PerDay teilt 24
-    public (string At, Side S)[] Held = [];                                 // Orte, die bei Kriegsbeginn schon die Seite gewechselt haben (Schlüsselort samt Umland)
-    public (Side S, string At, int N, string Sys)[] Tels = [];              // mobile Raketenwerfer (Scud/MLRS) im Raum At
-    public (Side S, string Text)[] Join = [];                               // Verbündeter tritt im Krieg ein: Reinf/AirReinf mit H < 0 kommen -H Stunden danach
-    public (Side S, string Name, double X, double Z, double Alt, string Task)[] Support = [];   // AWACS-/Tanker-Stationen
-    public (string Name, int Ax, bool Night, Side S, double X, double Z)[] Caps = [];        // CAP an der Front einer Achse (Ax ≥ 0) oder fest für Seite S
+    public (int H, Side S, UK K, string At, string Tpl, string Name)[] Reinf = [];   // hour after the start of the war
+    public (int H, Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] AirReinf = [];   // new squadrons during the war (hour after the start of the war)
+    public (double Lat, double Lon) Cv;                                      // carrier position on the open sea (0 = no carrier possible)
+    public (Side S, string From, int PerDay)[] Rockets = [];                // missiles/drones from a launch position (object; destroyed = none), PerDay divides 24
+    public (string At, Side S)[] Held = [];                                 // places that had already changed side at the start of the war (key place together with its surroundings)
+    public (Side S, string At, int N, string Sys)[] Tels = [];              // mobile missile launchers (Scud/MLRS) in the area of At
+    public (Side S, string Text)[] Join = [];                               // ally joins during the war: Reinf/AirReinf with H < 0 come -H hours later
+    public (Side S, string Name, double X, double Z, double Alt, string Task)[] Support = [];   // AWACS-/tanker stations
+    public (string Name, int Ax, bool Night, Side S, double X, double Z)[] Caps = [];        // CAP at the front of an axis (Ax ≥ 0) or fixed for side S
     public string[] RedNames = [], BlueNames = [], BlueFirst = [], HostNames = [];
-    public double Temp = 12;                                                // Tagesmittel °C
+    public double Temp = 12;                                                // daily mean °C
 }
 
 static class Scenario
 {
     static List<Setup> Hand => [Caucasus, CaucasusCounter, CaucasusOffensive, Gulf.Landing, Gulf.Dubai, Gulf.Tanker, .. Syria.Sets];
-    /// Zur Auswahl: handgemachte Startlagen + eine erzeugte je weiterer installierter Karte ohne eigene
+    /// To choose from: hand-made orders of battle + one generated per further installed map without one of its own
     public static List<Setup> All => Hand is var h ? [.. h, .. Auto.List().Where(a => h.All(x => x.Map != a.Map))] : [];
     public static Setup Get(string id) => Auto.Get(id) ?? Hand.FirstOrDefault(x => x.Id == id) ?? Caucasus;
 
@@ -65,13 +65,13 @@ static class Scenario
             if ((poly[i].Lat > lat) != (poly[j].Lat > lat) && lon < (poly[j].Lon - poly[i].Lon) * (lat - poly[i].Lat) / (poly[j].Lat - poly[i].Lat) + poly[i].Lon) c = !c;
         return c;
     }
-    /// Seite eines Punkts bei Kriegsbeginn; None = neutral.
+    /// Side of a point at the start of the war; None = neutral.
     public static Side Owner(World w, double x, double z) { var (lat, lon) = Geo.ToLL(x, z); return w.S.Owner(lat, lon); }
     static Side CaucasusOwner(double lat, double lon) =>
-        lat < LineLat(South, lon) ? Side.None                                // Türkei/Armenien
+        lat < LineLat(South, lon) ? Side.None                                // Turkey/Armenia
         : lon < 40.0 || lat > LineLat(RuBorder, lon) || In(Abkhazia, lon, lat) || In(Ossetia, lon, lat) ? Side.Red : Side.Blue;
 
-    // ---------- Kaukasus: Achsen (Rot -> Blau) ----------
+    // ---------- Caucasus: axes (Red -> Blue) ----------
     static readonly (string Name, Side Push, string[] Keys)[] AxesDef =
     [
         ("West (Inguri)", Side.Red, ["Sochi", "Adler", "Gagra", "Gudauta", "Sukhumi", "Ochamchira", "Gali", "Zugdidi", "Senaki", "Samtredia", "Kutaisi", "Zestafoni"]),
@@ -80,11 +80,11 @@ static class Scenario
         ("Center (Khashuri)", Side.Red, ["Tskhinvali", "Kareli", "Khashuri", "Zestafoni", "Kutaisi"]),
         ("North (Darial)", Side.Red, ["Vladikavkaz", "Kazbegi", "Pasanauri", "Dusheti", "Mtskheta"]),
     ];
-    // Pässe, die das 512-m-Raster nicht hergibt
+    // passes the 512 m grid does not yield
     static readonly (string A, string B, string Name)[] Passes = [("Alagir", "Java", "Roki Tunnel"), ("Vladikavkaz", "Kazbegi", "Darial"), ("Kazbegi", "Pasanauri", "Jvari Pass")];
 
-    // Bahnstrecken (Bahnhöfe in Fahrtrichtung, Abzweige als eigene Linie): Küstenbahn Tuapse–Sochi–Sukhumi–Zugdidi,
-    // Transkaukasische Bahn Senaki–Kutaisi–Tbilisi, Batumi-/Poti-Linien, Nordkaukasus Mineralnye Vody–Prokhladny–Vladikavkaz.
+    // rail lines (stations in running order, branches as their own line): coastal railway Tuapse–Sochi–Sukhumi–Zugdidi,
+    // Transcaucasian railway Senaki–Kutaisi–Tbilisi, Batumi-/Poti lines, North Caucasus Mineralnye Vody–Prokhladny–Vladikavkaz.
     static readonly string[][] RailLines =
     [
         ["Golovinka", "Loo", "Dagomys", "Sochi", "Hosta", "Adler", "Veseloe", "Gagra", "Gudauta", "Psyrtsha", "Sukhumi", "Ochamchira", "Gali", "Zugdidi",
@@ -95,7 +95,7 @@ static class Scenario
         ["Prohladniy", "Nartkala", "Nal'chik"], ["Prohladniy", "Ekaterinogradskaya", "Mozdok"], ["Beslan", "Nazran", "Karabulak"], ["Beslan", "Alagir"],
     ];
 
-    /// Woher ein Frachter für diesen Hafen kommt (nächster Seeweg der Seite) und mit welchem Anteil der Ladung – null: Herkunftshafen zerstört.
+    /// Where the freighter for this port comes from (nearest sea lane of its side) and with what share of the cargo – null: port of origin destroyed.
     public static (double X, double Z, double K)? SeaGate(World w, Obj port)
     {
         var g = w.S.Sea.Where(g => g.S == port.Side).OrderBy(g => Lane(w.Th, g.X, g.Z, port.X, port.Z) ? 0 : 1).ThenBy(g => Geo.Dist(g.X, g.Z, port.X, port.Z)).FirstOrDefault();
@@ -105,14 +105,14 @@ static class Scenario
         return src == null || src.Side != port.Side || src.Health < 0.3 ? null : (g.X, g.Z, src.Health);
     }
 
-    /// Gerader Seeweg vom Einlauf zum Hafen liegt auf dem Wasser – bis auf die letzten km (Reede, Inseln vor dem Hafen).
+    /// Straight sea route from the entry point to the harbour lies on water – apart from the last km (roads, islands off the port).
     public static bool Lane(Theater th, double gx, double gz, double px, double pz, double near = 40000)
     {
         double d = Geo.Dist(gx, gz, px, pz);
         return Enumerable.Range(0, (int)(d / 2000)).Select(i => i * 2000 / d).Where(f => d * (1 - f) > near).All(f => th.Water(gx + (px - gx) * f, gz + (pz - gz) * f));
     }
 
-    /// Seestation vor einem Hafen: auf dem Einlaufweg seiner Seite (Richtung nächster Seeweg) im freien Wasser; null = keins gefunden.
+    /// Sea station off a port: on the approach route of its side (towards the nearest sea lane) in open water; null = none found.
     public static P? Offshore(World w, Obj port, double min = 25000)
     {
         var gs = w.S.Sea.Where(g => g.S == port.Side).ToList();
@@ -125,7 +125,7 @@ static class Scenario
         return null;
     }
 
-    /// Seekrieg: je Seite ein Überwasserverband vor dem wichtigsten eigenen Hafen (Kaukasus: Moskwa-Gruppe gegen US-Kreuzer, Golf: iranische FK-Schnellboote).
+    /// Naval war: one surface group per side off its own most important port (Caucasus: Moskwa group against US cruisers, Gulf: Iranian missile boats).
     static void AddNavy(World w)
     {
         foreach (var s in new[] { Side.Red, Side.Blue })
@@ -136,88 +136,17 @@ static class Scenario
                 : w.Map == "PersianGulf" ? ("IRIN Missile Boat Group", new[] { "MOLNIYA", "MOLNIYA", "MOLNIYA" }, 8) : (w.Map == "Caucasus" ? "Black Sea Fleet SAG" : w.Map == "Syria" ? "Russian Mediterranean Squadron" : "Red Surface Group", new[] { "MOSCOW", "REZKY", "ALBATROS" }, 16);
             var c = new Convoy { Id = w.NewId(), Side = s, From = -1, To = home.Id, Ship = true, Navy = true, Name = name, Types = [.. types], Trucks = types.Length, Trucks0 = types.Length, Missiles = ssm, Ssm = ssm, X = p.X, Z = p.Z };
             w.Convoys.Add(c);
-            w.Intel(s.Enemy())[$"C{c.Id}"] = new Sight { X = p.X, Z = p.Z, T = w.Time, Src = "Pre-war intel", Str = c.Trucks };   // Liegeplatz bekannt
+            w.Intel(s.Enemy())[$"C{c.Id}"] = new Sight { X = p.X, Z = p.Z, T = w.Time, Src = "Pre-war intel", Str = c.Trucks };   // berth known
         }
     }
 
-    public const double FactoryOutput = 12;                             // t Munition je Stunde bei vollem Zustand
+    public const double FactoryOutput = 12;                             // t of ammunition per hour at full condition
 
-    /// Version 7: deutsche Namen alter Spielstände (Startlage, Achsen, Objekte, Verbände, Staffeln, Aufklärungsquelle) → englisch. Meldungstexte bleiben.
-    static readonly Dictionary<string, string> Renamed = new()
-    {
-        ["Kaukasus"] = "Caucasus", ["Golf: Landung in den Nordemiraten"] = "Gulf: Landing in the Northern Emirates", ["Golf: Iran vor Dubai"] = "Gulf: Iran Outside Dubai", ["Golf: Tankerkrieg"] = "Gulf: Tanker War",
-        ["Küste (Poti)"] = "Coast (Poti)", ["Ost (Gori)"] = "East (Gori)", ["Mitte (Khashuri)"] = "Center (Khashuri)", ["Nord (Darial)"] = "North (Darial)",
-        ["Küste (Sharjah)"] = "Coast (Sharjah)", ["Mitte (Al Dhaid)"] = "Center (Al Dhaid)", ["Ostküste (Fujairah)"] = "East Coast (Fujairah)", ["Küste (Dubai)"] = "Coast (Dubai)",
-        ["Mitte (Al Ain)"] = "Center (Al Ain)", ["Ostküste (Oman)"] = "East Coast (Oman)", ["7. Gard.-Brigade (Abchasien) 1. Btl"] = "7th Guards Brigade (Abkhazia) 1st Bn", ["131. Mot.-Schützen-Brig. Panzer-Btl"] = "131st Motor Rifle Bde Tank Bn",
-        ["131. Brig. Artillerie-Abt."] = "131st Bde Artillery Bn", ["131. Brig. Flugabwehr"] = "131st Bde Air Defense", ["131. Brig. 2. Mot.-Schützen-Btl"] = "131st Bde 2nd Motor Rifle Bn", ["Abchasisches Mot.-Btl Gali"] = "Abkhazian Motorized Bn Gali",
-        ["Abchasische Reserve Sukhumi"] = "Abkhazian Reserve Sukhumi", ["19. Mot.-Schützen-Div. Panzer-Btl"] = "19th Motor Rifle Div Tank Bn", ["19. Div. 503. Mot.-Schützen-Rgt"] = "19th Div 503rd Motor Rifle Rgt", ["19. Div. 693. Mot.-Schützen-Rgt"] = "19th Div 693rd Motor Rifle Rgt",
-        ["19. Div. Artillerie-Rgt"] = "19th Div Artillery Rgt", ["19. Div. Flugabwehr-Rgt"] = "19th Div Air Defense Rgt", ["Südossetisches Btl"] = "South Ossetian Bn", ["58. Armee Panzer-Reserve"] = "58th Army Tank Reserve",
-        ["42. Mot.-Schützen-Div. 70. Rgt"] = "42nd Motor Rifle Div 70th Rgt", ["42. Div. 71. Rgt"] = "42nd Div 71st Rgt", ["58. Armee Aufklärung"] = "58th Army Recon", ["58. Armee Flugabwehr"] = "58th Army Air Defense",
-        ["2. Inf.-Brigade 21. Btl"] = "2nd Inf Brigade 21st Bn", ["2. Inf.-Brigade 22. Btl"] = "2nd Inf Brigade 22nd Bn", ["Artillerie-Brigade West"] = "Artillery Brigade West", ["NATO Flugabwehr West"] = "NATO Air Defense West",
-        ["2/7 Cav (US) Panzer-Btl"] = "2/7 Cav (US) Tank Bn", ["Küstenschutz-Btl Anaklia"] = "Coastal Defense Bn Anaklia", ["4. Inf.-Brigade 41. Btl"] = "4th Inf Brigade 41st Bn", ["1. Panzer-Btl Gori"] = "1st Tank Bn Gori",
-        ["Artillerie-Brigade Ost"] = "Artillery Brigade East", ["Flugabwehr-Btl Ost"] = "Air Defense Bn East", ["3. Inf.-Brigade 31. Btl"] = "3rd Inf Brigade 31st Bn", ["1/8 Inf (US) Bradley-Btl"] = "1/8 Inf (US) Bradley Bn",
-        ["1/64 Armor (US) Panzer-Btl"] = "1/64 Armor (US) Tank Bn", ["Gebirgsjäger-Btl Kazbegi"] = "Mountain Infantry Bn Kazbegi", ["1. Inf.-Brigade 11. Btl"] = "1st Inf Brigade 11th Bn", ["3. Inf.-Brigade 32. Btl"] = "3rd Inf Brigade 32nd Bn",
-        ["2/2 SCR (US) Stryker-Btl"] = "2/2 SCR (US) Stryker Bn", ["20. Gard.-Mot.-Schützen-Div. Panzer-Btl"] = "20th Guards Motor Rifle Div Tank Bn", ["19. Div. 429. Mot.-Schützen-Rgt"] = "19th Div 429th Motor Rifle Rgt", ["7. Luftsturm-Div. 108. Rgt"] = "7th Air Assault Div 108th Rgt",
-        ["58. Armee 2. Panzer-Btl"] = "58th Army 2nd Tank Bn", ["20. Div. Artillerie-Abt."] = "20th Div Artillery Bn", ["76. Luftlande-Div. 104. Rgt"] = "76th Airborne Div 104th Rgt", ["5. Inf.-Brigade 51. Btl"] = "5th Inf Brigade 51st Bn",
-        ["3/69 Armor (US) Panzer-Btl"] = "3/69 Armor (US) Tank Bn", ["2/7 Inf (US) Bradley-Btl"] = "2/7 Inf (US) Bradley Bn", ["1/41 FA (US) Artillerie-Abt."] = "1/41 FA (US) Artillery Bn", ["1/2 SCR (US) Stryker-Btl"] = "1/2 SCR (US) Stryker Bn",
-        ["Frontdepot Ochamchira"] = "Forward Depot Ochamchira", ["Frontdepot Java"] = "Forward Depot Java", ["Armeedepot Wladikawkas"] = "Army Depot Vladikavkaz", ["Armeedepot Sotschi"] = "Army Depot Sochi",
-        ["Rüstungswerk Wladikawkas"] = "Arms Plant Vladikavkaz", ["Werk Naltschik"] = "Plant Nalchik", ["Hafen Sotschi"] = "Port Sochi", ["Stab 58. Armee"] = "HQ 58th Army",
-        ["Stab Gruppe West"] = "HQ Group West", ["Gefechtsstand Zchinwali"] = "Command Post Tskhinvali", ["Radar Sotschi"] = "Radar Sochi", ["Radar Mosdok"] = "Radar Mozdok",
-        ["SA-11 Sotschi"] = "SA-11 Sochi", ["SA-6 Dschawa"] = "SA-6 Java", ["SA-15 Gudauta Platz"] = "SA-15 Gudauta Airfield", ["SA-15 Wladikawkas"] = "SA-15 Vladikavkaz",
-        ["Frontdepot Senaki"] = "Forward Depot Senaki", ["Frontdepot Kaspi"] = "Forward Depot Kaspi", ["Depot Duscheti"] = "Depot Dusheti", ["Armeedepot Kutaissi"] = "Army Depot Kutaisi",
-        ["Armeedepot Tiflis"] = "Army Depot Tbilisi", ["Stahlwerk Rustawi"] = "Steel Works Rustavi", ["Werk Sestaponi"] = "Plant Zestafoni", ["Flugzeugwerk Tiflis"] = "Aircraft Plant Tbilisi",
-        ["Hafen Poti"] = "Port Poti", ["Hafen Batumi"] = "Port Batumi", ["Generalstab Tiflis"] = "General Staff Tbilisi", ["Stab Kommando West"] = "HQ Command West",
-        ["Radar Kutaissi"] = "Radar Kutaisi", ["Radar Tiflis"] = "Radar Tbilisi", ["Patriot Tiflis"] = "Patriot Tbilisi", ["Patriot Kutaissi"] = "Patriot Kutaisi",
-        ["SA-11 Suchumi"] = "SA-11 Sukhumi", ["Hawk Kutaissi"] = "Hawk Kutaisi", ["NASAMS Chaschuri"] = "NASAMS Khashuri", ["Inguri-Brücke Rukhi"] = "Inguri Bridge Rukhi",
-        ["Kodori-Brücke"] = "Kodori Bridge", ["Gumista-Brücke Sukhumi"] = "Gumista Bridge Sukhumi", ["Psou-Brücke"] = "Psou Bridge", ["Rioni-Brücke Poti"] = "Rioni Bridge Poti",
-        ["Rioni-Brücke Samtredia"] = "Rioni Bridge Samtredia", ["Kura-Brücke Gori"] = "Kura Bridge Gori", ["Aragvi-Brücke Mzcheta"] = "Aragvi Bridge Mtskheta", ["Liachwi-Brücke"] = "Liakhvi Bridge",
-        ["Roki-Tunnel"] = "Roki Tunnel", ["Darial-Brücke"] = "Darial Bridge", ["Tskhenis-Brücke"] = "Tskhenis Bridge", ["Georgische Luftwaffe 1. Staffel"] = "Georgian Air Force 1st Squadron",
-        ["909th ARS (Korb)"] = "909th ARS (Basket)", ["3. Jagdfliegerregiment"] = "3rd Fighter Aviation Regiment", ["31. Jagdfliegerregiment"] = "31st Fighter Aviation Regiment", ["3624. Fliegerbasis"] = "3624th Air Base",
-        ["Abfangstaffel Mosdok"] = "Interceptor Squadron Mozdok", ["559. Bomberregiment"] = "559th Bomber Regiment", ["368. Schlachtfliegerregiment"] = "368th Assault Aviation Regiment", ["Schlachtflieger Sukhumi"] = "Assault Squadron Sukhumi",
-        ["47. Bomberregiment"] = "47th Bomber Regiment", ["52. Bomberregiment"] = "52nd Bomber Regiment", ["A-50 Staffel"] = "A-50 Squadron", ["1-227th ARB Apache (B-Kompanie)"] = "1-227th ARB Apache (B Company)",
-        ["Dustoff Kutaissi (CSAR)"] = "Dustoff Kutaisi (CSAR)", ["55. Hubschrauberregiment"] = "55th Helicopter Regiment", ["Hubschrauberstaffel Gudauta"] = "Helicopter Squadron Gudauta", ["Rettungsstaffel Gudauta (CSAR)"] = "Rescue Squadron Gudauta (CSAR)",
-        ["235. Transportfliegerregiment"] = "235th Transport Aviation Regiment", ["Transportstaffel Maikop"] = "Transport Squadron Maykop", ["Hafen Bandar Abbas"] = "Port Bandar Abbas", ["Raffinerie Bandar Abbas"] = "Refinery Bandar Abbas",
-        ["Werft Qeshm"] = "Shipyard Qeshm", ["Industriegebiet Bandar Abbas"] = "Industrial Area Bandar Abbas", ["Hafen Bandar Lengeh"] = "Port Bandar Lengeh", ["Ölterminal Sirri"] = "Oil Terminal Sirri",
-        ["Stab IRGC-Marine Qeshm"] = "HQ IRGC Navy Qeshm", ["Raketenbrigade Bastak"] = "Missile Brigade Bastak", ["Drohnenbasis Bandar Khamir"] = "Drone Base Bandar Khamir", ["Hauptquartier Marine Bandar Abbas"] = "Navy HQ Bandar Abbas",
-        ["Raffinerie Lar"] = "Refinery Lar", ["Kraftwerk Minab"] = "Power Plant Minab", ["Marinestützpunkt Jask"] = "Naval Base Jask", ["Stab Südkommando Hajiabad"] = "HQ Southern Command Hajiabad",
-        ["SA-15 Raffinerie"] = "SA-15 Refinery", ["SA-2 Hormus"] = "SA-2 Hormuz", ["SA-15 Große Tunb"] = "SA-15 Greater Tunb", ["Armeedepot Abu Dhabi"] = "Army Depot Abu Dhabi",
-        ["Aluminiumwerk EMAL"] = "Aluminium Plant EMAL", ["Industriegebiet Musaffah"] = "Industrial Area Musaffah", ["Hafen Jebel Ali"] = "Port Jebel Ali", ["Hafen Mina Zayed"] = "Port Mina Zayed",
-        ["Generalstab Abu Dhabi"] = "General Staff Abu Dhabi", ["Al-Maktoum-Brücke (Dubai Creek)"] = "Al Maktoum Bridge (Dubai Creek)", ["Al-Garhoud-Brücke"] = "Al Garhoud Bridge", ["Al-Maqta-Brücke (Abu Dhabi)"] = "Al Maqta Bridge (Abu Dhabi)",
-        ["Hafen Ras al-Khaimah"] = "Port Ras al-Khaimah", ["Hafen Khasab"] = "Port Khasab", ["Armeedepot Khasab"] = "Army Depot Khasab", ["Frontdepot Ras al-Khaimah"] = "Forward Depot Ras al-Khaimah",
-        ["Frontdepot Dibba"] = "Forward Depot Dibba", ["Gefechtsstand IRGC-Marine"] = "Command Post IRGC Marines", ["Frontdepot Ajman"] = "Forward Depot Ajman", ["Frontdepot Al Dhaid"] = "Forward Depot Al Dhaid",
-        ["Frontdepot Fujairah"] = "Forward Depot Fujairah", ["Armeedepot Dubai"] = "Army Depot Dubai", ["Hafen Fujairah"] = "Port Fujairah", ["Hafen Khor Fakkan"] = "Port Khor Fakkan",
-        ["Stab Nordkommando"] = "HQ Northern Command", ["Hafen Sharjah"] = "Port Sharjah", ["Armeedepot Ras al-Khaimah"] = "Army Depot Ras al-Khaimah", ["Frontdepot Khor Fakkan"] = "Forward Depot Khor Fakkan",
-        ["Gefechtsstand IRGC Sharjah"] = "Command Post IRGC Sharjah", ["SA-11 Umm al-Qaiwain"] = "SA-11 Umm Al Quwain", ["Armeedepot Jebel Ali"] = "Army Depot Jebel Ali", ["Frontdepot Al Madam"] = "Forward Depot Al Madam",
-        ["Stab Dubai"] = "HQ Dubai", ["1. Shaheen-Staffel (VAE)"] = "1st Shaheen Squadron (UAE)", ["71. Staffel (VAE)"] = "71st Squadron (UAE)", ["81. Jagdstaffel (Tomcat)"] = "81st Fighter Squadron (Tomcat)",
-        ["23. Jagdstaffel (Fulcrum)"] = "23rd Fighter Squadron (Fulcrum)", ["91. Jagdbomberstaffel (Phantom)"] = "91st Fighter-Bomber Squadron (Phantom)", ["Tiger-Staffel Bandar Abbas"] = "Tiger Squadron Bandar Abbas", ["72. Bomberstaffel (Fencer)"] = "72nd Bomber Squadron (Fencer)",
-        ["82. Jagdstaffel (Tomcat)"] = "82nd Fighter Squadron (Tomcat)", ["11. Jagdstaffel (Fulcrum)"] = "11th Fighter Squadron (Fulcrum)", ["61. Jagdbomberstaffel (Phantom)"] = "61st Fighter-Bomber Squadron (Phantom)", ["IRGC-Schlachtflieger"] = "IRGC Ground Attack Squadron",
-        ["Apache-Staffel Al Minhad (VAE)"] = "Apache Squadron Al Minhad (UAE)", ["Rettungsstaffel Al Minhad (CSAR)"] = "Rescue Squadron Al Minhad (CSAR)", ["IRGC-Heeresflieger Havadarya"] = "IRGC Army Aviation Havadarya", ["IRGC-Rettungsstaffel (CSAR)"] = "IRGC Rescue Squadron (CSAR)",
-        ["Transportstaffel Al Dhafra (VAE)"] = "Transport Squadron Al Dhafra (UAE)", ["Transportstaffel Shiraz"] = "Transport Squadron Shiraz", ["Transportstaffel Kerman"] = "Transport Squadron Kerman", ["IRGC-Marine 1. Brigade 1. Btl"] = "IRGC Marines 1st Brigade 1st Bn",
-        ["Artesh 37. Panzerbrigade 1. Btl"] = "Artesh 37th Armored Brigade 1st Bn", ["IRGC Artillerie-Btl Ras al-Khaimah"] = "IRGC Artillery Bn Ras al-Khaimah", ["IRGC Flugabwehr Nord"] = "IRGC Air Defense North", ["IRGC-Marine 1. Brigade 2. Btl"] = "IRGC Marines 1st Brigade 2nd Bn",
-        ["IRGC Saberin-Btl"] = "IRGC Saberin Bn", ["IRGC-Marine Btl Dibba"] = "IRGC Marines Bn Dibba", ["IRGC-Marine 1. Brigade 3. Btl"] = "IRGC Marines 1st Brigade 3rd Bn", ["Artesh 37. Panzerbrigade 2. Btl"] = "Artesh 37th Armored Brigade 2nd Bn",
-        ["IRGC-Marine Reserve Khasab"] = "IRGC Marines Reserve Khasab", ["VAE 1. Mech.-Brigade 11. Btl"] = "UAE 1st Mech Brigade 11th Bn", ["VAE 3. Panzerbrigade 31. Btl"] = "UAE 3rd Armored Brigade 31st Bn", ["VAE Artillerie-Brigade Nord"] = "UAE Artillery Brigade North",
-        ["VAE Flugabwehr Nord"] = "UAE Air Defense North", ["VAE 1. Mech.-Brigade 12. Btl"] = "UAE 1st Mech Brigade 12th Bn", ["Präsidialgarde Aufklärungs-Btl"] = "Presidential Guard Recon Bn", ["VAE Küstenschutz-Btl Fujairah"] = "UAE Coastal Defense Bn Fujairah",
-        ["VAE 2. Mech.-Brigade 21. Btl"] = "UAE 2nd Mech Brigade 21st Bn", ["Präsidialgarde Panzer-Btl"] = "Presidential Guard Tank Bn", ["VAE 3. Panzerbrigade 32. Btl"] = "UAE 3rd Armored Brigade 32nd Bn", ["IRGC-Marine 2. Brigade 1. Btl"] = "IRGC Marines 2nd Brigade 1st Bn",
-        ["Artesh 37. Panzerbrigade 3. Btl"] = "Artesh 37th Armored Brigade 3rd Bn", ["Artesh Artillerie-Gruppe 33"] = "Artesh Artillery Group 33", ["IRGC-Marine 2. Brigade 2. Btl"] = "IRGC Marines 2nd Brigade 2nd Bn", ["VAE 2. Mech.-Brigade 22. Btl"] = "UAE 2nd Mech Brigade 22nd Bn",
-        ["IRGC Artillerie-Btl Sharjah"] = "IRGC Artillery Bn Sharjah", ["IRGC Flugabwehr Sharjah"] = "IRGC Air Defense Sharjah", ["IRGC-Marine Btl Khor Fakkan"] = "IRGC Marines Bn Khor Fakkan", ["Artesh 55. Luftlandebrigade 1. Btl"] = "Artesh 55th Airborne Brigade 1st Bn",
-        ["IRGC-Marine 3. Brigade 1. Btl"] = "IRGC Marines 3rd Brigade 1st Bn", ["Vorkriegsaufklärung"] = "Pre-war intel",
-    };
-    static string Ren(string s) => Renamed.GetValueOrDefault(s, s);
 
-    /// Spielstände älterer Versionen nachrüsten (idempotent): Häfen, Sprit, Schneepässe, Gleise.
+    /// Bring saves of older versions up to date (idempotent): ports, fuel, snow passes, tracks.
     public static void Upgrade(World w)
     {
-        if (w.Version < 7)                                                  // englische Namen – vor dem Staffel-Nachrüsten (Abgleich über den Namen)
-        {
-            w.Name = Ren(w.Name);
-            foreach (var n in w.Nodes) n.Name = Ren(n.Name);
-            foreach (var a in w.Axes) a.Name = Ren(a.Name);
-            foreach (var o in w.Objs) o.Name = Ren(o.Name);
-            foreach (var u in w.Units) u.Name = Ren(u.Name);
-            foreach (var q in w.Sqns) q.Name = Ren(q.Name);
-            foreach (var s in w.IntelRed.Values.Concat(w.IntelBlue.Values)) s.Src = Ren(s.Src);
-        }
-        foreach (var p in w.Objs.Where(o => o.Kind == OK.Port && o.Cap == 0)) { p.Cap = 1500; p.Output = 0; }   // Häfen leben von Frachtern
+        foreach (var p in w.Objs.Where(o => o.Kind == OK.Port && o.Cap == 0)) { p.Cap = 1500; p.Output = 0; }   // ports live off freighters
         if (w.Version < 2)
         {
             foreach (var o in w.Objs.Where(o => o.Kind is OK.Depot or OK.Airbase or OK.Port)) o.Fuel = Math.Min(o.Cap, o.Stock);
@@ -226,7 +155,7 @@ static class Scenario
         }
         if (w.Version < 3) { AddDecoys(w); w.Version = 3; }
         if (w.Version < 4) { PrewarIntel(w); w.Version = 4; }
-        if (w.Version < 6)                                                  // neue Staffeln (Hubschrauber, Transporter) nachrüsten, wenn ihr Platz noch in eigener Hand ist; Piloten am Boden bekommen Ids
+        if (w.Version < 6)                                                  // retrofit new squadrons (helicopters, transports) if their place is still in own hands; grounded pilots get Ids
         {
             foreach (var d in w.S.Sqns.Where(d => w.Sqns.All(q => q.Name != d.Name) && w.Base(d.Base) is { } b && b.Side == d.S)) AddSqn(w, d);
             foreach (var d in w.Downed.Where(d => d.Id == 0)) d.Id = w.NewId();
@@ -234,7 +163,7 @@ static class Scenario
         }
         if (w.Version < 7) w.Version = 7;
         if (w.Version < 8) { AddNavy(w); w.Version = 8; }
-        if (w.Version < 9) { w.Esc = 2; AddTels(w); w.Version = 9; }       // laufende Kriege: keine Beschränkung mehr nachträglich
+        if (w.Version < 9) { w.Esc = 2; AddTels(w); w.Version = 9; }       // wars in progress: no cap retrofitted afterwards
         foreach (var e in w.Edges.Where(e => e.Pass))
             e.Snow = new[] { w.Nodes[e.A].Name, w.Nodes[e.B].Name } is var n && w.S.Snow.Any(p => n.Contains(p.A) && n.Contains(p.B));
         if (w.Edges.Any(e => e.Rail) || w.S.Rail.Length == 0) return;
@@ -244,16 +173,16 @@ static class Scenario
             {
                 Node a = Town(w, line[i - 1]), b = Town(w, line[i]);
                 if (!seen.Add((Math.Min(a.Id, b.Id), Math.Max(a.Id, b.Id)))) continue;
-                double d = Geo.Dist(a.X, a.Z, b.X, b.Z) * 1.15;                // Gleis windet sich
+                double d = Geo.Dist(a.X, a.Z, b.X, b.Z) * 1.15;                // the track winds
                 var e = new Edge { Id = w.Edges.Count, A = a.Id, B = b.Id, Len = d, Cost = d, Rail = true };
                 var br = w.Objs.Where(o => o.Kind == OK.Bridge).Select(o => (o, d: Geo.SegDist(new P(o.X, o.Z), new P(a.X, a.Z), new P(b.X, b.Z)))).Where(t => t.d < 2500).OrderBy(t => t.d).FirstOrDefault();
-                if (br.o != null) e.Bridge = br.o.Id;                          // Fluss quert Straße und Gleis: eine Brücke sperrt beide
+                if (br.o != null) e.Bridge = br.o.Id;                          // river crosses road and rail: one bridge blocks both
                 w.Edges.Add(e);
             }
         w.Link();
     }
 
-    // ---------- Bodentruppen (alle Karten) ----------
+    // ---------- ground forces (all maps) ----------
     public static readonly Dictionary<string, string[]> Templates = new()
     {
         ["RU-Armor"] = ["T-72B3", "T-72B3", "T-72B3", "T-72B3", "T-72B3", "BMP-3", "BMP-3", "Ural-375 PBU"],
@@ -302,28 +231,28 @@ static class Scenario
         ["Convoy-BL"] = ["M 818", "M 818", "M978 HEMTT Tanker", "M 818", "Hummer"],
     };
 
-    /// SAM-Katalog: Gefechtsreichweite, Warnring, Höhenband (m), IR-Suchkopf, Lethalität — einzige Quelle.
-    /// MaxKm/MinKm = Hüllkurve der Rakete selbst, D_max/D_min der DCS-Waffendatenbank (dcs_db.json, Auslese der DCS-Installation).
-    ///   Danach wird gefeuert, woraus die Bedrohungskarte die Flüge heraushält und wonach das Risiko bemessen wird: DCS rechnet die Schüsse mit
-    ///   diesen Werten, also müssen Planung und Waffeneinsatz zu ihnen passen.
-    /// RingKm = detectionRange der DTC-Bedrohungstabellen (F-16C DTC MPD THREAT_PTS_defs.lua, F-18C DTC SA MEZ_THRTS_defs.lua, DCS 2.9.32),
-    ///   also der Ring, den die Datenkartusche zeichnet und den der Pilot auf dem HSI sieht. DCS zeichnet ihn bewusst größer als die Raketen-
-    ///   hüllkurve (SA-10: Ring 120 km, 5V55 40 km) — nur Hinweis, niemals zum Feuern oder Planen. Fehlt das System dort: distanceMax
-    ///   des Starters aus seinem Fahrzeug-Template. Hat DCS gar keinen Raketeneintrag, fällt MaxKm auf diese Template-Reichweite zurück.
-    /// MinAlt/MaxAlt = H_min / H_max der Rakete (Auslese der DCS-Installation). Reichweite innerhalb des Bandes gleich, außerhalb 0
-    /// (Obergrenze der Rakete), wie bei der DCS-KI (max_trg_alt des Starters).
+    /// SAM catalogue: engagement range, warning ring, altitude band (m), IR seeker, lethality — the single source.
+    /// MaxKm/MinKm = the missile's own envelope, D_max/D_min from the DCS weapon database (dcs_db.json, read out of the DCS installation).
+    ///   Flights are kept out of what the threat map shows and the risk is measured by it: DCS computes the shots with
+    ///   these values, so planning and weapon employment have to match them.
+    /// RingKm = detectionRange of the DTC threat tables (F-16C DTC MPD THREAT_PTS_defs.lua, F-18C DTC SA MEZ_THRTS_defs.lua, DCS 2.9.32),
+    ///   i.e. the ring the data cartridge draws and the pilot sees on the HSI. DCS draws it deliberately larger than the missile
+    ///   envelope (SA-10: ring 120 km, 5V55 40 km) — a hint only, never for firing or planning. If the system is missing there: distanceMax
+    ///   of the launcher from its vehicle template. If DCS has no missile entry at all, MaxKm falls back to this template range.
+    /// MinAlt/MaxAlt = H_min / H_max of the missile (read out of the DCS installation). Range inside the band is unchanged, outside 0
+    /// (ceiling of the missile), as in the DCS AI (max_trg_alt of the launcher).
     public static readonly Dictionary<string, (double MinKm, double MaxKm, double RingKm, double MinAlt, double MaxAlt, bool IR, int Leth)> Specs = new()
     {
         ["SA-2"] = (7.0, 40.0, 43.0, 10, 25000, false, 8),    // SA2V755 7–40 km, H 10–25000; DTC-Ring 43
         ["SA-3"] = (3.5, 11.0, 18.0, 20, 18000, false, 4),    // 5V27 (SA5B27) 3.5–11 km, H 20–18000; DTC-Ring 18
-        ["SA-5"] = (17.0, 240.0, 255.0, 300, 40000, false, 9), // S-200: kein 5V28-Eintrag in der DCS-Raketenliste → Template-Reichweite 240 km; DTC-Ring 255
+        ["SA-5"] = (17.0, 240.0, 255.0, 300, 40000, false, 9), // S-200: no 5V28 entry in the DCS missile list → template range 240 km; DTC ring 255
         ["SA-6"] = (4.0, 25.0, 25.0, 30, 8000, false, 4),     // 3M9M 4–25 km, H 30–8000; DTC-Ring 25
         ["SA-10"] = (5.0, 40.0, 120.0, 25, 25000, false, 8),  // 5V55 (SA5B55) 5–40 km, H 25–25000; DTC-Ring 120
         ["SA-11"] = (3.0, 25.0, 50.0, 22, 22000, false, 6),   // Buk 9M38M1 3–25 km, H 22–22000; DTC-Ring 50
         ["IRIS-T SLM"] = (1.2, 40.0, 40.0, 15, 20000, false, 4), // IRIS_T_SL 1.2–40 km, H 15–20000
         ["Patriot"] = (3.0, 30.0, 100.0, 45, 24240, false, 9), // MIM-104 3–30 km, H 45–24240; DTC-Ring 100
         ["Hawk"] = (2.5, 35.0, 45.0, 15, 40000, false, 5),    // HAWK_RAKETA 2.5–35 km, H 15–40000; DTC-Ring 45
-        ["NASAMS"] = (0.7, 15.0, 15.0, 1, 26000, false, 4),   // AIM-120C: kein DCS-Raketeneintrag → DTC-Ring 15
+        ["NASAMS"] = (0.7, 15.0, 15.0, 1, 26000, false, 4),   // AIM-120C: no DCS missile entry → DTC ring 15
         ["SA-8"] = (1.5, 10.3, 10.3, 25, 5000, true, 3),      // 9M33 1.5–10.3 km, H 25–5000
         ["SA-9"] = (0.8, 4.2, 4.2, 30, 3500, true, 2),        // 9M31 0.8–4.2 km, H 30–3500
         ["SA-13"] = (0.8, 5.0, 5.0, 25, 3500, true, 2),       // 9M333 0.8–5 km, H 25–3500
@@ -332,11 +261,11 @@ static class Scenario
         ["SA-22"] = (1.2, 20.0, 20.0, 5, 10000, false, 3),    // Pantsir 57E6 1.2–20 km, H 5–10000
         ["Rapier"] = (0.4, 6.8, 6.8, 50, 3000, false, 2),     // Rapier 0.4–6.8 km, H 50–3000
         ["Roland"] = (0.5, 8.0, 8.0, 10, 6000, false, 2),     // ROLAND_R 0.5–8 km, H 10–6000
-        ["Chaparral"] = (0.2, 4.3, 8.5, 0, 18000, true, 1),   // MIM-72 (HOT2) D_max 4.3 km; DCS zeichnet 8.5-km-Ring — passt nicht zusammen
+        ["Chaparral"] = (0.2, 4.3, 8.5, 0, 18000, true, 1),   // MIM-72 (HOT2) D_max 4.3 km; DCS draws an 8.5 km ring — does not add up
         ["Avenger"] = (0.2, 5.0, 4.5, 1, 3500, true, 2),      // FIM-92C 0.2–5 km, H 1–3500; DTC-Ring 4.5
         ["Linebacker"] = (0.2, 5.0, 4.5, 1, 3500, true, 2),   // FIM-92C 0.2–5 km, H 1–3500
         ["SA-N-6"] = (2.5, 40.0, 75.0, 25, 25000, false, 8),  // 5V55R (SA5B55) 2.5–40 km, H 25–25000; DTC-Ring Slava 75
-        ["SA-N-4"] = (10.0, 12.0, 16.0, 0, 3500, false, 2),   // MOSKIT 9M330: dmax 120 km im Template ist ein DCS-Fehler → 12 km; DTC-Schiffsring 16; Seefliegerband genähert
+        ["SA-N-4"] = (10.0, 12.0, 16.0, 0, 3500, false, 2),   // MOSKIT 9M330: dmax 120 km in the template is a DCS bug → 12 km; DTC ship ring 16; sea-skimmer band approximated
         ["SA-N-5"] = (0.5, 4.5, 12.0, 0, 3500, true, 2),      // Klinok Igla-1E 0.5–4.5 km; DTC-Ring Kuznetsov 12
         ["SM-2"] = (2.7, 60.0, 100.0, 10, 24400, false, 8),   // RIM-66M (SM_2) 2.7–60 km, H 10–24400; DTC-Ring Burke/Tico/Perry 100
         ["SeaSparrow"] = (2.0, 15.0, 25.0, 0, 15000, false, 4), // seasparrow-Template 2–15 km (DTC-Schiffsring Nimitz 25 km)
@@ -345,7 +274,7 @@ static class Scenario
     };
     public static int Leth(string sys) => Specs.TryGetValue(sys, out var s) ? s.Leth : 2;
 
-    /// SAM-Systeme: Raketen, Teile (Typ, Anzahl). Reichweite/Höhe aus Specs.
+    /// SAM systems: missiles, parts (type, count). Range/altitude from Specs.
     public static readonly Dictionary<string, (int Missiles, (string T, int N)[] Parts)> Sams = new()
     {
         ["SA-10"] = (16, [("S-300PS 64H6E sr", 1), ("S-300PS 40B6MD sr", 1), ("S-300PS 40B6M tr", 1), ("S-300PS 54K6 cp", 1), ("S-300PS 5P85C ln", 2), ("S-300PS 5P85D ln", 2)]),
@@ -362,8 +291,8 @@ static class Scenario
         ["Scud"] = (0, [("Scud_B", 2)]), ["MLRS"] = (0, [("MLRS", 2)]),   // Raketenwerfer (OK.Tel)
     };
 
-    /// Teile der Ziele (wie die Features in BMS): Name, Gewicht am Gesamtzustand, Gebäude in DCS. Reihenfolge = Reihenfolge der Instandsetzung.
-    /// Piste: Bombentreffer auf der Bahn (IMPACT), Shelters: Maschinen am Boden; Lager brennen, Hallen/Kraftwerk bremsen die Produktion.
+    /// Parts of the targets (like the features in BMS): name, weight in the overall state, buildings in DCS. Order = order of repair.
+    /// Runway: bomb hits on the strip (IMPACT), shelters: aircraft on the ground; warehouses burn, halls/power plant slow down production.
     public static readonly Dictionary<OK, (string Name, double W, string[] Types)[]> Parts = new()
     {
         [OK.Airbase] = [("Runway", 0.4, []), ("Shelters", 0.25, []), ("Ammo dump", 0.2, [".Ammunition depot", "Small werehouse 1"]), ("Fuel farm", 0.15, ["Fuel tank", "Tank", "Tank"])],
@@ -373,7 +302,7 @@ static class Scenario
         [OK.Cp] = [("Command bunker", 0.6, [".Command Center", "Military staff"]), ("Comms", 0.4, ["Comms tower M", "Garage A"])],
     };
     public static readonly Dictionary<OK, string[]> Statics = Parts.ToDictionary(kv => kv.Key, kv => kv.Value.SelectMany(p => p.Types).ToArray());
-    /// Gebäude Nummer i (ab 0, wie in Statics) → Teil
+    /// Building number i (from 0, as in Statics) → part
     public static int PartAt(OK kind, int i)
     {
         var l = Parts[kind];
@@ -381,7 +310,7 @@ static class Scenario
         return l.Length - 1;
     }
 
-    // Seite, Art, Achse, Rolle, Ort, Vorlage, Name
+    // side, type, axis, role, place, template, name
     static readonly (Side S, UK K, int Ax, string Role, string At, string Tpl, string Name)[] Oob =
     [
         (Side.Red, UK.Mech, 0, "front", "Gali", "RU-Mech", "7th Guards Brigade (Abkhazia) 1st Bn"),
@@ -417,12 +346,12 @@ static class Scenario
         (Side.Blue, UK.Mech, 2, "reserve", "Mtskheta", "US-Mech", "1/8 Inf (US) Bradley Bn"),
         (Side.Blue, UK.Armor, 2, "reserve", "Tbilisi", "US-Armor", "1/64 Armor (US) Tank Bn"),
         (Side.Blue, UK.Motor, 4, "front", "Kazbegi", "GE-Motor", "Mountain Infantry Bn Kazbegi"),
-        (Side.Blue, UK.Mech, 4, "front", "Pasanauri", "GE-Mech", "1st Inf Brigade 11th Bn"),           // Tiefe: Nord und Mitte fielen sonst am 2. Tag bis Mzcheta/Kutaissi
+        (Side.Blue, UK.Mech, 4, "front", "Pasanauri", "GE-Mech", "1st Inf Brigade 11th Bn"),           // depth: north and centre would otherwise fall to Mzcheta/Kutaissi on day 2
         (Side.Blue, UK.Mech, 3, "front", "Khashuri", "GE-Mech", "3rd Inf Brigade 32nd Bn"),
         (Side.Blue, UK.Motor, 3, "reserve", "Khashuri", "US-Motor", "2/2 SCR (US) Stryker Bn"),
     ];
 
-    // Objekte: Art, Seite, Ort (Stadt), Name, Wert, System
+    // objects: kind, side, place (town), name, value, system
     static readonly (OK K, Side S, string At, string Name, double Value, string Sys)[] ObjDef =
     [
         (OK.Depot, Side.Red, "Ochamchira", "Forward Depot Ochamchira", 3, ""),
@@ -472,7 +401,7 @@ static class Scenario
         (OK.Sam, Side.Blue, "Kaspi", "NASAMS Kaspi", 3, "NASAMS"),
     ];
 
-    // Brücken (Lat, Lon): hängen an der nächsten Kante des Straßennetzes
+    // bridges (Lat, Lon): hang off the nearest edge of the road network
     static readonly (string Name, double Lat, double Lon)[] Bridges =
     [
         ("Inguri Bridge Rukhi", 42.552, 41.806), ("Kodori Bridge", 42.832, 41.180), ("Gumista Bridge Sukhumi", 43.030, 40.960),
@@ -481,7 +410,7 @@ static class Scenario
         ("Roki Tunnel", 42.640, 44.000), ("Darial Bridge", 42.760, 44.630), ("Tskhenis Bridge", 42.230, 42.540),
     ];
 
-    // Staffeln: Seite, Land, Typ, Name, Platz-Id, Anzahl, Rollen, Spielbar
+    // squadrons: side, country, type, name, place id, number, roles, playable
     static readonly (Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] Squadrons =
     [
         (Side.Blue, "USA", "FA-18C_hornet", "VFA-87 Golden Warriors", 25, 12, "CAP,Escort,Sweep,Strike,SEAD,CAS,BAI,Interdiction,OCA"),
@@ -524,18 +453,18 @@ static class Scenario
     static readonly string[] GeoNames = ["Beridze", "Kapanadze", "Gelashvili", "Maisuradze", "Giorgadze", "Lomidze", "Tsiklauri", "Bolkvadze", "Nikoladze", "Khutsishvili"];
     public static readonly string[] RedNames = ["Ivanov", "Smirnov", "Kuznetsov", "Popov", "Vasilyev", "Petrov", "Sokolov", "Mikhailov", "Novikov", "Fedorov", "Morozov", "Volkov", "Alekseev", "Lebedev", "Semenov", "Egorov", "Pavlov", "Kozlov", "Stepanov", "Nikolaev"];
 
-    /// Wählbare Träger (DCS-Typ): Supercarrier-Modul bzw. frei
+    /// Selectable carriers (DCS type): Supercarrier module or free
     public static readonly Dictionary<string, (string Name, int Tacan, string Cs)> Carriers = new()
     {
         ["CVN_75"] = ("CVN-75 Harry S. Truman", 75, "TRU"), ["Stennis"] = ("CVN-74 John C. Stennis", 74, "STN"),
     };
 
-    public static World Create(Theater th, int seed = 1, string id = "kaukasus", string carrier = "", Setup? custom = null, TimeSpan? at = null)
+    public static World Create(Theater th, int seed = 1, string id = "caucasus", string carrier = "", Setup? custom = null, TimeSpan? at = null)
     {
         var set = custom ?? Get(id);
         Geo.Use(th.Map);
         var w = new World { Th = th, S = set, Scen = set.Id, Map = set.Map, Name = set.Name, Seed = seed, RngState = unchecked(0x2545F4914F6CDD1DL ^ (seed * (long)0x9E3779B97F4A7C15UL)) };
-        if (at is { } t) w.Time = w.Start = w.Start.Date + t;                // Uhrzeit des Kriegsbeginns aus dem Startdialog
+        if (at is { } t) w.Time = w.Start = w.Start.Date + t;                // time of the start of the war from the start dialog
         BuildGraph(w);
         BuildAxes(w);
         BuildObjects(w);
@@ -544,10 +473,10 @@ static class Scenario
         PrewarIntel(w);
         AddNavy(w);
         AddTels(w);
-        w.Esc = set.Axes.Length == 0 ? 1 : 0;                           // reiner Luft-/Seekrieg: Industrie gleich frei
+        w.Esc = set.Axes.Length == 0 ? 1 : 0;                           // pure air/sea war: industry free from the start
         Upgrade(w);
         BuildUnits(w);
-        if (Carriers.ContainsKey(carrier) && set.Cv.Lat != 0)            // Träger: Platz auf See, kein Ziel (Wert 0), Versorgung über Versorgungsschiffe
+        if (Carriers.ContainsKey(carrier) && set.Cv.Lat != 0)            // carrier: station at sea, no target (value 0), supplied by supply ships
         {
             var (cx, cz) = Geo.ToXZ(set.Cv.Lat, set.Cv.Lon);
             w.Objs.Add(new Obj { Id = w.NewId(), Kind = OK.Airbase, Name = Carriers[carrier].Name, Side = Side.Blue, X = cx, Z = cz, BaseId = -1, Sys = carrier, Stock = 2000, Fuel = 2000, Cap = 2000 });
@@ -586,7 +515,7 @@ static class Scenario
             w.Edges.Add(new Edge { Id = w.Edges.Count, A = na.Id, B = nb.Id, Len = d * 1.3, Cost = d * 3, Pass = true });
         }
         w.Link();
-        // Zusammenhang: getrennte Teile an der kürzesten passierbaren Stelle verbinden
+        // connectivity: join separate parts at the shortest passable point
         while (true)
         {
             var comp = Components(w);
@@ -605,7 +534,7 @@ static class Scenario
         }
     }
 
-    /// Bewegungskosten einer Kante (m, gewichtet nach Steigung) oder null, wenn unpassierbar (Gipfel/Meer).
+    /// Movement cost of an edge (m, weighted by gradient) or null when impassable (summit/sea).
     static double? Terrain(Theater th, Node a, Node b)
     {
         double d = Geo.Dist(a.X, a.Z, b.X, b.Z), climb = 0, prev = th.Height(a.X, a.Z);
@@ -647,7 +576,7 @@ static class Scenario
     }
 
     public static Node Town(World w, string name) => Find(w, name) ?? throw new Exception("Town missing from the road network: " + name);
-    public static Node? Find(World w, string name) => w.Nodes.FirstOrDefault(n => n.Name == name);   // Spielstand einer älteren Auto-Lage: Orte der neu erzeugten Lage fehlen evtl.
+    public static Node? Find(World w, string name) => w.Nodes.FirstOrDefault(n => n.Name == name);   // save of an older generated position: places of the newly generated one may be missing
 
     static void BuildAxes(World w)
     {
@@ -668,13 +597,13 @@ static class Scenario
         {
             double a = w.Rnd() * Math.PI * 2, d = dist * (0.6 + 0.4 * w.Rnd());
             double nx = x + Math.Cos(a) * d, nz = z + Math.Sin(a) * d;
-            if (w.Th.Height(nx, nz) > 3 && !w.Th.Clipped(nx, nz) && w.Objs.All(o => Geo.Dist(o.X, o.Z, nx, nz) > 1500)) return (nx, nz);   // Kriterium wie der .miz-Snap (Theater.Land): nichts im Meer, Spielstand == .miz
+            if (w.Th.Height(nx, nz) > 3 && !w.Th.Clipped(nx, nz) && w.Objs.All(o => Geo.Dist(o.X, o.Z, nx, nz) > 1500)) return (nx, nz);   // criterion as in the .miz snap (Theater.Land): nothing in the sea, save == .miz
         }
-        var p = w.Th.Land(x + dist, z, 24000);                // Küstenflachland: Land kann über 8 km hinaus liegen
+        var p = w.Th.Land(x + dist, z, 24000);                // shallow coast: land can lie beyond 8 km
         return (p.X, p.Z);
     }
 
-    // Attrappen: für den Gegner Flugabwehr wie jede andere (Radarwarner, Kartusche, Ziel), schießen aber nie. Aufklärungsflüge entlarven sie.
+    // decoys: air defence like any other for the enemy (radar warning, cartridge, target), but they never fire. Recon flights expose them.
     static readonly (Side S, string At, string Name, string Sys)[] Decoys =
         [(Side.Red, "Sukhumi", "SA-11 Sukhumi", "SA-11"), (Side.Red, "Gagra", "SA-6 Gagra", "SA-6"), (Side.Blue, "Kutaisi", "Hawk Kutaisi", "Hawk"), (Side.Blue, "Khashuri", "NASAMS Khashuri", "NASAMS")];
     static void AddDecoys(World w)
@@ -690,15 +619,15 @@ static class Scenario
         }
     }
 
-    /// Vorkriegsaufklärung: die Friedensstellungen der Flugabwehr (auch Attrappen) kennt der Gegner. Wer sie kennt, zwingt sie zum Stellungswechsel (Sim) –
-    /// ab dann zeigt die Sichtung ins Leere, bis Radarwarner, Aufklärung oder BDA sie erneuern.
+    /// Prewar recon: the enemy knows the peacetime positions of the air defence (decoys too). Knowing them forces a displacement (Sim) –
+    /// from then on the sighting shows nothing until radar warning, recon or BDA renews it.
     static void PrewarIntel(World w)
     {
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Health > 0))
             w.Intel(o.Side.Enemy()).TryAdd($"O{o.Id}", new Sight { X = o.X, Z = o.Z, T = w.Time, Src = "Pre-war intel", Str = o.Health });
     }
 
-    /// Startlage nach ersten Kämpfen: gehaltene Orte wechseln samt Umland und Zielen die Seite; die Flugabwehr des Verlierers dort ist weg.
+    /// Opening position after the first fights: held places change side together with their surroundings and targets; the loser's air defence there is gone.
     static void Hold(World w)
     {
         var ids = new HashSet<int>();
@@ -711,7 +640,7 @@ static class Scenario
         foreach (var o in w.Objs)
             if (o.Kind == OK.Bridge) { var e = w.Edges[o.Edge]; if (w.Nodes[e.A].Owner == w.Nodes[e.B].Owner) o.Side = w.Nodes[e.A].Owner; }
             else if (ids.Contains(o.Node)) o.Side = w.Nodes[o.Node].Owner;
-        foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Range <= 40000))   // kurze/mittlere Batterie, die die neue Front schon erreicht: sie ist zurückgewichen (Systeme großer Reichweite halten Abstand und bleiben)
+        foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Range <= 40000))   // short/medium battery that already reaches the new front: it has displaced (large-range systems keep their distance and stay)
         {
             double Gap(double x, double z) => w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Min(n => Geo.Dist(n.X, n.Z, x, z));
             if (ids.Count == 0 || Gap(o.X, o.Z) >= o.Range) continue;
@@ -720,7 +649,7 @@ static class Scenario
         }
     }
 
-    /// Raketenwerfer (Scud/MLRS): stehen verteilt im Raum, schießen bevorzugt nachts, wechseln nach jedem Schuss die Stellung (Sim.Launchers).
+    /// Missile launchers (Scud/MLRS): standing spread out in the area, prefer to fire at night, change position after every shot (Sim.Launchers).
     static void AddTels(World w)
     {
         foreach (var (s, at, n, sys) in w.S.Tels)
@@ -746,7 +675,7 @@ static class Scenario
         }
         foreach (var (k, s, at, name, value, sys) in w.S.Objs)
         {
-            var t = w.Nodes.FirstOrDefault(n => n.Name == at);                // Hinterland (nicht im Straßennetz): Ziel ohne Bodenanschluss
+            var t = w.Nodes.FirstOrDefault(n => n.Name == at);                // hinterland (not in the road network): target without ground connection
             var tw = t == null ? w.Th.Towns.FirstOrDefault(n => n.Name == at) ?? throw new Exception("Town missing on the map: " + at) : null;
             var (x, z) = Near(w, t?.X ?? tw!.X, t?.Z ?? tw!.Z, t == null ? 1500 : k == OK.Sam ? 6000 : k == OK.Ewr ? 4000 : 2500);
             var o = new Obj { Id = w.NewId(), Kind = k, Name = name, Side = s, X = x, Z = z, Node = t?.Id ?? -1, Value = value, Sys = sys };
@@ -768,7 +697,7 @@ static class Scenario
         }
     }
 
-    // Verstärkungen: Stunde nach Kriegsbeginn, Seite, Art, Ort, Vorlage, Name
+    // reinforcements: hour after the start of the war, side, type, place, template, name
     static readonly (int H, Side S, UK K, string At, string Tpl, string Name)[] Reinforcements =
     [
         (18, Side.Red, UK.Armor, "Sochi", "RU-Armor", "20th Guards Motor Rifle Div Tank Bn"),
@@ -782,7 +711,7 @@ static class Scenario
         (78, Side.Blue, UK.Mech, "Batumi", "US-Mech", "2/7 Inf (US) Bradley Bn"),
         (96, Side.Blue, UK.Art, "Kutaisi", "US-Art", "1/41 FA (US) Artillery Bn"),
         (120, Side.Blue, UK.Motor, "Tbilisi", "US-Motor", "1/2 SCR (US) Stryker Bn"),
-        (-6, Side.Blue, UK.Armor, "Batumi", "TR-Armor", "Turkish 1st Armored Bde Tank Bn"),         // H < 0: nach dem Kriegseintritt (Setup.Join)
+        (-6, Side.Blue, UK.Armor, "Batumi", "TR-Armor", "Turkish 1st Armored Bde Tank Bn"),         // H < 0: after joining the war (Setup.Join)
         (-18, Side.Blue, UK.Mech, "Batumi", "TR-Mech", "Turkish 14th Mech Bde 1st Bn"),
         (-30, Side.Blue, UK.Art, "Batumi", "TR-Art", "Turkish 14th Mech Bde Artillery Bn"),
         (-8, Side.Red, UK.Armor, "Vladikavkaz", "RU-Armor", "4th Guards Tank Div Tank Bn"),
@@ -792,7 +721,7 @@ static class Scenario
     public static Unit NewUnit(World w, Side s, UK k, int ax, string role, Node n, string tpl, string name)
     {
         var u = new Unit { Id = w.NewId(), Side = s, Kind = k, Axis = ax, Role = role, Node = n.Id, Template = tpl, Name = name, Veh = Templates[tpl].Length, Exp = s == Side.Red ? 0.55 : 0.5, Dig = role == "front" ? 0.3 : 0, X = n.X, Z = n.Z };
-        u.Order = role == "reserve" ? "Reserve" : "Halten";
+        u.Order = role == "reserve" ? "reserve" : "hold";
         w.Units.Add(u);
         return u;
     }
@@ -803,17 +732,17 @@ static class Scenario
         {
             var n = Town(w, at);
             var f = w.S.Held.Length > 0 && role == "front" && ax >= 0 ? Sim.Front(w, w.Axes[ax]) : null;
-            if (n.Owner != s)                                               // Ort schon verloren (Startlage): Front-Verbände an die neue Front, sonst nächster eigener Ort
+            if (n.Owner != s)                                               // place already lost (opening position): front units to the new front, otherwise nearest own place
                 n = f is { } fb ? w.Nodes[s == Side.Red ? fb.R : fb.B] : w.Nodes.Where(m => m.Owner == s).MinBy(m => Geo.Dist(m.X, m.Z, n.X, n.Z))!;
-            else if (f is { } fr && s == Side.Red && k != UK.Art) n = w.Nodes[fr.R];   // Angreifer ist schon vorgerückt
+            else if (f is { } fr && s == Side.Red && k != UK.Art) n = w.Nodes[fr.R];   // the attacker has already advanced
             NewUnit(w, s, k, ax, role, n, tpl, name);
         }
     }
 
     static void BuildAir(World w) { foreach (var d in w.S.Sqns) AddSqn(w, d); }
 
-    /// Schwierigkeit wie die Kampagnenoptionen in BMS, bezogen auf den Gegner des Spielers: Staffelstärke, Bodenstärke (über 100 %: die eigenen
-    /// Verbände sind schwächer, mehr als voll geht nicht), Flugabwehr (unter 100 %: weniger Stellungen, darüber: mehr Flugkörper), Pilotenkönnen, Nachschub.
+    /// Difficulty like the campaign options in BMS, relative to the player's enemy: squadron strength, ground strength (above 100 %: own
+    /// units are weaker, more than full is not possible), air defence (below 100 %: fewer sites, above: more missiles), pilot skill, supply.
     public static void Difficulty(World w, int air, int ground, int sam, int skill, int supply)
     {
         var e = w.Player.Enemy();
@@ -841,9 +770,9 @@ static class Scenario
     static void AddSqn(World w, (Side S, string Country, string Type, string Name, int Base, int N, string Roles) d)
     {
         var (s, country, type, name, baseId, n, roles) = d;
-        var b = s == Side.Blue && (type == "FA-18C_hornet" || type.StartsWith("F-14")) && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv ? cv   // Marine auf den Träger
+        var b = s == Side.Blue && (type == "FA-18C_hornet" || type.StartsWith("F-14")) && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv ? cv   // navy goes on the carrier
             : w.Base(baseId) ?? Home(w, s, type, roles);
-        if (b.Side != s) b = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0).MinBy(o => Geo.Dist(o.X, o.Z, b.X, b.Z)) ?? b;   // Platz schon verloren (Startlage)
+        if (b.Side != s) b = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0).MinBy(o => Geo.Dist(o.X, o.Z, b.X, b.Z)) ?? b;   // place already lost (opening position)
         var q = new Sqn { Id = w.NewId(), Side = s, Country = country, Type = type, Name = name, Base = b.Id, Ac = n, Size = n, Roles = roles.Split(','), Cs = s == Side.Blue ? 1 + w.Sqns.Count(x => x.Side == Side.Blue) : 0 };
         for (int i = 0; i < n + 2; i++)
         {
@@ -852,13 +781,13 @@ static class Scenario
         w.Sqns.Add(q);
     }
 
-    /// Platz für eine Staffel ohne Vorgabe (beim Start hinzugefügt): bei einer eigenen Staffel gleicher Art mit gemeinsamer Rolle, sonst der Platz mit den wenigsten Staffeln.
+    /// Place for a squadron with no given one (added at the start): at an own squadron of the same type with a shared role, otherwise the place with the fewest squadrons.
     static Obj Home(World w, Side s, string type, string roles) =>
         w.Sqns.Where(q => q.Side == s && Air.Helo(q.Type) == Air.Helo(type) && q.Roles.Intersect(roles.Split(',')).Any())
             .Select(q => w.Objs.FirstOrDefault(o => o.Id == q.Base)).FirstOrDefault(o => o is { BaseId: > 0 } && o.Side == s)
         ?? w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0).MinBy(o => w.Sqns.Count(q => q.Base == o.Id))!;
 
-    /// Staffel aus dem Startdialog: bekannte (I) behalten Platz und Land, ein neues Muster fliegt seine üblichen Rollen, neue Staffeln suchen sich einen Platz.
+    /// Squadron from the start dialog: known ones (I) keep place and land, a new pattern flies its usual roles, new squadrons look for a place.
     public static (Side, string, string, string, int, int, string) Sqn(Setup set, System.Text.Json.Nodes.JsonNode x)
     {
         var s = (string?)x["Side"] == "Red" ? Side.Red : Side.Blue;
@@ -871,7 +800,7 @@ static class Scenario
         return (s, o.Country, type, name, o.Base, Math.Clamp((int?)x["N"] ?? 8, 1, 24), o.Type == type || pf.Roles == "" ? o.Roles : pf.Roles);
     }
 
-    /// Neue Staffel trifft ein: auf ihrem Platz, wenn er noch eigen und benutzbar ist, sonst auf dem eigenen Platz mit den meisten Staffeln
+    /// New squadron arrives: on its own place if it is still own and usable, otherwise on the own place with the most squadrons
     public static void Arrive(World w, (int H, Side S, string Country, string Type, string Name, int Base, int N, string Roles) a)
     {
         var b = w.Base(a.Base) is { } b0 && b0.Side == a.S && b0.Health > 0.3 ? b0
@@ -879,24 +808,24 @@ static class Scenario
         if (b == null) return;
         int n = a.S != w.Player ? Math.Max(2, (int)Math.Round(a.N * w.AirPct / 100.0)) : a.N;
         AddSqn(w, (a.S, a.Country, a.Type, a.Name, b.BaseId, n, a.Roles));
-        w.Log(a.S, "luft", $"Reinforcements: {a.Name} ({n} {a.Type}) arrives at {w.Base(w.Sqns[^1].Base)?.Name ?? b.Name} and joins the air war.", b.X, b.Z);
+        w.Log(a.S, "air", $"Reinforcements: {a.Name} ({n} {a.Type}) arrives at {w.Base(w.Sqns[^1].Base)?.Name ?? b.Name} and joins the air war.", b.X, b.Z);
     }
 
-    // Startlage Kaukasus (am Ende: braucht die Felder oben)
+    // opening position Caucasus (at the end: needs the fields above)
     public static readonly Setup Caucasus = new()
     {
-        Id = "kaukasus", Map = "Caucasus", Name = "Caucasus", Cv = (41.85, 40.95),           // Träger: Schwarzes Meer westlich Batumi
+        Id = "caucasus", Map = "Caucasus", Name = "Caucasus", Cv = (41.85, 40.95),           // carrier: Black Sea west of Batumi
         Text = "Red (Russia, Abkhazia, South Ossetia) attacks Georgia, NATO supports Blue. Five axes, supply by rail, road and sea.",
         BlueText = "Blue – Georgia + NATO", RedText = "Red – Russia",
         Start = "War in the Caucasus: Russian forces attack from Abkhazia and South Ossetia. NATO supports Georgia from the air.",
         RedC = "Russia", BlueC = "Georgia", BlueSite = "USA", RedIds = [0, 18, 19], BlueIds = [2, 16, 3],
-        BullBlue = new(-284583, 685030), BullRed = new(-165163, 460902),      // Kutaissi bzw. Sotschi
+        BullBlue = new(-284583, 685030), BullRed = new(-165163, 460902),      // Kutaisi and Sochi respectively
         Owner = CaucasusOwner, InWar = (x, z) => x > -400000 && x < 20000 && z > 420000 && z < 965000,
         BlueBases = [22, 23, 24, 25, 29, 30, 31],
         Axes = AxesDef, Passes = Passes, Snow = [("Kazbegi", "Pasanauri"), ("Alagir", "Java")], SnowText = "Jvari Pass and Roki Tunnel", Rail = RailLines,
-        Sea = [(Side.Blue, -300000, 470000, ""), (Side.Red, -170000, 360000, "")],    // Blau über das offene Schwarze Meer, Rot von Noworossijsk/Krim
-        Gates = [(Side.Red, "Mineral'nye Vody", 250, 350), (Side.Red, "Golovinka", 150, 250), (Side.Blue, "Rustavi", 300, 450)],   // Bahn: Rot aus Rostow und Tuapse, Blau aus Aserbaidschan
-        Cargo = port => port.Name.Contains("Batumi") ? (250, 550) : (400, 400),   // Batumi hat das Ölterminal
+        Sea = [(Side.Blue, -300000, 470000, ""), (Side.Red, -170000, 360000, "")],    // Blue over the open Black Sea, Red from Novorossiysk/Crimea
+        Gates = [(Side.Red, "Mineral'nye Vody", 250, 350), (Side.Red, "Golovinka", 150, 250), (Side.Blue, "Rustavi", 300, 450)],   // rail: Red from Rostov and Tuapse, Blue from Azerbaijan
+        Cargo = port => port.Name.Contains("Batumi") ? (250, 550) : (400, 400),   // Batumi has the oil terminal
         Oob = Oob, Objs = ObjDef, Bridges = Bridges, Sqns = Squadrons, Decoys = Decoys, Reinf = Reinforcements,
         AirReinf = [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", 29, 10, "CAP,Sweep,Escort"), (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", 26, 12, "Strike,Interdiction,OCA,BAI"),
                     (60, Side.Blue, "USA", "F-16C_50", "555th FS Triple Nickel", 31, 12, "SEAD,Strike,CAP,BAI,CAS"), (72, Side.Red, "Russia", "Su-27", "790th Fighter Aviation Regiment", 15, 12, "CAP,Sweep,Escort"),
@@ -909,10 +838,10 @@ static class Scenario
         RedNames = RedNames, BlueNames = UsNames, BlueFirst = UsFirst, HostNames = GeoNames, Temp = 12,
     };
 
-    // Weitere Startlagen wie in BMS: Gegenangriff nach den ersten Verlusten, eigene Offensive
+    // further opening positions as in BMS: counterattack after the first losses, own offensive
     static readonly Setup CaucasusCounter = Caucasus with
     {
-        Id = "kaukasus-counter", Name = "Caucasus: Counterstrike",
+        Id = "caucasus-counter", Name = "Caucasus: Counterstrike",
         Text = "Day three: Russia holds Zugdidi, Anaklia, Senaki and Gori. Georgia and NATO strike back before the line hardens.",
         Start = "Counterstrike in the Caucasus: Russian forces stand at Senaki and Gori. NATO air power must stop them and open the way back.",
         Held = [("Zugdidi", Side.Red), ("Anaklia", Side.Red), ("Senaki", Side.Red), ("Gori", Side.Red)],
@@ -921,7 +850,7 @@ static class Scenario
     };
     static readonly Setup CaucasusOffensive = Caucasus with
     {
-        Id = "kaukasus-offensive", Name = "Caucasus: Liberation",
+        Id = "caucasus-offensive", Name = "Caucasus: Liberation",
         Text = "Blue attacks: Georgia and NATO move to retake Abkhazia and South Ossetia. Russian reserves are days away.",
         Start = "Operation Liberation: Georgian and NATO forces cross into Abkhazia and South Ossetia.",
         Axes = [.. AxesDef.Select(a => a with { Push = Side.Blue })],

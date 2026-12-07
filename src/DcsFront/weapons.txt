@@ -1,5 +1,5 @@
-# Waffennamen für die Bestückung je Station: CLSID;Name;Anzahl. Erzeugt aus den Beladungen von F/A-18C, F-14B, F-15E, Su-25T
-# (Kommentare in den DCS-Dateien + Abgleich der Beladungsnamen). Unbekannte CLSIDs zeigt die Kampagne lesbar gemacht an.
+# Weapon names for the stores per station: CLSID;Name;Count. Generated from the payloads of F/A-18C, F-14B, F-15E, Su-25T
+# (comments in the DCS files + matching of the payload names). Unknown CLSIDs are shown readable by the campaign.
 <CLEAN>;;0
 CATM-9M;CATM-9M;1
 LAU-115_2*LAU-127_AIM-120C;AIM-120C;2

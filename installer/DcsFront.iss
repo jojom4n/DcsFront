@@ -1,6 +1,6 @@
-; DcsFront Installer (Inno Setup 6). Bauen: installer\build.cmd -> dist\DcsFront-Setup.exe
-; Keine Adminrechte, keine Änderung an DCS. Spielstand (%LOCALAPPDATA%\DcsFront) bleibt beim Deinstallieren.
-; Namen von DCS-Kampagne/Warclock auf DcsFront umbenannt (Ordner, exe, AppId): eigene Installation, alte Spielstände (%LOCALAPPDATA%\DCS-Kampagne) werden nicht übernommen.
+; DcsFront installer (Inno Setup 6). Build: installer\build.cmd -> dist\DcsFront-Setup.exe
+; No admin rights, no change to DCS. Save game (%LOCALAPPDATA%\DcsFront) survives uninstall.
+; Own installation (folder, exe, AppId): saves of older installations are not taken over.
 #define Src ".."
 #define AppVer GetStringFileInfo(Src + "\tmp\sc\DcsFront.exe", "ProductVersion")
 
@@ -48,27 +48,22 @@ Source: "{#Src}\installer\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ign
 Source: "{#Src}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [INI]
-; Wahl der optionalen Teile – die App liest sie ({app}\options.ini)
+; selection of the optional parts – the app reads them ({app}\options.ini)
 Filename: "{app}\options.ini"; Section: "Options"; Key: "Splash"; String: "1"; Tasks: splash; Flags: uninsdeletesection
 Filename: "{app}\options.ini"; Section: "Options"; Key: "Splash"; String: "0"; Tasks: not splash; Flags: uninsdeletesection
 
 [Icons]
 Name: "{group}\DcsFront"; Filename: "{app}\DcsFront.exe"; WorkingDir: "{app}"; Flags: runminimized
-Name: "{group}\Campaign missions (folder)"; Filename: "{code:SavedGames}\Missions\Kampagne"
+Name: "{group}\Campaign missions (folder)"; Filename: "{code:SavedGames}\Missions\Campaign"
 Name: "{group}\Readme"; Filename: "{app}\README.txt"
 Name: "{group}\Uninstall DcsFront"; Filename: "{uninstallexe}"
 
 [InstallDelete]
-; Startmenü-Ordner vor dem Namen DcsFront
+; start menu folder before the name DcsFront
 Type: filesandordirs; Name: "{userprograms}\DcsFront"
-; deutsche Einträge älterer Versionen
-Type: files; Name: "{app}\LIESMICH.txt"
-Type: files; Name: "{group}\Kampagnen-Missionen (Ordner).lnk"
-Type: files; Name: "{group}\Liesmich.lnk"
-Type: files; Name: "{group}\DcsFront deinstallieren.lnk"
 
 [Dirs]
-Name: "{code:SavedGames}\Missions\Kampagne"; Flags: uninsneveruninstall
+Name: "{code:SavedGames}\Missions\Campaign"; Flags: uninsneveruninstall
 
 [Run]
 Filename: "{app}\DcsFront.exe"; WorkingDir: "{app}"; Description: "Start DcsFront now"; Flags: postinstall nowait skipifsilent runminimized
@@ -76,7 +71,7 @@ Filename: "{app}\DcsFront.exe"; WorkingDir: "{app}"; Description: "Start DcsFron
 [Code]
 var Saved: String;
 
-{ Saved Games\DCS (bzw. DCS.openbeta, falls nur das existiert) – wie DcsFront.exe }
+{ Saved Games\DCS (or DCS.openbeta, if only that one exists) – same as DcsFront.exe }
 function SavedGames(Param: String): String;
 var Base: String;
 begin

@@ -3,7 +3,9 @@
 
 ## Unreleased
 
-Renamed from Warclock to **DcsFront**. Everything follows the new name: program and installer (`DcsFront.exe`, `DcsFront-Setup.exe`), data folder `%LOCALAPPDATA%\DcsFront`, mission folder `Saved Games\DCS\Missions\DcsFront`, saves `dcsfront.json`, the hook `mod\DcsFrontHook.lua`, the log tag `DCSFRONT|` and the environment variable `DCSFRONT_DEV`. Old installations and their saves under `%LOCALAPPDATA%\DCS-Kampagne` are not taken over – start a new campaign.
+Renamed from Warclock to **DcsFront**. Everything follows the new name: program and installer (`DcsFront.exe`, `DcsFront-Setup.exe`), data folder `%LOCALAPPDATA%\DcsFront`, mission folder `Saved Games\DCS\Missions\Campaign`, saves `dcsfront.json`, the hook `mod\DcsFrontHook.lua`, the log tag `DCSFRONT|` and the environment variable `DCSFRONT_DEV`. It is a separate installation: saves of older releases under a different data folder are not taken over – start a new campaign.
+
+**English throughout.** Comments, console output, the browser UI, the kneeboard and the DCS mission script are now English; the German originals are gone (no back-conversion of old saves). What this renames in saved games and on disk: scenario ids (`caucasus`, `caucasus-counter`, `caucasus-offensive`), kneeboard sheets (`Campaign-0-Situation.png` … `Campaign-5-Target.png`), the F/A-18C cartridge (`DTC/Campaign.dtc`), the mission folder (`Saved Games\DCS\Missions\Campaign`), start types (`cold`, `hot`, `runway`, `air start`) and the self-test suite keywords (`carrier`, `supply`).
 
 Our own work on top of Warclock (all on `develop`):
 
@@ -24,7 +26,7 @@ Our own work on top of Warclock (all on `develop`):
 
 ## 0.9.0 – 2026-10-09
 
-First public release (previously developed as "DCS-Kampagne").
+First public release.
 
 - Real-time dynamic campaign: Caucasus and three Persian Gulf scenarios
 - AI air tasking orders for both sides, ground war along several axes, logistics by road, rail and sea, war economy

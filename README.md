@@ -14,7 +14,7 @@ The campaign engine, the mission generator and the whole design are theirs; see 
 - **A living war.** A campaign clock (1× … 1024×) drives both sides: air tasking orders, ground offensives along several axes, convoys, trains, freighters, depots and a war economy that can be bombed out.
 - **Both sides plan.** CAP, sweep, escort, SEAD/DEAD, jammers, OCA, strike, CAS, BAI, interdiction, anti-ship, recon, CSAR, transport, AWACS and tankers, plus Iranian missile and drone salvos. Packages are assembled automatically, or you build your own.
 - **Fly any flight with a cockpit.** A five-step planner (tasking → route plan → weapons → cartridge → start) like BMS. Join flights that are already airborne with an air start.
-- **Missions generated for you.** DcsFront writes the `.miz` to `Saved Games\DCS\Missions\DcsFront`, tracks the sortie through `dcs.log` and feeds kills, losses and damage back into the campaign.
+- **Missions generated for you.** DcsFront writes the `.miz` to `Saved Games\DCS\Missions\Campaign`, tracks the sortie through `dcs.log` and feeds kills, losses and damage back into the campaign.
 - **Fog of war.** Radars, recon and intel decide what you see. Pre-war intel, decoys and stale contacts included.
 - **Your order of battle.** Choose which aircraft each nation flies when you start a campaign, including F-14A / F-14B / F-14B(U), carriers (Supercarrier or Stennis) and the start time of the war.
 - **Multiplayer.** Other players plan their own flights in their browser over the network; the optional server hook locks slots and loads the next mission by itself.
@@ -66,7 +66,7 @@ Saves live in `%LOCALAPPDATA%\DcsFront\saves` and survive uninstall and updates.
 1. Main menu (☰) → **New campaign**: theater, side, fog of war, aircraft per nation, carrier, start time.
 2. Let the clock run (space bar). Watch the ATO fill up.
 3. Open **Flight** (key 3), pick a flight and walk through the five steps to **Start**.
-4. Start DCS, load the mission from `Missions\DcsFront`, fly, land, quit – the debriefing appears in DcsFront.
+4. Start DCS, load the mission from `Missions\Campaign`, fly, land, quit – the debriefing appears in DcsFront.
 
 The full manual is in [installer/README.txt](installer/README.txt) (also installed next to the program).
 

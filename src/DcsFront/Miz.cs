@@ -9,19 +9,19 @@ using System.Text.Json.Nodes;
 
 namespace DcsFront;
 
-/// Missionsgenerator: übernommener Flug + alles Relevante entlang seiner Route als .miz (Format des Missionseditors, version 20).
-/// Namen für den Rückkanal (Bridge): Flug "F{id} Rufname", Maschine "F{id}-n", Verband "U{id}-n", Stellung "O{id}-n-r|l|x"
-/// (Radar/Starter/sonst), Gebäude "O{id}-k/Anzahl", Konvoi "C{id}-k/Anzahl", abgestellte Flugzeuge "Q{staffel}-k".
+/// Mission generator: the taken-over flight + everything relevant along its route as a .miz (mission editor format, version 20).
+/// Names for the return channel (Bridge): flight "F{id} Callsign", aircraft "F{id}-n", unit "U{id}-n", site "O{id}-n-r|l|x"
+/// (radar/launcher/other), building "O{id}-k/number", convoy "C{id}-k/number", parked aircraft "Q{squadron}-k".
 static class Miz
 {
-    public static string Dir => Program.Dev != null ? Path.Combine(Program.Dev, "Missions") : Path.Combine(Program.SavedGames, "Missions", "Kampagne");
+    public static string Dir => Program.Dev != null ? Path.Combine(Program.Dev, "Missions") : Path.Combine(Program.SavedGames, "Missions", "Campaign");
 
-    // Bubble um den Spieler (Kalibrierknöpfe): Fahrplanfenster h, Luft 100 NM, Boden 40 NM, Obergrenze aktiver Einheiten (Leistungstest in DCS)
+    // bubble around the player (calibration buttons): schedule window h, air 100 NM, ground 40 NM, cap on active units (performance test in DCS)
     const int Window = 8;
     const double AirR = 185200, MidR = 111120, HeloR = 55560, GroundR = 55560;   // 100 / 60 / 30 / 30 NM
-    static readonly int[] MaxGround = [150, 300, 500], MaxAir = [24, 40, 64];    // gleichzeitig in DCS je Leistung (World.Perf): Fahrzeuge/Schiffe, KI-Maschinen
+    static readonly int[] MaxGround = [150, 300, 500], MaxAir = [24, 40, 64];    // simultaneously in DCS per performance level (World.Perf): vehicles/ships, AI aircraft
 
-    // Sprit (kg, voll intern), Düppel, Fackeln
+    // fuel (kg, full internal), chaff, flares
     public static readonly Dictionary<string, (double Fuel, int Chaff, int Flare)> Tanks = new()
     {
         ["FA-18C_hornet"] = (4900, 60, 60), ["F-14B"] = (7348, 140, 60), ["F-15ESE"] = (10245, 120, 60), ["F-16C_50"] = (3249, 60, 60),
@@ -37,39 +37,39 @@ static class Miz
         ["SA342M"] = (416, 0, 0), ["SA342L"] = (416, 0, 0), ["SA342Mistral"] = (416, 0, 0), ["SA342Minigun"] = (416, 0, 0), ["OH58D"] = (334, 0, 0), ["CH-47Fbl1"] = (3891, 120, 120),
         ["L-39ZA"] = (980, 0, 0), ["L-39C"] = (980, 0, 0), ["C-101CC"] = (1796, 0, 0), ["C-101EB"] = (1796, 0, 0), ["MB-339A"] = (626, 0, 0), ["MB-339APAN"] = (626, 0, 0), ["F-86F Sabre"] = (1282, 0, 0), ["MiG-15bis"] = (1172, 0, 0), ["MiG-19P"] = (1800, 0, 0), ["F-4E"] = (5510, 120, 60), ["MiG-29A"] = (3376, 30, 30), ["MiG-29G"] = (3376, 30, 30), ["A-10A"] = (5029, 240, 120), ["J-11A"] = (9400, 96, 96), ["F-5E-3"] = (2046, 30, 15), ["Mirage 2000-5"] = (3160, 112, 16),
     };
-    /// DCS-Länder-Ids (Scripts\Database\db_countries.lua)
+    /// DCS country ids (Scripts\Database\db_countries.lua)
     static readonly Dictionary<string, int> Countries = new() { ["Russia"] = 0, ["USA"] = 2, ["Georgia"] = 16, ["Iran"] = 34, ["Oman"] = 73, ["United Arab Emirates"] = 74, ["Syria"] = 47, ["Israel"] = 15, ["Turkey"] = 3, ["Jordan"] = 59, ["UK"] = 4 };
-    /// Alle DCS-Länder-Ids (Scripts\Database\db_countries.lua): der Editor listet als Neutrale die, die in keiner Koalition stehen.
+    /// All DCS country ids (Scripts\Database\db_countries.lua): the editor lists as neutrals those that stand in no coalition.
     static readonly int[] AllCountryIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92];
     static readonly Dictionary<string, string> TplCountry = new() { ["RU"] = "Russia", ["GE"] = "Georgia", ["IR"] = "Iran", ["AE"] = "United Arab Emirates", ["SY"] = "Syria", ["IL"] = "Israel", ["TR"] = "Turkey", ["JO"] = "Jordan" };
     public static readonly string[] Skill = ["Average", "Good", "High", "Excellent"];
     static readonly string[] AwacsCs = ["Overlord", "Magic", "Wizard", "Focus", "Darkstar"], TankerCs = ["Texaco", "Arco", "Shell"];
     static readonly HashSet<string> Warehouse = [".Ammunition depot", "Warehouse", "Tank", "Tank 2", "Tank 3"];
-    static readonly int[] PlaneSpots = [68, 72, 100, 104], HeloSpots = [40, 104];      // Term_Type: Shelter, Flugzeug, offen; Hubschrauber, offen
+    static readonly int[] PlaneSpots = [68, 72, 100, 104], HeloSpots = [40, 104];      // Term_Type: shelter, aircraft, open; helicopter, open
     static string Cat(string type) => Air.Helo(type) ? "helicopter" : "plane";
-    static double Above(string type) => Air.Helo(type) ? 100 : 500;          // Erscheinen in der Luft: über dem Gelände
+    static double Above(string type) => Air.Helo(type) ? 100 : 500;          // appearing in the air: above the terrain
 
     internal sealed class Ctx(World w, Flight f, DateTime t0)
     {
         public readonly World W = w;
-        public Flight F = f;                                                // Spielerflug, an dem gerade gebaut wird (Mehrspieler: einer nach dem anderen)
-        public List<Flight> Mine = [f];                                     // alle Spielerflüge der Mission
+        public Flight F = f;                                                // player flight currently being built (multiplayer: one after the other)
+        public List<Flight> Mine = [f];                                     // all player flights of the mission
         public readonly DateTime T0 = t0;
         public int Gid, Uid;
         public readonly List<(Side S, string Country, string Cat, Dictionary<string, object?> G)> Groups = [];
-        public readonly Dictionary<string, int> Gids = [];                 // "F12", "U5", "O7", "C9" -> groupId (Ziele für KI-Aufträge)
-        public List<(string Name, double X, double Z, double Alt, DateTime T)> Wps = [];            // Route von F wie in DCS (WP 0 = Start)
+        public readonly Dictionary<string, int> Gids = [];                 // "F12", "U5", "O7", "C9" -> groupId (targets for AI tasks)
+        public List<(string Name, double X, double Z, double Alt, DateTime T)> Wps = [];            // route of F as in DCS (WP 0 = start)
         public readonly List<string> Notes = [];
-        public List<Flight> Ai = [];                                        // KI-Flüge in der Mission
-        public readonly List<object?> Trains = [];                          // Güterzüge, die das Skript auf Gleise setzt
-        public readonly List<object?> Spawn = [];                           // Fahrplan: Gruppen, die das Skript in der Bubble um den Spieler erzeugt
-        public readonly List<object?> Smoke = [], Craters = [];             // Rauch (brennende Wracks, Depots, Kampf an der Front), Pistenkrater
+        public List<Flight> Ai = [];                                        // AI flights in the mission
+        public readonly List<object?> Trains = [];                          // freight trains the script puts on tracks
+        public readonly List<object?> Spawn = [];                           // schedule: groups the script spawns in the bubble around the player
+        public readonly List<object?> Smoke = [], Craters = [];             // smoke (burning wrecks, depots, combat at the front), runway craters
         public string? Awacs;
-        public int Cv;                                                      // unitId des Trägers (Start/Landung per linkUnit)                                               // eigenes AWACS: Lagebild per Funktext
-        public readonly Dictionary<string, List<(string T, P P)>> Elems = [];   // Zielelemente je Stellung/Anlage an ihrem Platz in der Mission (Zielblatt)
-        public readonly List<Dictionary<string, object?>> Seats = [];      // Menschen-Plätze von F (Kartusche)
+        public int Cv;                                                      // unitId of the carrier (take-off/landing via linkUnit)
+        public readonly Dictionary<string, List<(string T, P P)>> Elems = [];   // target elements per site/installation at their place in the mission (target sheet)
+        public readonly List<Dictionary<string, object?>> Seats = [];      // crew seats of F (cartridge)
         public double Sec(DateTime t) => Math.Round((t - T0).TotalSeconds);
-        /// Fahrplan-Eintrag: erscheint, sobald seine Planposition näher als r am Spieler ist (dep = Ziel, das mit erscheint).
+        /// schedule entry: appears as soon as its scheduled position is closer than r to the player (dep = target that appears with it).
         public Dictionary<string, object?> Dyn(string country, string cat, Dictionary<string, object?> g, string key, double r, string? dep = null)
         {
             var e = D(("n", g["name"]), ("k", key), ("c", Countries[country]), ("cat", cat switch { "plane" => 0, "helicopter" => 1, "ship" => 3, _ => 2 }), ("r", Math.Round(r)), ("dep", dep), ("g", g));
@@ -79,7 +79,7 @@ static class Miz
         public void Add(Side s, string country, string cat, Dictionary<string, object?> g)
         {
             if (g.GetValueOrDefault("route") is Dictionary<string, object?> r && r.GetValueOrDefault("points") is List<object?> { Count: > 0 } p && p[0] is Dictionary<string, object?> first)
-                first["ETA_locked"] = true;                                 // Missionseditor: erster Wegpunkt = Startzeit, fixiert (sonst „keine Wegpunkte mit fixierter Zeit“)
+                first["ETA_locked"] = true;                                 // mission editor: first waypoint = start time, locked (otherwise "no waypoints with a locked time")
             Groups.Add((s, country, cat, g));
         }
     }
@@ -87,31 +87,31 @@ static class Miz
     static Dictionary<string, object?> D(params (string K, object? V)[] kv) { var d = new Dictionary<string, object?>(); foreach (var (k, v) in kv) d[k] = v; return d; }
     static List<object?> L(params object?[] items) => [.. items];
 
-    /// Mission für den übernommenen Flug bauen; vorher bis zum Missionsstart vorspulen. Alte Kampagnenmissionen im Ordner werden gelöscht.
+    /// Build the mission for the taken-over flight; fast-forward to the mission start beforehand. Old campaign missions in the folder are deleted.
     public static object Fly(World w, string? dir = null)
     {
         if (w.Mission != "") throw new InvalidOperationException("A DCS mission is already running – end it first");
-        var mine = w.Flights.Where(f => f.Player && !f.Done).Take(w.Mp ? 16 : 1).ToList();      // Mehrspieler: alle gewählten Flüge in einer Mission
+        var mine = w.Flights.Where(f => f.Player && !f.Done).Take(w.Mp ? 16 : 1).ToList();      // multiplayer: all chosen flights in one mission
         if (mine.Count == 0) throw new ArgumentException("Take over a flight first");
-        var starts = mine.ToDictionary(f => f, f => f.Status == "geplant" ? Fit(f, f.Start, w.Time) : "Luft");   // zu knapp für Kaltstart: nächstschnellere Startart
-        var late = mine.Where(m => m.Status == "geplant" && starts[m] != m.Start)
-            .Select(m => $"{m.Callsign}: takeoff {m.Takeoff:HH:mm} – too late for a {En.Of(m.Start)} start, {En.Of(starts[m])} instead (move the TOT for more time).").ToList();
+        var starts = mine.ToDictionary(f => f, f => f.Status == "planned" ? Fit(f, f.Start, w.Time) : "air start");   // too tight for a cold start: next faster start type
+        var late = mine.Where(m => m.Status == "planned" && starts[m] != m.Start)
+            .Select(m => $"{m.Callsign}: takeoff {m.Takeoff:HH:mm} – too late for a {m.Start} start, {starts[m]} instead (move the TOT for more time).").ToList();
         DateTime T(Flight f) => StartAt(f, starts[f], w.Time);
-        var t0 = mine.Min(T);                                             // Mission beginnt mit dem frühesten Flug
+        var t0 = mine.Min(T);                                             // the mission begins with the earliest flight
         if (t0 < w.Time) t0 = w.Time;
         t0 = t0.AddTicks(-(t0.Ticks % TimeSpan.TicksPerMinute));
-        foreach (var m in mine) m.InDcs = true;                           // beim Vorspulen nicht abstrakt weiterfliegen
+        foreach (var m in mine) m.InDcs = true;                           // when fast-forwarding, do not keep flying abstractly
         try { Sim.Advance(w, t0); } finally { foreach (var m in mine) m.InDcs = false; }
         foreach (var m in mine)
         {
-            if (m.Done || m.Status == "gestrichen") throw new ArgumentException($"{m.Callsign} has been cancelled in the meantime: " + m.Result);
-            if (starts[m] == "Luft" && T(m) > t0.AddMinutes(10)) starts[m] = "kalt";   // startet deutlich später: wartet am Platz
-            if (m.Status == "geplant" && !Air.Launch(w, m)) throw new ArgumentException($"{m.Callsign} cannot launch: " + m.Result);
+            if (m.Done || m.Status == "cancelled") throw new ArgumentException($"{m.Callsign} has been cancelled in the meantime: " + m.Result);
+            if (starts[m] == "air start" && T(m) > t0.AddMinutes(10)) starts[m] = "cold";   // starts clearly later: waits at the place
+            if (m.Status == "planned" && !Air.Launch(w, m)) throw new ArgumentException($"{m.Callsign} cannot launch: " + m.Result);
         }
         var f = mine[0];
 
-        // Fahrplan für 8 h: KI-Flüge, die der Spielerroute auf Luft-Bubble-Weite nahekommen, Bodentruppen/Stellungen/Konvois im Umkreis.
-        // Das Missionsskript erzeugt sie erst in der Bubble um den Spieler (DCS meldet SPAWN/OUT); bis dahin rechnet die Kampagne sie abstrakt.
+        // schedule for 8 h: AI flights that come near the player route at air-bubble distance, ground troops/sites/convoy in the area.
+        // The mission script spawns them only in the bubble around the player (DCS reports SPAWN/OUT); until then the campaign computes them abstractly.
         var x = new Ctx(w, f, t0) { Mine = mine };
         x.Notes.AddRange(late);
         var lines = mine.Select(m => m.Route.Select(r => new P(r.X, r.Z)).ToList()).ToList();
@@ -123,7 +123,7 @@ static class Miz
                 if (t >= c.Takeoff && t <= c.Land) { var a = Air.PosAt(c, t); foreach (var o in mine) { var b = Air.PosAt(o, t); m = Math.Min(m, Geo.Dist(a.X, a.Z, b.X, b.Z)); } }
             return m;
         }
-        var ai = w.Flights.Where(c => !mine.Contains(c) && !c.Done && c.Status != "gestrichen" && c.Land > t0.AddMinutes(10) && c.Takeoff < end)
+        var ai = w.Flights.Where(c => !mine.Contains(c) && !c.Done && c.Status != "cancelled" && c.Land > t0.AddMinutes(10) && c.Takeoff < end)
             .Select(c => (c, d: Near(c))).Select(t => (t.c, t.d, p: mine.Any(m => m.Pkg == t.c.Pkg) ? 0 : t.c.Side == f.Side && t.c.Task is "AWACS" or "Tanker" ? 1
                 : t.c.Side != f.Side && t.c.Task is "CAP" or "Sweep" or "Escort" && t.d < AirR ? 2 : t.d < AirR ? 3 : 9))
             .Where(t => t.p < 9).OrderBy(t => t.p).ThenBy(t => t.d).Take(80).Select(t => t.c).ToList();
@@ -140,7 +140,7 @@ static class Miz
         foreach (var m in mine) x.Gids[$"F{m.Id}"] = ++x.Gid;
         Carrier(x);
         var pages = new List<Page>();
-        foreach (var m in mine)                                           // je Spielerflug: Gruppe, Briefing, Kniebrett, Kartusche
+        foreach (var m in mine)                                           // per player flight: group, briefing, kneeboard, cartridge
         {
             x.F = m; x.Wps = []; x.Seats.Clear();
             var (hb, st) = Player(x, starts[m]);
@@ -148,7 +148,7 @@ static class Miz
             string? dn = null, dtc = null;
             if (DtcTypes.Contains(m.Type))
             {
-                dn = pages.Any(o => o.DtcName != null) ? $"Kampagne-F{m.Id}" : "Kampagne";       // ponytail: further flights with a cartridge get their own name, not yet proven in DCS
+                dn = pages.Any(o => o.DtcName != null) ? $"Campaign-F{m.Id}" : "Campaign";       // ponytail: further flights with a cartridge get their own name, not yet proven in DCS
                 if (Dtc(x, dn) is { } dj)
                 {
                     dtc = dj;
@@ -165,14 +165,14 @@ static class Miz
         foreach (var o in objs) Buildings(x, o);
         foreach (var o in parked) Parked(x, o);
 
-        // Spuren des Krieges: Wracks (bleiben liegen), Rauch, Pistenkrater auf beschädigten Plätzen (nicht am eigenen Startplatz)
+        // traces of the war: wrecks (stay where they are), smoke, runway craters on damaged places (not at your own start place)
         int wi = 0;
         foreach (var k in w.Wrecks.Where(k => Dist(k.X, k.Z) < GroundR && !k.Type.Contains("manpad")).TakeLast(50))
             x.Add(k.Side, k.Side == Side.Red ? w.S.RedC : w.S.BlueC, "static", Static(x, $"W{++wi}", k.Type, StaticCat(k.Type), new P(k.X, k.Z), k.Hdg * Math.PI / 180, true, false));
         foreach (var k in w.Wrecks.Where(k => k.T > t0.AddHours(-3) && Dist(k.X, k.Z) < GroundR).TakeLast(8)) x.Smoke.Add(D(("x", Math.Round(k.X)), ("z", Math.Round(k.Z)), ("p", 1)));
         foreach (var o in w.Objs.Where(o => o.Kind is OK.Depot or OK.Factory or OK.Port && o.Health < 0.5 && Dist(o.X, o.Z) < GroundR).Take(4))
             x.Smoke.Add(D(("x", Math.Round(o.X)), ("z", Math.Round(o.Z)), ("p", o.Health < 0.25 ? 3 : 6)));
-        foreach (var a in w.Axes.Where(a => a.Op == "Angriff"))
+        foreach (var a in w.Axes.Where(a => a.Op == "attack"))
             if (Sim.Front(w, a) is var (rf, bf))
                 foreach (var n in new[] { w.Nodes[rf], w.Nodes[bf] }.Where(n => Dist(n.X, n.Z) < GroundR)) x.Smoke.Add(D(("x", Math.Round(n.X + 800)), ("z", Math.Round(n.Z)), ("p", 7)));
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Airbase && o.BaseId > 0 && o.P("Runway") < 0.7 && !pages.Any(pg => pg.Home.Id == o.BaseId) && Dist(o.X, o.Z) < GroundR + 50000))
@@ -181,44 +181,44 @@ static class Miz
             int n = Math.Min(5, (int)Math.Ceiling((0.7 - o.P("Runway")) * 8));
             for (int i = 0; i < n; i++) { var p = Geo.Move(new P(b.X, b.Z), b.RwyHdg, (i - (n - 1) / 2.0) * 300); x.Craters.Add(D(("x", Math.Round(p.X)), ("z", Math.Round(p.Z)))); }
         }
-        x.Awacs = w.Flights.FirstOrDefault(c => c.Side == f.Side && c.Task == "AWACS" && !c.Done && c.Status != "gestrichen" && c.Land > t0)?.Callsign;
+        x.Awacs = w.Flights.FirstOrDefault(c => c.Side == f.Side && c.Task == "AWACS" && !c.Done && c.Status != "cancelled" && c.Land > t0)?.Callsign;
 
         var token = Guid.NewGuid().ToString("N")[..10];
         dir ??= Dir;
         Directory.CreateDirectory(dir);
-        foreach (var old in Directory.GetFiles(dir, "*.miz")) File.Delete(old);      // nur die aktuelle Kampagnenmission behalten
-        var path = Path.Combine(dir, $"Kampagne {t0:yyyy-MM-dd HHmm} {f.Callsign}{(mine.Count > 1 ? $" +{mine.Count - 1}" : "")}.miz");
+        foreach (var old in Directory.GetFiles(dir, "*.miz")) File.Delete(old);      // keep only the current campaign mission
+        var path = Path.Combine(dir, $"Campaign {t0:yyyy-MM-dd HHmm} {f.Callsign}{(mine.Count > 1 ? $" +{mine.Count - 1}" : "")}.miz");
         WriteMiz(x, token, path, pages);
 
-        foreach (var m in mine) m.InDcs = true;                           // Fahrplan-Gruppen erst mit SPAWN aus DCS
+        foreach (var m in mine) m.InDcs = true;                           // schedule groups only once SPAWN comes from DCS
         foreach (var o in objs) o.InDcs = true;
         (w.MissionGids, w.MissionGid, w.MissionUid, w.MissionSeq, w.MissionMsg) = (x.Gids, x.Gid, x.Uid, 0, t0);
         Cmds(true);
         w.Mission = token; w.MissionStart = t0; w.MissionLive = false; w.MissionFile = path; w.Speed = 0;
         w.DcsNotes.Clear(); w.Debrief.Clear(); w.Sorties.Clear();
-        foreach (var pf in w.Flights.Where(x => mine.Any(m => m.Pkg == x.Pkg)))   // Nachbesprechung: Zustand der Ziele der Spielerpakete vorher
+        foreach (var pf in w.Flights.Where(x => mine.Any(m => m.Pkg == x.Pkg)))   // debrief: state of the targets of the player packages beforehand
             w.DcsNotes.Add($"tgt:F{pf.Id}={(Air.TgtState(w, pf) ?? -1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
         foreach (var c in mine.Concat(ai)) for (int n = 1; n <= c.Pilots.Count; n++) w.DcsNotes.Add($"pilot:F{c.Id}-{n}={c.Pilots[n - 1]}");
-        foreach (var pg in pages.Where(pg => pg.Start == "Luft")) for (int n = 1; n <= pg.F.Alive; n++) w.DcsNotes.Add($"takeoff:F{pg.F.Id}-{n}");
-        if (w.Mp) Cmd("load.miz", path);                                  // Mehrspieler: der Hook lädt die Mission auf dem laufenden Server
+        foreach (var pg in pages.Where(pg => pg.Start == "air start")) for (int n = 1; n <= pg.F.Alive; n++) w.DcsNotes.Add($"takeoff:F{pg.F.Id}-{n}");
+        if (w.Mp) Cmd("load.miz", path);                                  // multiplayer: the hook loads the mission onto the running server
         w.Log(w.Player, "dcs", $"DCS mission created: {Path.GetFileName(path)} – start {t0:HH:mm}{(mine.Count > 1 ? $", {mine.Count} player flights" : "")}, schedule {Window} h: {ai.Count} flights, {units.Count} units, {sites.Count} sites, {convoys.Count} transports. Load it in DCS and fly.");
         return new { File = path, Start = t0, x.Notes, Flights = ai.Count, Units = units.Count, Sites = sites.Count };
     }
 
-    /// Missionsbeginn für einen Flug je Startart
+    /// Mission start for a flight per start type
     static DateTime StartAt(Flight f, string start, DateTime now) => start switch
     {
-        "kalt" => f.Takeoff.AddMinutes(-25), "heiß" => f.Takeoff.AddMinutes(-10), "Startbahn" => f.Takeoff.AddMinutes(-2),
-        _ => f.Status == "geplant" ? f.Takeoff.AddMinutes(8) : now,
+        "cold" => f.Takeoff.AddMinutes(-25), "hot" => f.Takeoff.AddMinutes(-10), "runway" => f.Takeoff.AddMinutes(-2),
+        _ => f.Status == "planned" ? f.Takeoff.AddMinutes(8) : now,
     };
 
-    /// Startart, für die die Zeit bis zum Start noch reicht (kalt 25 min, heiß 10, Startbahn 2), sonst die nächstschnellere
+    /// Start type for which the time to start still suffices (cold 25 min, hot 10, runway 2), otherwise the next faster one
     public static string Fit(Flight f, string start, DateTime now) =>
-        new[] { "kalt", "heiß", "Startbahn", "Luft" }.SkipWhile(s => s != start).FirstOrDefault(s => s == "Luft" || StartAt(f, s, now) >= now) ?? "Luft";
+        new[] { "cold", "hot", "runway", "air start" }.SkipWhile(s => s != start).FirstOrDefault(s => s == "air start" || StartAt(f, s, now) >= now) ?? "air start";
 
     record Page(Flight F, Base Home, string Start, string Brief, string Task, List<string> Card, List<string> Data, List<string> Lineup, byte[] Map, string? DtcName, string? Dtc);
 
-    /// Fahrplan-Gruppen bauen. Gruppen-Ids vorab, denn Begleitschutz und Angriff verweisen darauf.
+    /// Build schedule groups. Group ids in advance, because escort and attack refer to them.
     static void Build(Ctx x, List<Flight> ai, List<Unit> units, List<Obj> sites, List<Convoy> convoys)
     {
         foreach (var k in ai.Select(c => $"F{c.Id}").Concat(units.Select(u => $"U{u.Id}")).Concat(sites.Select(o => $"O{o.Id}")).Concat(convoys.Select(c => $"C{c.Id}")))
@@ -229,9 +229,9 @@ static class Miz
         foreach (var c in convoys) Convoy(x, c);
     }
 
-    // ---------- Live-Befehle (Hook) ----------
-    // Die App legt Lua-Befehle in %TEMP%\DcsFront-Cmd ab, der Hook Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua führt sie im Missionsskript aus
-    // (DCSFRONT.cmd). Ohne Hook bleibt es beim Fahrplan aus der .miz; nach 5 min ohne Quittung (CMD) legt die App nichts mehr ab.
+    // ---------- live commands (hook) ----------
+    // The app drops Lua commands in %TEMP%\DcsFront-Cmd, the hook Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua executes them in the mission script
+    // (DCSFRONT.cmd). Without the hook it stays at the schedule from the .miz; after 5 min without acknowledgement (CMD) the app no longer drops anything.
 
     public static string CmdDir = Program.Dev != null ? Path.Combine(Program.Dev, "Cmd") : Path.Combine(Path.GetTempPath(), "DcsFront-Cmd");
     public static void Cmds(bool clear)
@@ -239,7 +239,7 @@ static class Miz
         Directory.CreateDirectory(CmdDir);
         if (clear) foreach (var f in Directory.GetFiles(CmdDir)) File.Delete(f);
     }
-    /// Befehl an den Hook: name.lua läuft im Missionsskript, load.miz enthält den Pfad der Mission, die der Server laden soll.
+    /// Command to the hook: name.lua runs in the mission script, load.miz contains the path of the mission the server should load.
     public static void Cmd(string name, string code)
     {
         Cmds(false);
@@ -248,7 +248,7 @@ static class Miz
         File.Move(file + ".tmp", file, true);
     }
 
-    /// Jede Minute (T aus DCS): neue Flüge, Verbände, Stellungen und Transporte nahe dem Spieler nachschieben, erledigte entfernen.
+    /// Every minute (T from DCS): push in new flights, units, sites and transports near the player, remove finished ones.
     public static void Sync(World w)
     {
         var mine = w.Flights.Where(f => f.Player && f.InDcs).ToList();
@@ -259,7 +259,7 @@ static class Miz
         foreach (var (k, v) in w.MissionGids) x.Gids[k] = v;
         bool New(string k) => !x.Gids.ContainsKey(k);
         double Me(double px, double pz) => mine.Min(m => Geo.Dist(px, pz, m.X, m.Z));
-        var ai = w.Flights.Where(c => !c.Done && c.Status != "gestrichen" && New($"F{c.Id}") && c.Takeoff < w.Time.AddHours(1) && c.Land > w.Time.AddMinutes(10)
+        var ai = w.Flights.Where(c => !c.Done && c.Status != "cancelled" && New($"F{c.Id}") && c.Takeoff < w.Time.AddHours(1) && c.Land > w.Time.AddMinutes(10)
             && c.Route.Any(r => Me(r.X, r.Z) < AirR + 50000)).ToList();
         var units = w.Units.Where(u => New($"U{u.Id}") && Me(u.X, u.Z) < GroundR + 25000).ToList();
         var sites = w.Objs.Where(o => o.Kind is OK.Sam or OK.Ewr or OK.Tel && o.Health > 0.3 && New($"O{o.Id}") && Me(o.X, o.Z) < GroundR + 25000 + (o.Kind == OK.Sam ? o.Range : 0)).ToList();
@@ -270,14 +270,14 @@ static class Miz
             if (x.Spawn.Cast<Dictionary<string, object?>>().FirstOrDefault(e => Equals(e["n"], t["g"])) is { } e) e["train"] = t;
         bool Gone(string k) => int.Parse(k[1..]) is var id && k[0] switch
         {
-            'F' => w.Flights.FirstOrDefault(f => f.Id == id) is not { Done: false } f || f.Status == "gestrichen",
+            'F' => w.Flights.FirstOrDefault(f => f.Id == id) is not { Done: false } f || f.Status == "cancelled",
             'U' => !w.Units.Any(u => u.Id == id),
-            'L' => false,                                               // Stützpunkt: bleibt bis Missionsende
+            'L' => false,                                               // base: stays until the end of the mission
             'O' => w.Objs.FirstOrDefault(o => o.Id == id) is not { Health: >= 0.3 },
             _ => !w.Convoys.Any(c => c.Id == id),
         };
         var del = w.MissionGids.Keys.Where(k => !mine.Any(m => k == $"F{m.Id}") && !w.DcsNotes.Contains("del:" + k) && Gone(k)).ToList();
-        var msg = w.Events.Where(e => e.T > w.MissionMsg && (e.Side == pf.Side || e.Side == Side.None) && e.Kind is "front" or "logistik" or "lage")   // Lage im Funk
+        var msg = w.Events.Where(e => e.T > w.MissionMsg && (e.Side == pf.Side || e.Side == Side.None) && e.Kind is "front" or "supply" or "situation")   // situation on the radio
             .TakeLast(3).Select(e => (object?)$"SITREP {e.T:HH:mm}: {e.Text}").ToList();
         if (w.MissionSeq > 0 && x.Spawn.Count == 0 && del.Count == 0 && msg.Count == 0) return;
         (w.MissionGids, w.MissionGid, w.MissionUid, w.MissionMsg) = (x.Gids, x.Gid, x.Uid, w.Time);
@@ -288,7 +288,7 @@ static class Miz
         Cmd($"{w.MissionSeq:00000}.lua", code);
     }
 
-    /// Flugzeugträger mit Geleit: läuft gegen den Wind hin und her (Wind über Deck), TACAN/ICLS, Supercarrier dazu Link 4 und ACLS, Funk 127.5.
+    /// Aircraft carrier with escort: runs back and forth into the wind (wind over deck), TACAN/ICLS, supercarrier adds Link 4 and ACLS, radio 127.5.
     static void Carrier(Ctx x)
     {
         var w = x.W;
@@ -320,26 +320,26 @@ static class Miz
             x.Notes.Add($"Carrier {name}: TACAN {ch}X {cs}, ICLS 11{(sc ? ", Link 4 336.0, ACLS" : "")}, radio 127.5 AM, heading {hdg:000}° into the wind.");
     }
 
-    // ---------- Flüge ----------
+    // ---------- flights ----------
 
     static Base BaseAt(World w, double px, double pz) => w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0 && Geo.Dist(o.X, o.Z, px, pz) < 5000) is { } cv
-        ? new Base(-1, cv.Name, cv.X, cv.Z, 20, w.Wx.WindDir, "") : w.Th.Bases.MinBy(b => Geo.Dist(b.X, b.Z, px, pz))!;   // Id -1 = Träger
+        ? new Base(-1, cv.Name, cv.X, cv.Z, 20, w.Wx.WindDir, "") : w.Th.Bases.MinBy(b => Geo.Dist(b.X, b.Z, px, pz))!;   // id -1 = carrier
     static string DcsTask(string t) => t switch
     {
         "CAP" => "CAP", "Sweep" => "Fighter Sweep", "Escort" => "Escort", "CAS" => "CAS", "SEAD" or "Jammer" => "SEAD", "Recon" => "Reconnaissance", "AWACS" => "AWACS", "Tanker" => "Refueling", "OCA" => "Runway Attack", "Antiship" => "Antiship Strike", "CSAR" or "Transport" => "Transport", _ => "Ground Attack",
     };
-    // F-14A/B ohne GPS: das INS kennt nur die ersten 3 nummerierten Routenpunkte + NTP DP/IP/ST/HA + Heimatplatz
+    // F-14A/B without GPS: the INS knows only the first 3 numbered route points + NTP DP/IP/ST/HA + home base
     static readonly string[] F14Ins = ["F-14B", "F-14A-135-GR", "F-14A-135-GR-Early", "F-14A-95-GR"];
     internal static string WpName(Wp r, string type) => r.Kind switch
     {
         "push" => F14Ins.Contains(type) ? "DP" : "PUSH",
         "ip" => "IP",
-        "target" => F14Ins.Contains(type) ? "ST" : r.Name switch { "Pilot" => "PILOT", "Anflug" => "APPROACH", _ => "TARGET" },
+        "target" => F14Ins.Contains(type) ? "ST" : r.Name switch { "Pilot" => "PILOT", "Approach" => "APPROACH", _ => "TARGET" },
         "egress" => F14Ins.Contains(type) ? "HA" : "EGRESS",
         "orbit" => "STATION",
         "orbit2" => "STATION END",
         "land" => r.Name,
-        _ => r.Name,   // nav: Standardname (WP1, WP2, …)
+        _ => r.Name,   // nav: standard name (WP1, WP2, …)
     };
 
     static (Base, string) Player(Ctx x, string start)
@@ -347,7 +347,7 @@ static class Miz
         var (w, f) = (x.W, x.F);
         var b = BaseAt(w, f.Route[0].X, f.Route[0].Z);
         var spots = new List<(double X, double Z, int Num, int Type)>();
-        if (start is "kalt" or "heiß" && b.Id > 0)                         // Träger: DCS stellt aufs Deck
+        if (start is "cold" or "hot" && b.Id > 0)                         // carrier: DCS puts it on the deck
         {
             var all = w.Th.Parking.GetValueOrDefault(b.Id)?.Where(p => (Air.Helo(f.Type) ? HeloSpots : PlaneSpots).Contains(p.Type)).ToList() ?? [];
             if (all.Count >= f.Alive) { var s0 = all.MinBy(p => p.Num); spots = all.OrderBy(p => Geo.Dist(p.X, p.Z, s0.X, s0.Z)).Take(f.Alive).ToList(); }
@@ -356,8 +356,8 @@ static class Miz
         P lead;
         List<Wp> rest;
         var pts = new List<object?>();
-        var ts = start != "Luft" && StartAt(f, start, x.T0) > x.T0.AddMinutes(10) ? StartAt(f, start, x.T0) : x.T0;   // Mehrspieler: später startender Flug erscheint erst zu seiner Zeit
-        if (start == "Luft")
+        var ts = start != "air start" && StartAt(f, start, x.T0) > x.T0.AddMinutes(10) ? StartAt(f, start, x.T0) : x.T0;   // multiplayer: a flight starting later appears only at its time
+        if (start == "air start")
         {
             var pos = Air.PosAt(f, x.T0);
             rest = f.Route.Where(r => r.T > x.T0 && r.Kind != "start").ToList();
@@ -370,21 +370,21 @@ static class Miz
         else
         {
             rest = f.Route.Skip(1).ToList();
-            var (type, action) = start switch { "kalt" => ("TakeOffParking", "From Parking Area"), "heiß" => ("TakeOffParkingHot", "From Parking Area Hot"), _ => ("TakeOff", "From Runway") };
+            var (type, action) = start switch { "cold" => ("TakeOffParking", "From Parking Area"), "hot" => ("TakeOffParkingHot", "From Parking Area Hot"), _ => ("TakeOff", "From Runway") };
             lead = spots.Count > 0 ? new P(spots[0].X, spots[0].Z) : new P(b.X, b.Z);
             hdg = b.RwyHdg; alt = b.Elev; spd = 0;
             pts.Add(Pt(x, lead.X, lead.Z, b.Elev, 0, type, action, b.Name, ts, [], b.Id));
         }
-        x.Wps.Add((start == "Luft" ? "Start (air)" : b.Name, lead.X, lead.Z, alt, start == "Luft" ? x.T0 : f.Takeoff));
+        x.Wps.Add((start == "air start" ? "Start (air)" : b.Name, lead.X, lead.Z, alt, start == "air start" ? x.T0 : f.Takeoff));
         foreach (var r in rest) { pts.Add(Leg(x, r, WpName(r, f.Type), [])); x.Wps.Add((WpName(r, f.Type), r.X, r.Z, r.Alt, r.T)); }
         var units = new List<object?>();
         for (int n = 1; n <= f.Alive; n++)
         {
-            var p = start == "Luft" ? Wing(lead, hdg, n) : spots.Count >= n ? new P(spots[n - 1].X, spots[n - 1].Z) : lead;
-            bool human = w.Mp ? (f.Crew == "" ? "P" : f.Crew).ElementAtOrDefault(n - 1) == 'P' : n == 1;   // Einzelspieler: nur Maschine 1
+            var p = start == "air start" ? Wing(lead, hdg, n) : spots.Count >= n ? new P(spots[n - 1].X, spots[n - 1].Z) : lead;
+            bool human = w.Mp ? (f.Crew == "" ? "P" : f.Crew).ElementAtOrDefault(n - 1) == 'P' : n == 1;   // single player: only aircraft 1
             var u = AirUnit(x, f, n, p, alt, hdg, spd, human ? (w.Mp ? "Client" : "Player") : PilotSkill(x, f, n));
             if (spots.Count >= n) u["parking"] = spots[n - 1].Num;
-            else if (b.Id < 0 && start != "Luft") u["parking"] = u["parking_id"] = $"{n}";   // Träger: ohne Deckplatz setzt DCS die Maschine nicht hin (freie Kamera)
+            else if (b.Id < 0 && start != "air start") u["parking"] = u["parking_id"] = $"{n}";   // carrier: without a deck spot DCS does not place the aircraft (free camera)
             u["Radio"] = Radios(w, f);
             if (human) x.Seats.Add(u);
             units.Add(u);
@@ -398,7 +398,7 @@ static class Miz
     static void AiFlight(Ctx x, Flight c)
     {
         var w = x.W;
-        var sp = c.Takeoff.AddMinutes(6) > x.T0 ? c.Takeoff.AddMinutes(6) : x.T0;   // später startende Flüge erscheinen kurz nach dem Start in der Luft
+        var sp = c.Takeoff.AddMinutes(6) > x.T0 ? c.Takeoff.AddMinutes(6) : x.T0;   // flights starting later appear in the air shortly after takeoff
         var rest = c.Route.Where(r => r.T > sp && r.Kind != "start").ToList();
         if (rest.Count == 0) return;
         var pos = Air.PosAt(c, sp);
@@ -409,9 +409,9 @@ static class Miz
         var first = EnRoute(x, c, (int)((Dictionary<string, object?>)units[0]!)["unitId"]!);
         first.AddRange(Leash(c));
         var o1 = c.Route.FirstOrDefault(r => r.Kind == "orbit"); var o2 = c.Route.FirstOrDefault(r => r.Kind == "orbit2");
-        if (o1 != null && o2 != null && sp >= o1.T && sp < o2.T) first.Add(Orbit(o1.Alt, spd, (o2.T - sp).TotalSeconds));   // schon auf Station
+        if (o1 != null && o2 != null && sp >= o1.T && sp < o2.T) first.Add(Orbit(o1.Alt, spd, (o2.T - sp).TotalSeconds));   // already on station
         var attack = Attack(x, c);
-        if (attack != null && !rest.Any(r => r.Kind == "ip") && rest.Any(r => r.Kind == "target")) first.Add(attack);   // IP schon vorbei
+        if (attack != null && !rest.Any(r => r.Kind == "ip") && rest.Any(r => r.Kind == "target")) first.Add(attack);   // IP already passed
         var pts = new List<object?> { Pt(x, at.X, at.Z, alt, spd, "Turning Point", "Turning Point", "", sp, first) };
         foreach (var r in rest)
         {
@@ -424,8 +424,8 @@ static class Miz
         x.Dyn(Air.SqnOf(w, c).Country, Cat(c.Type), Group(x, c, pts, units, 0), $"F{c.Id}", Bubble(x, c), dep);
     }
 
-    /// Ab welcher Entfernung zum Spieler ein KI-Flug in DCS erscheint: feindliche Jäger (BVR, Radarbild), eigenes Paket und
-    /// AWACS/Tanker früh, Hubschrauber spät (tief, nur nah zu sehen), alle anderen mittel.
+    /// At what distance to the player an AI flight appears in DCS: enemy fighters (BVR, radar picture), own package and
+    /// AWACS/tanker early, helicopters late (low, only visible close by), all others in the middle.
     static double Bubble(Ctx x, Flight c) =>
         x.Mine.Any(m => m.Pkg == c.Pkg) || c.Side == x.F.Side && c.Task is "AWACS" or "Tanker" || c.Side != x.F.Side && c.Task is "CAP" or "Sweep" or "Escort" ? AirR
         : Air.Helo(c.Type) ? HeloR : MidR;
@@ -434,10 +434,10 @@ static class Miz
     {
         switch (c.Task)
         {
-            case "CAP": return [Engage("CAP", 75000, "Air")];                 // nicht weit von der Station weg (SAM-Schirm)
+            case "CAP": return [Engage("CAP", 75000, "Air")];                 // not far from the station (SAM umbrella)
             case "Sweep": return [Engage("CAP", 110000, "Air")];
             case "SEAD": return [Engage("SEAD", 90000, "Air Defence")];
-            case "CAS":                                                        // wartet hinter der Linie: Angriffsradius bis über die Kontaktlinie
+            case "CAS":                                                        // waits behind the line: attack radius out beyond the line of contact
                 var hold = c.Route.FirstOrDefault(r => r.Kind == "orbit");
                 double reach = hold != null && c.TargetKind == "node" && c.Target >= 0 && c.Target < x.W.Nodes.Count ? Geo.Dist(hold.X, hold.Z, x.W.Nodes[c.Target].X, x.W.Nodes[c.Target].Z) + 10000 : 0;
                 return [Engage("CAS", Math.Max(25000, reach), "Helicopters", "Ground Units", "Light armed ships")];
@@ -450,30 +450,30 @@ static class Miz
         }
     }
 
-    /// DCS-KI an die Leine: ausweichen statt abbrechen, Bingo = heim; Angreifer nur aufs Auftragsziel, ohne Luftkampf und Notabwurf; Jäger ohne Bodenziele.
+    /// Keep the DCS AI on a leash: evade instead of aborting, bingo = home; attackers only on the assigned target, without air combat and jettison; fighters without ground targets.
     static IEnumerable<Dictionary<string, object?>> Leash(Flight c)
     {
         yield return Opt(1, 2);
         yield return Opt(6, true);
         if (Air.Attack.Contains(c.Task) || c.Task == "SEAD") { yield return Opt(0, 2); yield return Opt(14, true); yield return Opt(15, true); }
         if (c.Task is "CAP" or "Sweep" or "Escort") yield return Opt(17, true);
-        if (c.Task == "Jammer") { yield return Opt(13, 3); yield return Opt(0, 3); }   // Störer: ECM immer an, nur Selbstschutz
+        if (c.Task == "Jammer") { yield return Opt(13, 3); yield return Opt(0, 3); }   // jammer: ECM always on, self-protection only
     }
-    static string Gn(Flight f) => $"F{f.Id} {f.Callsign}" + (f.Owner != "" ? $" ({f.Owner})" : "");   // Gruppenname (Mehrspieler: mit Mitspieler)
+    static string Gn(Flight f) => $"F{f.Id} {f.Callsign}" + (f.Owner != "" ? $" ({f.Owner})" : "");   // group name (multiplayer: with the player)
 
-    /// Angriffsauftrag ab IP: Gruppe in der Mission direkt, Flugplatz = Piste, sonst Bombenwurf auf den Zielpunkt.
+    /// Attack task from the IP: group directly in the mission, airfield = runway, otherwise bomb drop on the target point.
     static Dictionary<string, object?>? Attack(Ctx x, Flight c)
     {
         if (!Air.Attack.Contains(c.Task) || c.Task == "CAS" || c.Route.FirstOrDefault(r => r.Kind == "target") is not { } tgt) return null;
         if (c.TargetKind == "obj" && x.W.Objs.FirstOrDefault(o => o.Id == c.Target) is { } po && Scenario.Parts.ContainsKey(po.Kind) && !(po.Kind == OK.Airbase && po.BaseId <= 0))
         {
-            int pi = c.Part >= 0 ? c.Part : Air.AutoPart(x.W, po);                 // Zielpunkt: Piste oder die Gebäude des Teils
+            int pi = c.Part >= 0 ? c.Part : Air.AutoPart(x.W, po);                 // target point: runway or the buildings of the part
             if (po.Kind == OK.Airbase && pi == 0) return Tk("BombingRunway", Atk(("runwayId", po.BaseId)));
             var at = Spots(x, po).Where((_, i) => Scenario.PartAt(po.Kind, i) == pi).ToList();
             if (at.Count > 0) return Tk("Bombing", Atk(("x", at.Average(p => p.X)), ("y", at.Average(p => p.Z))));
         }
         var key = c.TargetKind switch { "obj" => "O", "unit" => "U", "convoy" => "C", _ => "?" } + c.Target;
-        bool decoy = c.TargetKind == "obj" && x.W.Objs.FirstOrDefault(o => o.Id == c.Target) is { Decoy: true };   // Attrappe = Statics: auf den Punkt bomben
+        bool decoy = c.TargetKind == "obj" && x.W.Objs.FirstOrDefault(o => o.Id == c.Target) is { Decoy: true };   // decoy = statics: bomb onto the point
         return !decoy && x.Gids.TryGetValue(key, out var g) ? Tk("AttackGroup", Atk(("groupId", g))) : Tk("Bombing", Atk(("x", tgt.X), ("y", tgt.Z)));
     }
 
@@ -492,7 +492,7 @@ static class Miz
         var pylons = new Dictionary<int, object?>();
         foreach (var (num, clsid) in Pylons(x.W, f)) pylons[num] = D(("CLSID", clsid));
         double rad = hdg * Math.PI / 180;
-        var k = f.Player ? x.W.KitOf(f.Type) : new Kit();                // Ausrüstung des Spielers gilt für seine ganze Rotte
+        var k = f.Player ? x.W.KitOf(f.Type) : new Kit();                // the player's equipment applies to his whole flight
         var u = D(("unitId", ++x.Uid), ("name", $"F{f.Id}-{n}"), ("type", f.Type), ("skill", skill), ("x", p.X), ("y", p.Z), ("alt", Math.Round(alt)), ("alt_type", "BARO"),
             ("speed", spd), ("heading", rad), ("psi", -rad), ("onboard_num", $"{(f.Id * 10 + n) % 1000:000}"), ("hardpoint_racks", true), ("callsign", Callsign(f, n)),
             ("payload", D(("pylons", pylons), ("fuel", Math.Round(fuel * k.Fuel / 100)), ("chaff", k.Chaff < 0 ? chaff : k.Chaff), ("flare", k.Flare < 0 ? flare : k.Flare), ("gun", k.Gun))));
@@ -500,12 +500,12 @@ static class Miz
         return u;
     }
 
-    /// Bestückung je Station: eigene (Planung) oder die der Beladung.
+    /// Stores per station: own (planning) or those of the loadout.
     public static IEnumerable<(int Num, string Clsid)> Pylons(World w, Flight f) => f.Pyl != null
         ? f.Pyl.Where(p => p.Value != "").Select(p => (p.Key, p.Value))
         : w.Th.Payloads.GetValueOrDefault(f.Type)?.FirstOrDefault(l => l.Name == f.Load)?.Pylons ?? [];
 
-    /// Düppel, Fackeln, Kanone für Kniebrett und Oberfläche
+    /// chaff, flares, cannon for kneeboard and surface
     public static string Ammo(World w, Flight f)
     {
         var (_, chaff, flare) = Tanks.GetValueOrDefault(f.Type, (5000, 60, 60)); var k = w.KitOf(f.Type);
@@ -525,8 +525,8 @@ static class Miz
     public record Chan(double F, string N, bool Own);
     public static Base Home(World w, Flight f) => BaseAt(w, f.Route[0].X, f.Route[0].Z);
 
-    /// Funkplan eines Geräts (1, 2), Kanal 1–20: Flug, Paket, AWACS, Texaco, Shell, eigene Plätze (Heimat zuerst), Rest frei, 20 = Guard.
-    /// Eigene Kanäle des Spielers (Kit.Comm) ersetzen die Vorgabe.
+    /// radio plan of a device (1, 2), channel 1-20: flight, package, AWACS, Texaco, Shell, own places (home first), rest free, 20 = Guard.
+    /// The player's own channels (Kit.Comm) replace the default.
     public static List<Chan> Comm(World w, Flight f, int radio)
     {
         var home = Home(w, f);
@@ -534,7 +534,7 @@ static class Miz
         var ch = new List<Chan> { new(f.Freq, "Flight", false), new(core.Freq, "Package", false), new(251.0, "AWACS", false), new(270.0, "Texaco", false), new(271.0, "Shell", false) };
         if (JtacOf(w, f) is { } jt) ch.Add(new(JtacF, "JTAC " + jt.Cs, false));
         ch.AddRange(w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side).OrderBy(o => o.BaseId == home.Id ? -1 : Geo.Dist(o.X, o.Z, home.X, home.Z))
-            .Select(o => o.BaseId < 0 ? new Chan(127.5, o.Name, false) : new Chan(w.Th.Uhf.GetValueOrDefault(o.BaseId), w.Th.Bases.First(b => b.Id == o.BaseId).Name, false)).Where(c => c.F > 0));   // Träger: 127.5 AM
+            .Select(o => o.BaseId < 0 ? new Chan(127.5, o.Name, false) : new Chan(w.Th.Uhf.GetValueOrDefault(o.BaseId), w.Th.Bases.First(b => b.Id == o.BaseId).Name, false)).Where(c => c.F > 0));   // carrier: 127.5 AM
         for (int i = ch.Count; i < 19; i++) ch.Add(new(305.0 + i, "spare", false));
         ch = [.. ch.Take(19), new(243.0, "Guard", false)];
         var own = w.KitOf(f.Type).Comm;
@@ -556,13 +556,13 @@ static class Miz
         return r;
     }
 
-    /// TACAN der eigenen Plätze (Kartusche: Heimatplatz, falls nichts eigenes eingestellt)
+    /// TACAN of the own places (cartridge: home base, if nothing own is set)
     public static string TacanOf(World w, Flight f) => w.KitOf(f.Type).Tacan is { Length: > 0 } t ? t
         : Scenario.Carriers.Values.FirstOrDefault(c => c.Name == Home(w, f).Name) is { Name: not null } cv ? $"{cv.Tacan}X {cv.Cs}" : w.Th.Map.Tacans.GetValueOrDefault(Home(w, f).Name, "");
 
-    // ---------- F/A-18C-Kartusche (DTC): Funk, Bedrohungsringe (MEZ), Frontlinie (FLOT) ----------
+    // ---------- F/A-18C cartridge (DTC): radio, threat rings (MEZ), front line (FLOT) ----------
 
-    static readonly Dictionary<string, (string Text, string Code)> MezTypes = new()     // threat_type = Code, text = Name (MEZ_THRTS_defs.lua)
+    static readonly Dictionary<string, (string Text, string Code)> MezTypes = new()     // threat_type = code, text = name (MEZ_THRTS_defs.lua)
     {
         ["SA-2"] = ("SAM SA-2 'Guideline'", "2"), ["SA-3"] = ("SAM SA-3 'Goa'", "3"), ["SA-5"] = ("SAM SA-5 'Gammon'", "5"), ["SA-6"] = ("SAM SA-6 'Gainful'", "6"),
         ["SA-8"] = ("SAM SA-8 'Gecko'", "8"), ["SA-10"] = ("SAM SA-10 'Grumble'", "10"), ["SA-11"] = ("SAM SA-11 'Gadfly'", "11"), ["SA-13"] = ("SAM SA-13 'Gopher'", "13"),
@@ -586,21 +586,21 @@ static class Miz
         ["SA-13"] = 15, ["SA-15"] = 17, ["SA-19"] = 20, ["Hawk"] = 24, ["Patriot"] = 43, ["NASAMS"] = 2,
     };
 
-    /// Kartuschenname (Datei im DTC-Ordner, Eintrag in unit.DTC)
-    public static string DtcName() => "Kampagne";
+    /// cartridge name (file in the DTC folder, entry in unit.DTC)
+    public static string DtcName() => "Campaign";
 
-    /// Zulu-Versatz der Karte in Stunden: DCS-Missionszeit ist Ortszeit, Kartuschenzeiten sind Zulu (me_managerDTC.lua, FA-18C-Guide p.123).
-    /// Feste Zeit ohne DST: Kaukasus +4 (seit 2004), Golf +4 (Gulf Standard Time), Syrien +3 (seit 10/2022). Unbekannt = 0 + Note.
+    /// Zulu offset of the map in hours: DCS mission time is local time, cartridge times are Zulu (me_managerDTC.lua, FA-18C-Guide p.123).
+    /// Fixed time without DST: Caucasus +4 (since 2004), Gulf +4 (Gulf Standard Time), Syria +3 (since 10/2022). Unknown = 0 + note.
     static readonly Dictionary<string, int> DtcUtc = new() { ["Caucasus"] = 4, ["PersianGulf"] = 4, ["Syria"] = 3 };
 
     public static readonly string[] CmdsProgs = ["MAN_1", "MAN_2", "MAN_3", "MAN_4", "MAN_5", "MAN_6"];
-    /// ALE-47-Programme (F/A-18C): eigene, sonst Standard. Je Programm Düppel, Wiederholungen, Intervall s, Fackeln.
+    /// ALE-47 programmes (F/A-18C): own, otherwise standard. Per programme chaff, repetitions, interval s, flares.
     public static Dictionary<string, double[]> Cmds(World w)
     {
         var own = w.KitOf("FA-18C_hornet").Cmds;
         return CmdsProgs.ToDictionary(p => p, p => own.TryGetValue(p, out var v) ? v : [1.0, 1, 1, 1]);
     }
-    /// Höhenwarnung Baro/Radar (ft): eigene, sonst Standard
+    /// altitude warning baro/radar (ft): own, otherwise standard
     public static (int Baro, int Rdr) AltWarn(World w)
     {
         var k = w.KitOf("FA-18C_hornet");
@@ -645,7 +645,7 @@ static class Miz
         int off = DtcOff(x);
         int Eta(DateTime t) => DtcEta(x, t, off);
         var cut = new List<string>();
-        JsonObject Channel(double freq, string chName)                  // < 88 MHz = FM (Modulation 1), sonst AM; Name max. 5 Zeichen
+        JsonObject Channel(double freq, string chName)                  // < 88 MHz = FM (modulation 1), otherwise AM; name max. 5 characters
         {
             if (chName.Length > 5) { if (!cut.Contains(chName)) cut.Add(chName); chName = chName[..5]; }
             return new JsonObject { ["frequency"] = freq, ["modulation"] = freq < 88 ? 1 : 0, ["name"] = chName };
@@ -658,17 +658,17 @@ static class Miz
             t["Channel_G"] = Channel(243.0, "GUARD"); t["Channel_M"] = Channel(305.0, "MAN"); t["Channel_C"] = Channel(30.0, "CUE"); t["Channel_S"] = Channel(156.05, "MAR");
             return t;
         }
-        // WYPT: WP 0 = Start/Aufstieg (Maschine ist dort), Editor-Limit 59; alle Punkte auf Route 1, ETA in Zulu
+        // WYPT: WP 0 = start/climb (aircraft is there), editor limit 59; all points on route 1, ETA in Zulu
         var wps = x.Wps.Skip(1).Take(59).ToList();
         if (x.Wps.Count - 1 > 59) x.Notes.Add("DTC: more than 59 waypoints – only the first 59 in the cartridge");
-        double spd = Air.PerfOf(f.Type).Spd * 3.6;                      // km/h, DTC-Einheit
+        double spd = Air.PerfOf(f.Type).Spd * 3.6;                      // km/h, DTC unit
         var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
         var lw = f.Route.LastOrDefault(r => r.Kind == "land");
         var pts = new JsonArray(); var route = new JsonObject();
         for (int i = 0; i < wps.Count; i++)
         {
             var (nm, px, pz, alt, t) = wps[i];
-            var a = Math.Round(Math.Clamp(alt, -609.6, 7620));          // WYPT_NAV.lua: -2000 bis 25000 ft
+            var a = Math.Round(Math.Clamp(alt, -609.6, 7620));          // WYPT_NAV.lua: -2000 to 25000 ft
             pts.Add(new JsonObject
             {
                 ["wypt_num"] = i + 1, ["id"] = $"STPT{i + 1}", ["text_note"] = "", ["note"] = nm,
@@ -688,7 +688,7 @@ static class Miz
         var tacan = new JsonObject { ["Mode"] = 1, ["Channel"] = 1, ["ChannelMode"] = 1, ["OnOff"] = false };
         if (System.Text.RegularExpressions.Regex.Match(TacanOf(w, f), @"^(\d+)([XY])$") is { Success: true } tc)
             tacan = new JsonObject { ["Mode"] = 1, ["Channel"] = int.Parse(tc.Groups[1].Value), ["ChannelMode"] = tc.Groups[2].Value == "X" ? 1 : 2, ["OnOff"] = true };
-        int home = 59;                                                  // Heim-WP: Landepunkt, sonst 59 (inaktiv)
+        int home = 59;                                                  // home waypoint: the landing point, otherwise 59 (inactive)
         if (lw != null) for (int i = 0; i < wps.Count; i++) if (wps[i].X == lw.X && wps[i].Z == lw.Z) home = i + 1;
         var (baro, rdr) = AltWarn(w);
         var wypt = new JsonObject
@@ -707,7 +707,7 @@ static class Miz
             ["terrain"] = w.Th.Map.Id,
             ["mirror_NAV_PTS"] = false,
         };
-        // TCN: TACAN-Stationen (Editor-Limit 10): Träger, Heimat- und Landeplatz, dann die nächstgelegenen der Karte
+        // TCN: TACAN stations (editor limit 10): carrier, home and landing place, then the nearest of the map
         var tcn = new JsonArray();
         void Tcn(JsonObject s) { if (tcn.Cast<JsonObject?>().All(o => (string?)o?["display_name"] != (string?)s["display_name"])) tcn.Add(s); }
         if (x.Cv > 0 && tcn.Count < 10 && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv && Scenario.Carriers.TryGetValue(cv.Sys, out var cn))
@@ -729,7 +729,7 @@ static class Miz
             .Cast<Base>().OrderBy(b => RouteDist(x, b.X, b.Z)))
         { Ground(b.Name); if (tcn.Count >= 10) break; }
         if (tcn.Count >= 10) x.Notes.Add("DTC: 10 TACAN stations – editor limit reached");
-        // SA: Bedrohungsringe + Frontlinie (wie bisher), dazu die Editor-Boilerplate-Sektionen
+        // SA: threat rings + front line (as before), plus the editor boilerplate sections
         var know = w.Intel(f.Side);
         var mez = new JsonArray();
         foreach (var o in w.Objs.Where(o => o.Side == f.Side.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"))
@@ -742,13 +742,13 @@ static class Miz
         }
         var flot = new JsonArray();
         var line = Flot(w);
-        for (int k = 0; k < 3 && k * 6 < line.Count - 1; k++)           // max. 3 Linien à 7 Punkte, aneinander anschließend
+        for (int k = 0; k < 3 && k * 6 < line.Count - 1; k++)           // max. 3 lines of 7 points, joined to each other
             flot.Add(new JsonObject
             {
                 ["id"] = $"FLOT_{k + 1}", ["num"] = k + 1, ["note"] = "",
                 ["points"] = new JsonArray(line.Skip(k * 6).Take(7).Select((p, i) => (JsonNode)new JsonObject { ["id"] = $"FLOT_{k + 1}_PT_{i + 1}", ["x"] = Math.Round(p.X), ["y"] = Math.Round(p.Z) }).ToArray()),
             });
-        JsonObject Dcltr() => new() { ["Bullseye_TDC_Info"] = true, ["Waypoint_Info"] = true, ["Compase_Rose"] = true, ["Ground_Speed"] = true,   // frische Nodes: JsonNode hat nur einen Parent
+        JsonObject Dcltr() => new() { ["Bullseye_TDC_Info"] = true, ["Waypoint_Info"] = true, ["Compase_Rose"] = true, ["Ground_Speed"] = true,   // fresh nodes: JsonNode has only one parent
             ["Countermeasure_Inventory"] = true, ["SEQ"] = true, ["CAP"] = true, ["CORR"] = true, ["FAOR"] = true, ["FLOT"] = true, ["MEZ_Names"] = true, ["MEZ_Rings"] = true };
         var sa = new JsonObject
         {
@@ -963,7 +963,7 @@ static class Miz
         var line = Flot(w);
         double FrontDist(double px, double pz) =>
             line.Count > 0 ? line.Min(p => Geo.Dist(px, pz, p.X, p.Z)) : double.MaxValue;
-        // Route ALPHA (mission 1), max 20 points; point shape as in the Points.lua default {alt, id, note, num, text, x, y}
+        // route ALPHA (mission 1), max 20 points; point shape as in the Points.lua default {alt, id, note, num, text, x, y}
         var wps = x.Wps.Skip(1).Take(20).ToList();
         if (x.Wps.Count - 1 > 20) x.Notes.Add("DTC: AH-64D: more than 20 route points – only the first 20 in the cartridge");
         var rp = new JsonArray();
@@ -1047,7 +1047,7 @@ static class Miz
     static double RouteDist(Ctx x, double px, double pz) =>
         x.Wps.Zip(x.Wps.Skip(1)).Select(s => Geo.SegDist(new P(px, pz), new P(s.First.X, s.First.Z), new P(s.Second.X, s.Second.Z))).DefaultIfEmpty(0).Min();
 
-    /// Frontlinie West→Ost: Mitten der Wege zwischen roten und blauen Orten, in 19 Streifen zusammengefasst (Median der Nord-Lage).
+    /// Front line west→east: middles of the paths between red and blue towns, grouped into 19 strips (median of the north position).
     public static List<P> Flot(World w)
     {
         var m = w.Edges.Select(e => (A: w.Nodes[e.A], B: w.Nodes[e.B])).Where(e => e.A.Owner != Side.None && e.B.Owner != Side.None && e.A.Owner != e.B.Owner)
@@ -1058,7 +1058,7 @@ static class Miz
             .Select(g => { var xs = g.Select(p => p.X).Order().ToList(); return new P(xs[xs.Count / 2], g.Average(p => p.Z)); }).ToList();
     }
 
-    // ---------- Wegpunkte und Aufträge ----------
+    // ---------- waypoints and tasks ----------
 
     static Dictionary<string, object?> Pt(Ctx x, double px, double pz, double alt, double spd, string type, string action, string name, DateTime t, List<Dictionary<string, object?>> tasks, int airdrome = 0)
     {
@@ -1067,7 +1067,7 @@ static class Miz
             ("ETA", Math.Max(0, x.Sec(t))), ("ETA_locked", false), ("name", name), ("formation_template", ""),
             ("task", D(("id", "ComboTask"), ("params", D(("tasks", tasks.Cast<object?>().ToList()))))));
         if (airdrome > 0) d["airdromeId"] = airdrome;
-        else if (airdrome < 0) { d["linkUnit"] = x.Cv; d["helipadId"] = x.Cv; }   // Träger
+        else if (airdrome < 0) { d["linkUnit"] = x.Cv; d["helipadId"] = x.Cv; }   // carrier
         return d;
     }
 
@@ -1089,7 +1089,7 @@ static class Miz
         ("stopCondition", D(("duration", Math.Max(60, Math.Round(sec)))))));
     static Dictionary<string, object?> Escort(int gid) => Tk("Escort", D(("groupId", gid), ("engagementDistMax", 60000), ("lastWptIndexFlag", false), ("lastWptIndexFlagChangeManually", true),
         ("targetTypes", L("Planes")), ("noTargetTypes", L("Helicopters")), ("pos", D(("x", -500), ("y", 0), ("z", 200)))));
-    // TACAN X, Kanal 1–63, Bodenstation-Modus (wie der Missionseditor für Tanker): 961 + Kanal MHz
+    // TACAN X, channel 1-63, ground station mode (like the mission editor for tankers): 961 + channel MHz
     static Dictionary<string, object?> Beacon(Flight c, int unitId) => Wrapped("ActivateBeacon", D(("type", 4), ("system", 4), ("AA", false), ("unitId", unitId),
         ("modeChannel", "X"), ("channel", c.Tacan), ("callsign", c.Callsign[..3].ToUpperInvariant()), ("bearing", true), ("frequency", (961.0 + c.Tacan) * 1e6)));
     static Dictionary<string, object?> Atk(params (string K, object? V)[] kv)
@@ -1099,7 +1099,7 @@ static class Miz
         return d;
     }
 
-    // ---------- Bodentruppen, Stellungen, Gebäude ----------
+    // ---------- ground troops, sites, buildings ----------
 
 
     static List<P> Spread(P c, int n, double hdg, double gap) =>
@@ -1112,12 +1112,12 @@ static class Miz
             : t.Contains(" sr") || t.Contains(" tr") || t.Contains(" str") || t.Contains("radar") || t.Contains("ewr") || t is "fps-117" or "hawk cwar" or "tor 9a331" or "snr_75v" ? "r" : "x";
     }
 
-    // ---------- JTAC and FAC(A) for CAS: named „JTAC …“ / „FACA …“ with a FAC task (callsign, frequency, laser code) ----------
+    // ---------- JTAC and FAC(A) for CAS: named "JTAC …" / "FACA …" with a FAC task (callsign, frequency, laser code) ----------
     public const double JtacF = 133.0;
     public const int Laser = 1688;
     public record Fac(string Cs, int Idx, string Faca, int FacaIdx, P Pos, P Tgt);
 
-    /// JTAC eines CAS-Flugs: 3–6 km vor dem Feind an seiner Kontaktlinie, Richtung eigene Linien, mit Sicht aufs Ziel (Höhenmodell). Rufzeichen je Achse wie im F10-Menü.
+    /// JTAC of a CAS flight: 3-6 km in front of the enemy at its line of contact, pointing to own lines, with sight of the target (height model). Callsign per axis as in the F10 menu.
     public static Fac? JtacOf(World w, Flight f)
     {
         if (f.Task != "CAS" || f.TargetKind != "node" || f.Target < 0 || f.Target >= w.Nodes.Count) return null;
@@ -1130,7 +1130,7 @@ static class Miz
         return new(Tasking.Jtacs[i], i + 1, Tasking.Jtacs[k], k + 1, spots.FirstOrDefault(p => Los(w.Th, p, tp), spots[0]), tp);
     }
 
-    /// Sicht Boden zu Boden (je 2 m darüber), Höhenmodell alle 100 m.
+    /// Ground-to-ground line of sight (2 m above each), height model every 100 m.
     public static bool Los(Theater th, P a, P b)
     {
         double ha = th.Height(a.X, a.Z) + 2, hb = th.Height(b.X, b.Z) + 2;
@@ -1153,7 +1153,7 @@ static class Miz
             List<object?> quiet() => [Wrapped("SetInvisible", D(("value", true))), Wrapped("SetImmortal", D(("value", true))), Opt(0, 4)];
             x.Add(m.Side, blue ? x.W.S.BlueSite : x.W.S.RedC, "vehicle", Vehicles(x, ++x.Gid, $"JTAC {j.Cs}", [(blue ? "Hummer" : "UAZ-469", $"JTAC {j.Cs}-1", j.Pos, Geo.Brg(j.Pos, j.Tgt))], [],
                 "Excellent", hidden, extra: [FacTask(j.Idx), .. quiet()]));
-            if (!blue) continue;                                            // ponytail: FAC(A) nur Blau (MQ-9), Rot ohne Drohne – bei Bedarf WingLoong-I
+            if (!blue) continue;                                            // ponytail: FAC(A) only Blue (MQ-9), Red without drone – if needed WingLoong-I
             var p = Geo.Move(j.Tgt, Geo.Brg(j.Tgt, j.Pos), 3000);
             double alt = Math.Max(4600, x.W.Th.Height(j.Tgt.X, j.Tgt.Z) + 3000), v = 70;
             var pt = Pt(x, p.X, p.Z, alt, v, "Turning Point", "Turning Point", "FAC(A)", x.T0,
@@ -1180,13 +1180,13 @@ static class Miz
         var path = (u.Next >= 0 ? new[] { u.Next } : []).Concat(u.Path).Take(4).Select(id => new P(w.Nodes[id].X, w.Nodes[id].Z)).ToList();
         string country = TplCountry.GetValueOrDefault(u.Template.Split('-')[0], "USA");
         var e = x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"U{u.Id}"], $"U{u.Id} {u.Name}", veh, path, Skill[Math.Clamp((int)(u.Exp * 4), 0, 3)], u.Side != w.Player), $"U{u.Id}", GroundR);
-        // Artillerie in Reichweite der feindlichen Front schießt in DCS echt (FireAtPoint, das Skript wiederholt alle paar Minuten)
+        // artillery within range of the enemy front really fires in DCS (FireAtPoint, the script repeats every few minutes)
         if (u.Kind == UK.Art && w.Nodes.Where(m => m.Owner == u.Side.Enemy() && Geo.Dist(m.X, m.Z, c.X, c.Z) < 20000).MinBy(m => Geo.Dist(m.X, m.Z, c.X, c.Z)) is { } tgt)
             e["fire"] = D(("x", Math.Round(tgt.X)), ("z", Math.Round(tgt.Z)));
     }
 
-    /// Stützpunkt der Sicherungslinie: 3 Fahrzeuge des Eigentümer-Verbands, Front zum Feind. Gruppe "L…" (keine Kampagnen-Einheit),
-    /// Fahrzeuge "U{id}-1xx": Verluste treffen den Verband wie seine eigenen Fahrzeuge.
+    /// Base of the security line: 3 vehicles of the owning unit, front toward the enemy. Group "L…" (no campaign unit),
+    /// vehicles "U{id}-1xx": losses hit the unit like its own vehicles.
     static void Post(Ctx x, Sim.Post p, int k)
     {
         var u = x.W.Units.First(u => u.Id == p.Unit);
@@ -1215,21 +1215,21 @@ static class Miz
                 k++;
                 veh.Add((t, $"O{o.Id}-{k}-{role}", p, role == "l" ? Geo.Brg(c, p) : 0));
             }
-        x.Elems[$"O{o.Id}"] = veh.Select(v => (v.T, v.P)).ToList();   // Attrappen sehen auf dem Zielblatt echt aus
+        x.Elems[$"O{o.Id}"] = veh.Select(v => (v.T, v.P)).ToList();   // decoys look real on the target sheet
         string country = o.Side == Side.Red ? x.W.S.RedC : x.W.S.BlueSite;
-        if (o.Decoy)                                                        // Attrappe: Fahrzeuge als Statics – sehen echt aus, strahlen und schießen nicht
+        if (o.Decoy)                                                        // decoy: vehicles as statics – look real, do not radiate or shoot
             foreach (var (t, n, p, h) in veh) x.Add(o.Side, country, "static", Static(x, n, t, "Air Defence", p, h, false, o.Side != x.W.Player));
         else
         {
-            var e = x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"O{o.Id}"], $"O{o.Id} {o.Name}", veh, [], "Excellent", o.Side != x.W.Player, sam: o.Kind == OK.Sam), $"O{o.Id}", o.Kind == OK.Sam ? GroundR + Math.Clamp(o.Ring > 0 ? o.Ring : o.Range, 110000, 220000) : GroundR + o.Range);   // das Einheiten-Template zeichnet seinen Ring außerhalb der Stellung; die SAM-Spawn-Bubble deckt ihn ab
+            var e = x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"O{o.Id}"], $"O{o.Id} {o.Name}", veh, [], "Excellent", o.Side != x.W.Player, sam: o.Kind == OK.Sam), $"O{o.Id}", o.Kind == OK.Sam ? GroundR + Math.Clamp(o.Ring > 0 ? o.Ring : o.Range, 110000, 220000) : GroundR + o.Range);   // the unit template draws its ring outside the site; the SAM spawn bubble covers it
             if (o.Kind != OK.Sam) return;
-            e["iads"] = Math.Round(o.Range);                               // IADS im Skript: dunkel bis Ziel in Reichweite, Netz = deckende Frühwarnradare/AWACS
+            e["iads"] = Math.Round(o.Range);                               // IADS in the script: dark until target in range, network = covering early-warning radars/AWACS
             e["net"] = x.W.Objs.Where(r => r.Side == o.Side && r.Kind == OK.Ewr && r.Health > 0.3 && Geo.Dist(r.X, r.Z, o.X, o.Z) < r.Range * 0.8).Select(r => (object?)$"O{r.Id}")
-                .Concat(x.W.Flights.Where(f => f.Side == o.Side && f.Task == "AWACS" && !f.Done && (Air.Up(f) || f.Status == "geplant" && f.Takeoff < x.T0.AddHours(2)) && f.Route.Any(p => Geo.Dist(p.X, p.Z, o.X, o.Z) < 320000)).Select(f => (object?)$"F{f.Id}")).ToList();
+                .Concat(x.W.Flights.Where(f => f.Side == o.Side && f.Task == "AWACS" && !f.Done && (Air.Up(f) || f.Status == "planned" && f.Takeoff < x.T0.AddHours(2)) && f.Route.Any(p => Geo.Dist(p.X, p.Z, o.X, o.Z) < 320000)).Select(f => (object?)$"F{f.Id}")).ToList();
         }
     }
 
-    /// Lage der Gebäude eines Ziels (Reihenfolge wie Scenario.Statics); Flugplatz: 900 m neben der Piste
+    /// Layout of the buildings of a target (order as Scenario.Statics); airfield: 900 m beside the runway
     static List<P> Spots(Ctx x, Obj o)
     {
         int n = Scenario.Statics[o.Kind].Length;
@@ -1239,7 +1239,7 @@ static class Miz
         return Enumerable.Range(0, n).Select(i => Geo.Move(c, 360.0 * i / n + 15, i == 0 ? 0 : 120)).ToList();
     }
 
-    /// Gebäude eines Ziels als Statics, je Teil so viele zerstört, wie sein Zustand sagt. Name O{id}-{i}/{n}: DEAD → Teil (Scenario.PartAt).
+    /// Buildings of a target as statics, per part as many destroyed as its state says. Name O{id}-{i}/{n}: DEAD → part (Scenario.PartAt).
     static void Buildings(Ctx x, Obj o)
     {
         var types = Scenario.Statics[o.Kind];
@@ -1269,13 +1269,13 @@ static class Miz
         double hdg = path.Count > 0 ? Geo.Brg(c, path[0]) : 0;
         var veh = Enumerable.Range(0, n).Select(i => (tpl[i % tpl.Length], $"C{cv.Id}-{i + 1}/{n}", Geo.Move(c, hdg + 180, i * 40.0), hdg)).ToList();
         x.Dyn(country, "vehicle", Vehicles(x, x.Gids[$"C{cv.Id}"], $"C{cv.Id} {(cv.Rail ? "Train" : "Convoy")}", veh, path, "Average", cv.Side != w.Player, 12), $"C{cv.Id}", GroundR);
-        // Güterzug: das Skript setzt beim Erscheinen einen echten Zug aufs nächste Gleis und entfernt dann die Lkw (klappt das nicht, bleiben die Lkw)
+        // freight train: the script puts a real train on the nearest track when it appears and then removes the trucks (if that fails, the trucks stay)
         if (cv.Rail && path.Count > 0)
             x.Trains.Add(D(("g", $"C{cv.Id} Train"), ("id", cv.Id), ("n", Math.Clamp(cv.Trucks, 2, 12)), ("c", Countries[country]),
                 ("tx", Math.Round(path[^1].X)), ("tz", Math.Round(path[^1].Z))));
     }
 
-    /// Frachter: von der aktuellen Position bis 4 km vor den Hafen (DCS-Schiffe laufen nicht an Land). Kriegsschiffe: Kiellinie, halten die Position.
+    /// Ships: from the current position to 4 km before the port (DCS ships do not run ashore). Warships: line ahead, hold position.
     static Dictionary<string, object?> Ship(Ctx x, Convoy cv)
     {
         var p = x.W.Objs.First(o => o.Id == cv.To);
@@ -1293,7 +1293,7 @@ static class Miz
             ("x", c.X), ("y", c.Z));
     }
 
-    /// Ziel-Flugplatz eines Angriffs: Maschinen der dortigen Staffeln stehen auf den Abstellplätzen.
+    /// Target airfield of an attack: aircraft of the squadrons there stand on the parking spots.
     static void Parked(Ctx x, Obj ab)
     {
         var w = x.W;
@@ -1306,7 +1306,7 @@ static class Miz
 
     static Dictionary<string, object?> Vehicles(Ctx x, int gid, string name, List<(string T, string N, P P, double H)> veh, List<P> path, string skill, bool hidden, double spd = 6, bool sam = false, List<object?>? extra = null)
     {
-        double eta = 0; var last = veh[0].P;                       // Planzeit je Punkt: das Skript setzt später erscheinende Gruppen an die Planposition
+        double eta = 0; var last = veh[0].P;                       // scheduled time per point: the script later puts groups appearing late at the scheduled position
         Dictionary<string, object?> V(P p, string action, double v)
         {
             eta += v > 0 ? Geo.Dist(last.X, last.Z, p.X, p.Z) / v : 0; last = p;
@@ -1327,7 +1327,7 @@ static class Miz
             ("x", veh[0].P.X), ("y", veh[0].P.Z));
     }
 
-    /// Kategorie eines Fahrzeugs als Static (Wrack).
+    /// Category of a vehicle as static (wreck).
     static string StaticCat(string t) =>
         t.Contains("Ural") || t.Contains("KAMAZ") || t.Contains("GAZ") || t.Contains("M 818") || t.Contains("HEMTT") ? "Unarmed"
         : t.Contains("SAU") || t.Contains("Grad") || t is "M-109" or "MLRS" ? "Artillery"
@@ -1339,9 +1339,9 @@ static class Miz
           ("route", D(("points", L(D(("action", ""), ("alt", 0), ("formation_template", ""), ("name", ""), ("speed", 0), ("type", ""), ("x", p.X), ("y", p.Z)))))),
           ("units", L(D(("unitId", ++x.Uid), ("name", name), ("type", type), ("category", cat), ("canCargo", false), ("heading", hdg), ("x", p.X), ("y", p.Z)))));
 
-    // ---------- Mission zusammensetzen ----------
+    // ---------- assemble the mission ----------
 
-    /// Splash Damage (Stevey666, Forum/User Files): liegt beim Spieler unter <Datenordner>\scripts, wird in jede Mission eingebaut. Nicht im Paket – fremdes Skript.
+    /// Splash Damage (Stevey666, forum/user files): lies with the player under <data folder>\scripts, built into every mission. Not in the package – someone else's script.
     public static string? Splash => Program.Opt("Splash") && Directory.Exists(Path.Combine(Program.Dir, "scripts"))
         ? Directory.GetFiles(Path.Combine(Program.Dir, "scripts"), "Splash_Damage*.lua").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() : null;
 
@@ -1392,7 +1392,7 @@ static class Miz
     {
         int dens = (int)Math.Round(Math.Clamp(x.Cloud, 0, 1) * 10);
         if (x.Rain) dens = Math.Max(dens, 9);
-        double to = (x.WindDir + 180) % 360;                      // DCS speichert die Richtung, in die der Wind weht
+        double to = (x.WindDir + 180) % 360;                      // DCS stores the direction the wind blows to
         return D(("atmosphere_type", 0), ("type_weather", 0), ("name", "Campaign"), ("modifiedTime", true), ("qnh", Math.Round(x.Qnh)), ("season", D(("temperature", Math.Round(x.Temp)))),
             ("clouds", D(("base", Math.Round(x.Base)), ("density", dens), ("thickness", Math.Round(200 + x.Cloud * 1800)), ("iprecptns", x.Rain ? 1 : 0))),
             ("visibility", D(("distance", Math.Min(80000, x.Vis)))), ("fog", D(("thickness", 0), ("visibility", 0))), ("enable_fog", false),
@@ -1402,7 +1402,7 @@ static class Miz
                        ("at8000", D(("dir", Math.Round((to + 30) % 360)), ("speed", Math.Round(x.Wind * 3, 1)))))));
     }
 
-    /// CLSID -> (wsType der Waffe "a,b,c,d", Waffen je Station). Der Hook schreibt die Liste einmal je DCS-Start aus der DCS-Datenbank, hier aufgehoben. null = noch nie gelaufen.
+    /// CLSID -> (wsType of the weapon "a,b,c,d", weapons per station). The hook writes the list once per DCS start from the DCS database, cancelled here. null = never ran.
     public static Dictionary<string, (string Ws, int N)>? WsMap()
     {
         string tmp = Path.Combine(Path.GetTempPath(), "DcsFront-Weapons.txt"), keep = Path.Combine(Program.Dir, "Weapons-wsType.txt");
@@ -1414,7 +1414,7 @@ static class Miz
         return m.Count > 0 ? m : null;
     }
 
-    /// Was am Boden startende Flüge der Mission je Platz mitnehmen: Stationen (CLSID -> Anzahl) und Kerosin (kg)
+    /// What ground-starting flights of the mission take per place: stations (CLSID -> number) and kerosene (kg)
     static Dictionary<int, (Dictionary<string, int> Pyl, double Fuel)> Demand(Ctx x)
     {
         var d = new Dictionary<int, (Dictionary<string, int>, double)>();
@@ -1433,8 +1433,8 @@ static class Miz
         return d;
     }
 
-    /// Platzlager wie die Kampagne: Kerosin = Bestand, Waffen = Klassenbestand je Waffe, die die Staffeln dort laden können (+ was startende Flüge mitnehmen).
-    /// Ohne Waffenliste (Hook noch nie gelaufen) oder mit unbekannter Station bleibt die Munition unbegrenzt – sonst stünden Maschinen ohne Waffen da.
+    /// Base stock like the campaign: kerosene = stock, weapons = class stock per weapon the squadrons there can load (+ what starting flights take).
+    /// Without a weapon list (hook never ran) or with an unknown station the ammunition stays unlimited – otherwise aircraft would stand there without weapons.
     public static Dictionary<string, object?> Warehouses(World w, Dictionary<int, (Dictionary<string, int> Pyl, double Fuel)> demand, Dictionary<string, (string Ws, int N)>? map)
     {
         var ap = new Dictionary<int, object?>();
@@ -1454,10 +1454,10 @@ static class Miz
                 var seen = new HashSet<string>();
                 foreach (var q in w.Sqns.Where(q => q.Base == o!.Id))
                     foreach (var (_, c) in w.Th.Payloads.GetValueOrDefault(q.Type)?.SelectMany(p => p.Pylons) ?? [])
-                        if (map!.TryGetValue(c, out var m) && seen.Add(m.Ws))      // ponytail: Klassenbestand gilt für jede Waffe der Klasse (AIM-120 und AIM-7 je voll), Rückmeldung kommt über Start/Landung
+                        if (map!.TryGetValue(c, out var m) && seen.Add(m.Ws))      // ponytail: class stock counts for every weapon of the class (AIM-120 and AIM-7 each full), feedback comes via start/landing
                         {
                             if (Air.Need(Theater.Wpn(c).Name).Keys.FirstOrDefault() is { } k) amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + (int)(start[$"{k}@{m.Ws}"] = Math.Max(0, stock.GetValueOrDefault(k)));
-                            else amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + 2 * ac;      // Tanks/Behälter: 2 je Maschine
+                            else amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + 2 * ac;      // tanks/pods: 2 per aircraft
                         }
             }
             if (o != null) w.WhStart[b.Id] = known ? start : new() { ["fuel"] = start["fuel"] };
@@ -1474,9 +1474,9 @@ static class Miz
 
     static string[] Keys => Splash == null ? ["ResKey_1", "ResKey_2"] : ["ResKey_1", "ResKey_2", "ResKey_3"];
 
-    /// Top-Level-Entries `theatre` + `options`: der Missionseditor schreibt sie in jede Mission, der MP-Server lehnt
-    /// ohne sie die Datei ab (SP ignoriert sie). Optionen = fester Minimal-Block (Kampagne = realistisch: Sprit/Waffen),
-    /// maschinenabhängige Sektionen (VR/Graphics/Sound) setzt der Editor beim ersten Speichern.
+    /// Top-level entries `theatre` + `options`: the mission editor writes them into every mission, the MP server rejects
+    /// the file without them (SP ignores them). Options = fixed minimal block (campaign = realistic: fuel/weapons),
+    /// aircraft-dependent sections (VR/Graphics/Sound) are set by the editor on the first save.
     const string Options = """
 options =
 {
@@ -1531,30 +1531,30 @@ options =
             Text("theatre", x.W.Th.Map.Id);
             Text("options", Options);
             var gone = x.W.Objs.Where(o => o.Kind == OK.Bridge && o.Health < 0.3).Select(o => (object?)D(("x", Math.Round(o.X)), ("z", Math.Round(o.Z)))).ToArray();
-            Text("l10n/DEFAULT/DcsFrontData.lua", Lua.Write("DCSFRONT", D(("token", token), ("bridges", L(gone)), ("trains", x.Trains),   // zerstörte Brücken sprengen, Züge aufs Gleis
-                    ("player", $"F{mine[0].Id}-1"), ("max", MaxGround[Math.Clamp(x.W.Perf, 0, 2)]), ("maxAir", MaxAir[Math.Clamp(x.W.Perf, 0, 2)]), ("spawn", x.Spawn),                                              // Fahrplan + Bubble
+            Text("l10n/DEFAULT/DcsFrontData.lua", Lua.Write("DCSFRONT", D(("token", token), ("bridges", L(gone)), ("trains", x.Trains),   // blow up destroyed bridges, put trains on the track
+                    ("player", $"F{mine[0].Id}-1"), ("max", MaxGround[Math.Clamp(x.W.Perf, 0, 2)]), ("maxAir", MaxAir[Math.Clamp(x.W.Perf, 0, 2)]), ("spawn", x.Spawn),                                              // schedule + bubble
                     ("side", mine[0].Side == Side.Red ? 1 : 2), ("mp", x.W.Mp),
-                    ("jam", L([.. x.W.Flights.Where(f => f.Task == "Jammer" && x.Gids.ContainsKey($"F{f.Id}")).Select(f => (object?)D(("n", Gn(f)), ("s", f.Side == Side.Red ? 1 : 2)))])),   // Störer: IADS sieht nur innerhalb Burn-through
-                    ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // Mehrspieler: KI fliegt verlassene Maschinen heim
+                    ("jam", L([.. x.W.Flights.Where(f => f.Task == "Jammer" && x.Gids.ContainsKey($"F{f.Id}")).Select(f => (object?)D(("n", Gn(f)), ("s", f.Side == Side.Red ? 1 : 2)))])),   // jammers: IADS only sees within burn-through
+                    ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // multiplayer: AI flies abandoned aircraft home
                     ("awacs", x.Awacs), ("smoke", x.Smoke), ("craters", x.Craters),
-                    ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // Platzlager zum Rückmelden
+                    ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // base stock for reporting back
             Put("l10n/DEFAULT/DcsFront.lua", File.ReadAllBytes(script));
-            if (x.W.Report.Count > 0) Put("KNEEBOARD/IMAGES/Kampagne-0-Lage.png", TextPage(x.W.Report));
-            for (int i = 0; i < pages.Count; i++)                                // mehrere Flüge: Seiten mit Rufnamen, alle sehen alle
+            if (x.W.Report.Count > 0) Put("KNEEBOARD/IMAGES/Campaign-0-Situation.png", TextPage(x.W.Report));
+            for (int i = 0; i < pages.Count; i++)                                // several flights: pages with callsigns, all see all
             {
-                var pre = pages.Count == 1 ? "Kampagne" : $"Kampagne-{i + 1} {pages[i].F.Callsign}";
-                Put($"KNEEBOARD/IMAGES/{pre}-1-Auftrag.png", TextPage(pages[i].Card));
-                Put($"KNEEBOARD/IMAGES/{pre}-2-Karte.png", pages[i].Map);
-                Put($"KNEEBOARD/IMAGES/{pre}-3-Daten.png", TextPage(pages[i].Data));
+                var pre = pages.Count == 1 ? "Campaign" : $"Campaign-{i + 1} {pages[i].F.Callsign}";
+                Put($"KNEEBOARD/IMAGES/{pre}-1-Mission.png", TextPage(pages[i].Card));
+                Put($"KNEEBOARD/IMAGES/{pre}-2-Map.png", pages[i].Map);
+                Put($"KNEEBOARD/IMAGES/{pre}-3-Data.png", TextPage(pages[i].Data));
                 Put($"KNEEBOARD/IMAGES/{pre}-4-Lineup.png", TextPage(pages[i].Lineup));
-                if (TargetPage(x, pages[i].F) is { } tp) Put($"KNEEBOARD/IMAGES/{pre}-5-Ziel.png", tp);
-                if (pages[i].Dtc != null) Text($"DTC/{pages[i].DtcName}.dtc", pages[i].Dtc!);   // Kartusche wie vom Missionseditor (unit.DTC verweist darauf)
+                if (TargetPage(x, pages[i].F) is { } tp) Put($"KNEEBOARD/IMAGES/{pre}-5-Target.png", tp);
+                if (pages[i].Dtc != null) Text($"DTC/{pages[i].DtcName}.dtc", pages[i].Dtc!);   // cartridge as from the mission editor (unit.DTC refers to it)
             }
         }
         File.Move(tmp, path, true);
     }
 
-    // ---------- Briefing und Kniebrett ----------
+    // ---------- briefing and kneeboard ----------
 
     static (string Brief, string Task, List<string> Card, List<string> Data, List<string> Lineup) Brief(Ctx x, string start, Base home)
     {
@@ -1565,7 +1565,7 @@ options =
         var b = new List<string> { $"{w.Name} campaign, {x.T0:dd.MM.yyyy HH:mm}", "", "SITUATION" };
         foreach (var ax in w.Axes)
             b.Add(Sim.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
-        b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "logistik" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
+        b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "supply" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
         b.Add("");
         b.Add("TASKING");
         foreach (var m in x.Mine) { b.Add((x.Mine.Count > 1 ? m.Callsign + ": " : "") + (w.Pkgs.FirstOrDefault(p => p.Id == m.Pkg)?.Name ?? m.Task)); b.Add(m.Why); }
@@ -1579,7 +1579,7 @@ options =
             $"{f.Callsign} – {f.Task} – {f.Alive}× {f.Type}",
             $"Package: {pkg?.Name ?? "-"}",
             $"Target:  {(pkg?.Name.Split(' ', 5).Last() ?? "-")}",
-            $"Takeoff {f.Takeoff:HH:mm} ({En.Of(start)}) {home.Name}   TOT {f.Tot:HH:mm}   Land {f.Land:HH:mm}",
+            $"Takeoff {f.Takeoff:HH:mm} ({start}) {home.Name}   TOT {f.Tot:HH:mm}   Land {f.Land:HH:mm}",
             $"Load:    {(f.Load == "" ? "-" : f.Load)}",
             $"Chaff / flares / gun: {Ammo(w, f)}{(TacanOf(w, f) is { Length: > 0 } tcn ? "   TACAN " + tcn : "")}",
             $"AWACS: {(awacs.Any() ? string.Join(", ", awacs) : "none scheduled")}",
@@ -1601,7 +1601,7 @@ options =
         c.Add("");
         c.Add("Results are reported back to the campaign automatically.");
 
-        // Datenkarte (BMS): Steuerpunkte mit Kurs, Distanz, Höhe, Grundgeschwindigkeit, Zeit, Koordinaten
+        // navigation card (BMS): control points with course, distance, height, groundspeed, time, coordinates
         var d = new List<string> { $"DATA CARD – {f.Callsign} ({f.Alive}× {f.Type})", "", "STPT Name          HDG  DIST  ALT ft  GS kt  TIME   Coordinates" };
         double total = 0;
         for (int i = 0; i < x.Wps.Count; i++)
@@ -1629,7 +1629,7 @@ options =
         d.Add($"Takeoff {f.Takeoff:HH:mm} · TOT {f.Tot:HH:mm} · land {f.Land:HH:mm} at {home.Name}");
         d.Add($"Weather: wind {wx.WindDir:000}°/{wx.Wind / Geo.Kt:0} kt · QNH {wx.Qnh / 25.4:0.00} inHg / {wx.Qnh * 1.33322:0} hPa");
 
-        // Lineup (BMS): alle Flüge des Pakets und die Unterstützung
+        // lineup (BMS): all flights of the package and the support
         var l = new List<string> { $"LINEUP – {pkg?.Name ?? f.Callsign}", $"TOT {f.Tot:HH:mm}", "", "Callsign          A/C              Task      TOT    Freq    Load" };
         foreach (var o in mates.Append(f).OrderBy(o => o.Tot).ThenBy(o => o.Task))
             l.Add($"{Cut(o.Callsign + (o == f ? " ◄" : ""), 16),-16}  {o.Alive}× {Cut(o.Type, 13),-13}  {o.Task,-8}  {o.Tot:HH:mm}  {o.Freq,6:0.0}  {Cut(o.Load == "" ? "-" : o.Load, 18)}");
@@ -1647,7 +1647,7 @@ options =
     static string Cut(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
     static DateTime OrbitEndOf(Flight f) => f.Route.LastOrDefault(r => r.Kind == "orbit2")?.T ?? f.Land;
 
-    /// Zielblatt (wie die BMS-Zielfotos): Skizze der Zielelemente an ihren Plätzen in der Mission, Anflug vom IP, DMPI-Liste mit Koordinaten.
+    /// Target sheet (like the BMS target photos): sketch of the target elements at their places in the mission, approach from the IP, DMPI list with coordinates.
     static byte[]? TargetPage(Ctx x, Flight f)
     {
         var w = x.W;
@@ -1746,12 +1746,12 @@ options =
         return Png(bmp);
     }
 
-    /// Lagekarte (Norden oben): Relief, Orte nach Besitzer, bekannte Flugabwehr, Route mit Wegpunktnummern.
+    /// Situation map (north up): relief, towns by owner, known air defence, route with waypoint numbers.
     static byte[] MapPage(Ctx x)
     {
         var th = x.W.Th;
         double cx = (x.Wps.Min(p => p.X) + x.Wps.Max(p => p.X)) / 2, cz = (x.Wps.Min(p => p.Z) + x.Wps.Max(p => p.Z)) / 2;
-        double s = Math.Min(728 / (x.Wps.Max(p => p.Z) - x.Wps.Min(p => p.Z) + 60000), 984 / (x.Wps.Max(p => p.X) - x.Wps.Min(p => p.X) + 60000));   // Pixel je Meter
+        double s = Math.Min(728 / (x.Wps.Max(p => p.Z) - x.Wps.Min(p => p.Z) + 60000), 984 / (x.Wps.Max(p => p.X) - x.Wps.Min(p => p.X) + 60000));   // pixels per metre
         double x1 = cx + 512 / s, z0 = cz - 384 / s;
         PointF S(double px, double pz) => new((float)((pz - z0) * s), (float)((x1 - px) * s));
         using var bmp = new Bitmap(768, 1024);
@@ -1760,8 +1760,8 @@ options =
         g.InterpolationMode = InterpolationMode.Bilinear;
         using (var relief = new Bitmap(new MemoryStream(th.Relief)))
         {
-            double k = s * th.HCell, sx = (z0 - th.HZ0) / th.HCell, sy = (th.HX0 - x1) / th.HCell;   // Kartenpixel je Reliefpixel, Ausschnitt im Relief
-            double ax = Math.Max(0, sx), ay = Math.Max(0, sy), bx = Math.Min(th.HW, sx + 768 / k), by = Math.Min(th.HH, sy + 1024 / k);   // nur was das Relief hat
+            double k = s * th.HCell, sx = (z0 - th.HZ0) / th.HCell, sy = (th.HX0 - x1) / th.HCell;   // map pixels per relief pixel, cut-out in the relief
+            double ax = Math.Max(0, sx), ay = Math.Max(0, sy), bx = Math.Min(th.HW, sx + 768 / k), by = Math.Min(th.HH, sy + 1024 / k);   // only what the relief has
             if (bx > ax && by > ay)
                 g.DrawImage(relief, new RectangleF((float)((ax - sx) * k), (float)((ay - sy) * k), (float)((bx - ax) * k), (float)((by - ay) * k)),
                     new RectangleF((float)ax, (float)ay, (float)(bx - ax), (float)(by - ay)), GraphicsUnit.Pixel);
