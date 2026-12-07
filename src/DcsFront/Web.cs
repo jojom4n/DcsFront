@@ -7,26 +7,26 @@ using System.Text.RegularExpressions;
 
 namespace DcsFront;
 
-/// Engine-Host: Uhr, Speichern, lokaler Webserver (nur localhost, keine Adminrechte) mit Fog of War.
+/// Engine host: clock, saving, local web server (localhost only, no admin rights) with fog of war.
 static class Web
 {
     public static World W = null!;
     public static readonly object L = new();
     static DateTime lastSave = DateTime.UtcNow;
     static double acc;
-    static DateTime skip;                       // „+1 h“: mit 1024× hinspulen statt springen (Karte bleibt flüssig)
+    static DateTime skip;                       // "+1 h": scrub ahead at 1024× instead of jumping (the map stays smooth)
     public static string SaveFile => Path.Combine(Program.Dir, "saves", "dcsfront.json");
-    /// Neuester Spielstand auf der Platte (auch ein Archiv): „Continue“ nach dem Start nimmt den, nicht nur dcsfront.json
+    /// Newest save on disk (an archive counts too): "Continue" after startup takes that one, not just dcsfront.json
     static string NewestSave()
     {
         var d = Path.GetDirectoryName(SaveFile)!;
         var f = Directory.Exists(d) ? Directory.GetFiles(d, "dcsfront*.json").MaxBy(File.GetLastWriteTime) : null;
         return f == null ? "" : Path.GetFileName(f);
     }
-    static readonly byte[] Blank = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");   // transparente 1×1 px: Hintergrund, wenn keine Kampagne läuft
+    static readonly byte[] Blank = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");   // transparent 1×1 px: background used when no campaign is running
     static readonly string WebDir = Path.Combine(AppContext.BaseDirectory, "web");
     public static readonly int[] Speeds = [0, 1, 2, 4, 8, 16, 32, 64, 256, 1024];
-    static int Port, Lan;                       // Lan: Port für Mitspieler im Netz (0 = nicht eingeladen)
+    static int Port, Lan;                       // Lan: port for players on the network (0 = nobody invited)
     static readonly string Code = Random.Shared.Next(100000, 1000000).ToString();
     static readonly Dictionary<string, DateTime> Online = [];
     static string[] Ips = [];
@@ -39,7 +39,7 @@ static class Web
         try { http.Start(); }
         catch (HttpListenerException)
         {
-            try       // läuft schon? Gleiche Version: nur Oberfläche öffnen. Ältere Version: keine Übernahme (veraltete Web-UI).
+            try       // already running? Same version: just open the surface. Older version: no takeover (stale web UI).
             {
                 using var hc = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
                 var staticJson = hc.GetStringAsync($"http://localhost:{port}/api/static").Result;
@@ -57,7 +57,7 @@ static class Web
             return 1;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(SaveFile)!);
-        W = null!;                                              // kein Auto-Load des letzten Speichstands: der Start zeigt immer das Hauptmenü, der Krieg wird über „Load save“ geholt
+        W = null!;                                              // no auto-load of the last save: startup always shows the main menu, the war comes in through "Load save"
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { lock (L) Save(); };
         new Thread(Clock) { IsBackground = true }.Start();
         Bridge.Start();
@@ -73,12 +73,12 @@ static class Web
 
     static void Open(int port) { if (Program.Dev == null) Process.Start(new ProcessStartInfo($"http://localhost:{port}/") { UseShellExecute = true }); }
 
-    /// Spielstand laden; ist er kaputt (z. B. Absturz beim Schreiben), die Sicherung nehmen und den kaputten beiseitelegen.
+    /// Load a save; if it is broken (e.g. crash while writing), take the backup and move the broken one aside.
     public static World? Load(string? file = null)
     {
         file ??= SaveFile;
         foreach (var f in new[] { file, file + ".bak" })
-            try { if (File.Exists(f)) { var w = World.FromJson(File.ReadAllText(f)); Scenario.Upgrade(w); if (f != file && File.Exists(file)) File.Move(file, file + ".kaputt", true); return w; } }
+            try { if (File.Exists(f)) { var w = World.FromJson(File.ReadAllText(f)); Scenario.Upgrade(w); if (f != file && File.Exists(file)) File.Move(file, file + ".broken", true); return w; } }
             catch (Exception e) { Console.WriteLine($"Save {Path.GetFileName(f)} is unreadable ({e.Message})."); }
         return null;
     }
@@ -93,10 +93,10 @@ static class Web
         lastSave = DateTime.UtcNow;
     }
 
-    /// Laufender Krieg bleibt im Archiv (vor „Neu“ und „Laden“)
+    /// A running war stays in the archive (before "New" and "Load")
     static void Archive() { if (File.Exists(SaveFile)) File.Copy(SaveFile, Path.Combine(Path.GetDirectoryName(SaveFile)!, $"dcsfront-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"), true); }
 
-    /// Uhrtempo für Uhr und Karte: DCS-Mission 0 (Bridge treibt, Karte rechnet mit 1×), Vorspulen 1024×, sonst gewählt
+    /// Clock rate for clock and map: DCS mission 0 (Bridge drives it, the map computes at 1×), scrubbing 1024×, otherwise as chosen
     static double Rate(World w) => w.Mission != "" ? 0 : skip > w.Time ? 1024 : w.Speed;
 
     static void Clock()
@@ -111,7 +111,7 @@ static class Web
             lock (L)
             {
                 if (W == null) continue;
-                double speed = Rate(W);                                  // während einer DCS-Mission treibt Bridge die Uhr (DCS-Zeit)
+                double speed = Rate(W);                                  // during a DCS mission Bridge drives the clock (DCS time)
                 acc += dt * speed;
                 for (int n = 0; acc >= 60 && n < 300; n++) { Sim.Advance(W, W.Time.AddMinutes(1)); acc -= 60; }
                 if (acc >= 60) acc = 0;
@@ -128,9 +128,9 @@ static class Web
         try
         {
             var path = c.Request.Url!.AbsolutePath;
-            if (!c.Request.IsLocal) { res.StatusCode = 403; res.Close(); return; }        // Mitspieler kommen nur über den Lan-Proxy
+            if (!c.Request.IsLocal) { res.StatusCode = 403; res.Close(); return; }        // players reach us only through the Lan proxy
             string? you = null;
-            if (c.Request.Headers["X-Dcsfront-Remote"] != null && path.StartsWith("/api/"))   // Mitspieler: Name + Code des Hosts
+            if (c.Request.Headers["X-Dcsfront-Remote"] != null && path.StartsWith("/api/"))   // players: name + code of the host
             {
                 you = Regex.Replace(Uri.UnescapeDataString(c.Request.Headers["X-Who"] ?? ""), @"[^\p{L}\p{N} _.-]", "").Trim();
                 if (you.Length > 16) you = you[..16];
@@ -140,7 +140,7 @@ static class Web
             {
                 string body = c.Request.HasEntityBody ? new StreamReader(c.Request.InputStream, Encoding.UTF8).ReadToEnd() : "{}";
                 var j = JsonNode.Parse(body.Length == 0 ? "{}" : body)!;
-                string json;                                            // im Lock serialisieren: View() ist lazy, die Uhr ändert die Listen
+                string json;                                            // serialize inside the lock: View() is lazy, the clock mutates the lists
                 lock (L) json = World.J(Api(path[5..], j, c.Request.QueryString, you) ?? new { ok = true });
                 Send(res, "application/json", Encoding.UTF8.GetBytes(json));
             }
@@ -150,7 +150,7 @@ static class Web
                 var p = path["/tiles/".Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
                 if (W != null && p.Length == 4 && int.TryParse(p[1], out var z) && int.TryParse(p[2], out var tx)
                     && int.TryParse(Path.GetFileNameWithoutExtension(p[3]), out var ty) && Tiles.Tile(W.Th, p[0], z, tx, ty) is { } png)
-                    Send(res, "image/png", png, "public, max-age=86400");          // Kacheln sind unveränderlich, solange sich die Karte nicht ändert
+                    Send(res, "image/png", png, "public, max-age=86400");          // tiles are immutable as long as the map does not change
                 else { res.StatusCode = 404; res.Close(); }
             }
             else
@@ -176,21 +176,21 @@ static class Web
         r.Close();
     }
 
-    /// Einzelspieler: dein Pilot ist hinter den Linien vermisst – erst CSAR abwarten oder neuen Piloten anfangen
-    static void Mia() { if (!W.Mp && Career.Active(W, W.Me) is { Status: "vermisst" } c) throw new ArgumentException($"{c.Rank} {c.Name} is MIA behind enemy lines – wait for CSAR or start a new pilot (Pilot window)"); }
+    /// Singleplayer: your pilot is missing behind enemy lines – wait for CSAR or start a new pilot
+    static void Mia() { if (!W.Mp && Career.Active(W, W.Me) is { Status: "missing" } c) throw new ArgumentException($"{c.Rank} {c.Name} is MIA behind enemy lines – wait for CSAR or start a new pilot (Pilot window)"); }
     static void Take(Flight f, string? you, bool log = true)
     {
-        foreach (var o in W.Flights.Where(o => !W.Mp || o.Done)) { o.Player = false; o.Owner = ""; }   // Mehrspieler: Flüge sammeln, alle in einer Mission
+        foreach (var o in W.Flights.Where(o => !W.Mp || o.Done)) { o.Player = false; o.Owner = ""; }   // multiplayer: collect the flights, all in one mission
         f.Player = true; f.Owner = you ?? "";
-        if (log) W.Log(W.Player, "spieler", $"{(you == null ? "You take" : you + " takes")} over {f.Callsign} ({f.Type}, {f.Task}), {(f.Status == "geplant" ? $"takeoff {f.Takeoff:HH:mm}" : "airborne")}, TOT {f.Tot:HH:mm}.");
+        if (log) W.Log(W.Player, "player", $"{(you == null ? "You take" : you + " takes")} over {f.Callsign} ({f.Type}, {f.Task}), {(f.Status == "planned" ? $"takeoff {f.Takeoff:HH:mm}" : "airborne")}, TOT {f.Tot:HH:mm}.");
     }
     static Flight Fl(JsonNode j) => W.Flights.FirstOrDefault(f => f.Id == (int)j["Flight"]!) ?? throw new ArgumentException("Flight not found");
 
     internal static object? Api(string p, JsonNode j, System.Collections.Specialized.NameValueCollection q, string? you = null)
     {
         var cur = W;                                                                                                // null-guard on a local: the field itself is never null-compared in this method, so the analyzer keeps it non-null below
-        if (cur == null && p is not ("static" or "state" or "saves" or "load" or "delete" or "new")) throw new ArgumentException("No campaign running");   // keine Kampagne: nur Menü-Endpunkte
-        if (you != null)                                                // Mitspieler: nur eigene Flüge nehmen und planen, alles andere macht der Host
+        if (cur == null && p is not ("static" or "state" or "saves" or "load" or "delete" or "new")) throw new ArgumentException("No campaign running");   // no campaign: menu endpoints only
+        if (you != null)                                                // players: take and plan only their own flights, the host does everything else
         {
             Online[you] = DateTime.UtcNow;
             if (p is not ("static" or "state" or "assess" or "take" or "offer" or "flight" or "drop")) throw new ArgumentException("Only the host can do that");
@@ -206,18 +206,18 @@ static class Web
                 skip = W.Time.AddMinutes(Math.Clamp((int)j["Minutes"]!, 1, 24 * 60)); return null;
             case "save": Save(); return null;
             case "saves":
-                var svd = Path.GetDirectoryName(SaveFile)!;                       // vor dem ersten Speichern existiert der Ordner schlicht nicht
+                var svd = Path.GetDirectoryName(SaveFile)!;                       // before the first save the folder simply does not exist
                 return (Directory.Exists(svd) ? Directory.GetFiles(svd, "dcsfront*.json") : []).OrderByDescending(File.GetLastWriteTime)
-                    .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = W != null && f == SaveFile });   // „current“ nur was wirklich im Speicher läuft: der ungeladene Stand ist ladbar
+                    .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = W != null && f == SaveFile });   // "current" only for what really runs in memory: an unloaded save is loadable
             case "load":
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
-                if (W != null && f == SaveFile) return null;                    // läuft schon: nichts zu tun
+                if (W != null && f == SaveFile) return null;                    // already running: nothing to do
                 if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
                 var w = Load(f) ?? throw new ArgumentException("Save file is unreadable");
-                if (W != null) { Save(); Archive(); }                           // laufender Krieg: erst sichern, dann archivieren
-                else if (f != SaveFile && File.Exists(SaveFile)) Archive();     // Archiv über den ungeladenen Stand: der alte bleibt als Archiv erhalten
+                if (W != null) { Save(); Archive(); }                           // war running: save first, then archive
+                else if (f != SaveFile && File.Exists(SaveFile)) Archive();     // archive over the unloaded save: the old one survives as an archive
                 W = w; W.Speed = 0; Save(); return null;
             }
             case "delete":
@@ -227,39 +227,39 @@ static class Web
                 if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
                 if (f == SaveFile)
                 {
-                    foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".kaputt" }) if (File.Exists(e)) File.Delete(e);   // alle Spuren: die .bak darf den Krieg nicht auferstehen lassen
-                    W = null!; return null;                                        // Kampagne gelöscht: keine Kampagne in Betrieb
+                    foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".broken" }) if (File.Exists(e)) File.Delete(e);   // every trace: the .bak must not resurrect the war
+                    W = null!; return null;                                        // campaign deleted: no campaign in service
                 }
                 File.Delete(f); return null;
             }
             case "new":
             {
-                if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");   // „Neu“ direkt nach dem Start: kein World im Speicher
-                var set = Scenario.Get((string?)j["Setup"] ?? "kaukasus");
+                if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");   // "New" straight after startup: no World in memory
+                var set = Scenario.Get((string?)j["Setup"] ?? "caucasus");
                 if (!Theater.Installed(set.Map)) throw new ArgumentException($"Map {set.Map} is not installed in DCS");
                 var th = Theater.Get(set.Map);
                 Archive();
-                if (j["Sqns"] is JsonArray qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // Luftwaffen aus dem Startdialog
+                if (j["Sqns"] is JsonArray qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog
                 TimeSpan? at = TimeSpan.TryParse((string?)j["Start"], out var tt) && tt >= TimeSpan.Zero && tt < TimeSpan.FromDays(1) ? tt : null;
                 W = Scenario.Create(th, (int?)j["Seed"] ?? Environment.TickCount & 0xffff, set.Id, (string?)j["Carrier"] ?? "", set, at);
                 if (j["Side"] is { } sd) W.Player = (string)sd! == "Red" ? Side.Red : Side.Blue;
                 W.Fog = (bool?)j["Fog"] ?? true;
                 Scenario.Difficulty(W, (int?)j["Air"] ?? 100, (int?)j["Ground"] ?? 100, (int?)j["Sam"] ?? 100, (int?)j["Skill"] ?? 0, (int?)j["Supply"] ?? 100);
-                foreach (var (t, ps) in Profiles.All) if (ps.TryGetValue("Default", out var dk)) W.Kits[t] = Profiles.Copy(dk);   // Profil "Default" gilt ab Start
+                foreach (var (t, ps) in Profiles.All) if (ps.TryGetValue("Default", out var dk)) W.Kits[t] = Profiles.Copy(dk);   // the "Default" profile applies from the start
                 Save(); return null;
             }
             case "take":
             {
                 var f = Fl(j);
                 if (f.Side != W.Player || !Air.SqnOf(W, f).Player) throw new ArgumentException("This aircraft type is not playable");
-                if (f.Status is not ("geplant" or "in der Luft" or "im Einsatz")) throw new ArgumentException($"Flight is {En.Of(f.Status)} – can no longer be taken over");
+                if (f.Status is not ("planned" or "airborne" or "on task")) throw new ArgumentException($"Flight is {f.Status} – can no longer be taken over");
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 if (you != null && f.Player && f.Owner != "" && f.Owner != you) throw new ArgumentException($"{f.Owner} already has {f.Callsign}");
                 Mia();
                 Take(f, you);
                 return null;
             }
-            case "offer":                                               // neuer Auftrag aus der Liste: Paket anlegen und übernehmen
+            case "offer":                                               // new task from the list: create the package and take it
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 Mia();
@@ -271,12 +271,12 @@ static class Web
             case "flight":
             {
                 var f = Fl(j);
-                if (f.Side != W.Player || f.Status != "geplant" || you != null && (!f.Player || f.Owner != you)) throw new ArgumentException("Only your own planned flights can be changed");
+                if (f.Side != W.Player || f.Status != "planned" || you != null && (!f.Player || f.Owner != you)) throw new ArgumentException("Only your own planned flights can be changed");
                 if (j["Sqn"] is { } sq) Air.Swap(W, f, (int)sq!);
                 if (j["Type"] is { } ty) Air.Retype(W, f, (string)ty!);
                 if (j["Start"] is { } st) f.Start = (string)st!;
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
-                if (j["N"] is { } nn)                                   // Rotte kleiner/größer: leere Plätze bleiben in der Staffel
+                if (j["N"] is { } nn)                                   // make the formation smaller/bigger: empty seats stay in the squadron
                 {
                     f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Air.Free(W, Air.SqnOf(W, f))));
                     var c = (f.Crew == "" ? "P" : f.Crew).PadRight(f.N, 'K')[..f.N];
@@ -289,7 +289,7 @@ static class Web
                     f.Crew = c;
                 }
                 if (j["Load"] is { } ld) { f.Load = (string)ld!; f.Pyl = null; }
-                if (j["Pyl"] is JsonObject py)                          // eine Station ändern: Rest wie bisher
+                if (j["Pyl"] is JsonObject py)                          // change one station: the rest stays as it was
                 {
                     var pyl = Miz.Pylons(W, f).ToDictionary(x => x.Num, x => x.Clsid);
                     var sts = W.Th.Stations(f.Type);
@@ -309,12 +309,12 @@ static class Web
                 return Air.Assess(W, f);
             }
             case "assess": return Air.Assess(W, W.Flights.First(f => f.Id == int.Parse(q["id"]!)));
-            case "kit":                                                 // Ausrüstung des Spielers je Muster
+            case "kit":                                                 // player equipment per type
             {
                 var type = (string)j["Type"]!;
                 var (_, chaff, flare) = Miz.Tanks.GetValueOrDefault(type, (5000, 60, 60));
                 if (j["Reset"] != null) { W.Kits.Remove(type); return null; }
-                if (j["Save"] is { } sv)                                // Profil: aktuelle Ausrüstung unter einem Namen, für alle Kampagnen
+                if (j["Save"] is { } sv)                                // profile: current equipment under a name, valid for all campaigns
                 {
                     var n = ((string)sv!).Trim();
                     if (n == "" || n.Length > 24) throw new ArgumentException("Profile name: 1–24 characters");
@@ -327,7 +327,7 @@ static class Web
                 int I(string n, int lo, int hi) => Math.Clamp((int)j[n]!, lo, hi);
                 if (j["Chaff"] != null) k.Chaff = I("Chaff", 0, chaff + flare);
                 if (j["Flare"] != null) k.Flare = I("Flare", 0, chaff + flare);
-                if (j["Chaff"] != null || j["Flare"] != null)          // ein Werfer: zusammen nicht mehr als die Grundausstattung
+                if (j["Chaff"] != null || j["Flare"] != null)          // one dispenser: together no more than the basic fit
                 {
                     if (k.Chaff < 0) k.Chaff = chaff; if (k.Flare < 0) k.Flare = flare;
                     if (k.Chaff + k.Flare > chaff + flare) { if (j["Chaff"] != null) k.Flare = chaff + flare - k.Chaff; else k.Chaff = chaff + flare - k.Flare; }
@@ -379,35 +379,35 @@ static class Web
             }
             case "mp":
                 W.Mp = (bool)j["Mp"]!;
-                if (!W.Mp && j["Flight"] is { } keep) foreach (var o in W.Flights) o.Player = o.Id == (int)keep!;   // Einzelspieler: nur ein Flug
+                if (!W.Mp && j["Flight"] is { } keep) foreach (var o in W.Flights) o.Player = o.Id == (int)keep!;   // singleplayer: one flight only
                 return null;
             case "me": W.Me = ((string?)j["Name"] ?? "").Trim(); return null;
-            case "newpilot":                                            // Einzelspieler: Pilot in den Ruhestand, nächster Einsatz = neuer Pilot
-                if (Career.Active(W, W.Me) is { } rc) { rc.Status = "ausgeschieden"; rc.Cur = null; W.Downed.RemoveAll(d => d.Pilot == ~rc.Id); W.Log(rc.Side, "spieler", $"{rc.Rank} {rc.Name} retires after {rc.Sorties} sorties. Next sortie: a new pilot."); }
+            case "newpilot":                                            // singleplayer: pilot retires, next sortie = a new pilot
+                if (Career.Active(W, W.Me) is { } rc) { rc.Status = "retired"; rc.Cur = null; W.Downed.RemoveAll(d => d.Pilot == ~rc.Id); W.Log(rc.Side, "player", $"{rc.Rank} {rc.Name} retires after {rc.Sorties} sorties. Next sortie: a new pilot."); }
                 return null;
             case "perf": W.Perf = Math.Clamp((int)j["Perf"]!, 0, 2); return null;
-            case "drop":                                                // Mehrspieler: Flug aus der Mission nehmen, die KI fliegt ihn
+            case "drop":                                                // multiplayer: take the flight out of the mission, the AI flies it
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 var f = Fl(j);
                 if (you != null && f.Owner != you) throw new ArgumentException("Not your flight");
-                if (you == null) f.Player = false;                      // Mitspieler gibt den Platz nur frei, ein anderer kann ihn nehmen
+                if (you == null) f.Player = false;                      // a player only frees the seat, someone else can take it
                 f.Owner = "";
                 return null;
             }
-            case "takepkg":                                             // Mehrspieler: ganzes Paket als Client-Plätze freigeben, Mitspieler nehmen sich die Flüge
+            case "takepkg":                                             // multiplayer: release a whole package as client seats, players pick the flights
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
-                var fs = W.Flights.Where(f => f.Pkg == (int)j["Pkg"]! && f.Side == W.Player && f.Status is "geplant" or "in der Luft" or "im Einsatz"
+                var fs = W.Flights.Where(f => f.Pkg == (int)j["Pkg"]! && f.Side == W.Player && f.Status is "planned" or "airborne" or "on task"
                     && W.Sqns.FirstOrDefault(q => q.Id == f.Sqn)?.Player == true).ToList();
                 if (fs.Count == 0) throw new ArgumentException("No playable flights in this package");
                 W.Mp = true;
                 foreach (var f in fs) { Take(f, null, false); f.Crew = new string('P', f.N); }
-                W.Log(W.Player, "spieler", $"{W.Pkgs.First(p => p.Id == fs[0].Pkg).Name}: {string.Join(", ", fs.Select(f => f.Callsign))} open for players ({fs.Sum(f => f.N)} client slots).");
+                W.Log(W.Player, "player", $"{W.Pkgs.First(p => p.Id == fs[0].Pkg).Name}: {string.Join(", ", fs.Select(f => f.Callsign))} open for players ({fs.Sum(f => f.N)} client slots).");
                 return null;
             }
             case "invite": Invite(); return null;
-            case "tacview":                                             // jüngste Tacview-Aufnahme seit der Mission öffnen
+            case "tacview":                                             // open the newest Tacview recording since the mission
             {
                 var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Tacview");
                 var since = File.Exists(W.MissionFile) ? File.GetLastWriteTime(W.MissionFile) : DateTime.MinValue;
@@ -417,9 +417,9 @@ static class Web
                 return null;
             }
             case "phase": W.CmdOf(W.Player).Set = Math.Clamp((int)j["Phase"]!, 0, 4); Air.Commander(W, W.Player); return null;
-            case "truce":                                               // Waffenstillstandsangebot der KI annehmen = Kriegsende entlang der Front
+            case "truce":                                               // accept the AI ceasefire offer = end of war along the front
                 if (W.Truce == "") return null;
-                if ((bool)j["Accept"]!) { (W.Over, W.Speed) = ($"Ceasefire – the war ends along the current front line. {W.Truce}", 0); W.Log(Side.None, "kriegsende", W.Over); }
+                if ((bool)j["Accept"]!) { (W.Over, W.Speed) = ($"Ceasefire – the war ends along the current front line. {W.Truce}", 0); W.Log(Side.None, "war end", W.Over); }
                 else W.Log(W.Player, "ato", "Ceasefire offer rejected – the war goes on.");
                 W.Truce = ""; return null;
             case "prio":
@@ -436,13 +436,13 @@ static class Web
         throw new ArgumentException("unknown: " + p);
     }
 
-    // ---------- Daten für die Oberfläche ----------
+    // ---------- Data for the surface ----------
 
     static object Static()
     {
         var setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
             Play = x.Sqns.Select(q => q.Type).Where(Air.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
-        if (W == null) return new   // keine Kampagne: nur Katalog für das Menü, keine Kriegsdaten
+        if (W == null) return new   // no campaign: catalogue for the menu only, no war data
         {
             Map = new { Lon0 = 0.0, FE = 0.0, FN = 0.0 }, MapName = "", Scen = "", Setup = "",
             Setups = setups,
@@ -462,17 +462,17 @@ static class Web
         };
         return new
         {
-            Map = new { W.Th.Map.Lon0, W.Th.Map.FE, W.Th.Map.FN },   // TM-Parameter der Karte (web/geo.js) – theater-agnostisch (auch Auto-Karten)
+            Map = new { W.Th.Map.Lon0, W.Th.Map.FE, W.Th.Map.FN },   // TM parameters of the map (web/geo.js) – theatre-agnostic (auto maps too)
             MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
             Setups = setups,
-            Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // wählbar: mit Beladungen in DCS (oder ohne Waffen)
+            Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // selectable: has loadouts in DCS (or no weapons)
                 .Select(kv => new { Type = kv.Key, Fly = Air.Flyable(kv.Key) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = W.Nodes.Select(n => new { n.Id, n.Name, n.X, n.Z, n.Size, n.Key }),
             Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
             Axes = W.Axes.Select(a => new { a.Name, a.Keys }),
             Bases = W.Th.Bases.Select(b => new { b.Id, b.Name, b.X, b.Z, b.RwyHdg, b.Rwy }),
-            Terrain = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },   // Höhenraster: der Rahmen, den alle Basemaps teilen
+            Terrain = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },   // height grid: the frame every basemap shares
             Tiles = TileMeta(), MapId = W.Th.Map.Id, Tile = Tiles.Size,
             Speeds, Air.Phases,
             Loads = Playable.ToDictionary(t => t, t => W.Th.Payloads.GetValueOrDefault(t, []).Select(p => new { p.Name, Pyl = p.Pylons.ToDictionary(y => y.Num, y => y.Clsid) })),
@@ -500,24 +500,24 @@ static class Web
         var (la2, lo2) = Geo.ToLL(x1, z1); var (la3, lo3) = Geo.ToLL(x1, z0);
         return new[] { new[] { lo0, la0 }, new[] { lo1, la1 }, new[] { lo2, la2 }, new[] { lo3, la3 } };
     }
-    static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Air.Flyable).SelectMany(t => Air.Variants(W.Th, t)).Distinct();   // alle Muster mit Cockpit in dieser Kampagne (Neu/Laden lädt die Seite neu)
+    static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Air.Flyable).SelectMany(t => Air.Variants(W.Th, t)).Distinct();   // every type with a cockpit in this campaign (New/Load reloads the page)
 
-    /// Lagebild der Spielerseite: eigene Kräfte vollständig, Gegner nur soweit aufgeklärt.
-    /// Mitspieler einladen: Weiterleitung aus dem Netz auf den lokalen Server (HttpListener im Netz bräuchte Adminrechte)
+    /// Picture of the player's side: own forces complete, enemy only as far as recon shows.
+    /// Inviting players: forward from the network to the local server (HttpListener on the network would need admin rights)
     static void Invite()
     {
         if (Lan > 0) return;
-        var l = new TcpListener(Program.Dev != null ? IPAddress.Loopback : IPAddress.Any, Port + 2);   // Dev-Test: kein Firewall-Dialog
+        var l = new TcpListener(Program.Dev != null ? IPAddress.Loopback : IPAddress.Any, Port + 2);   // dev test: no firewall prompt
         try { l.Start(); } catch (SocketException) { throw new ArgumentException($"Port {Port + 2} is in use – cannot invite players"); }
         Lan = Port + 2;
-        Ips = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()       // ohne Hyper-V/WSL-Switches und Adressen ohne DHCP (169.254)
+        Ips = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()       // without Hyper-V/WSL switches and addresses without DHCP (169.254)
             .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && !n.Name.StartsWith("vEthernet"))
             .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(u => u.Address)
             .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a) && !a.ToString().StartsWith("169.254.")).Select(a => a.ToString()).ToArray();
         new Thread(() => { while (true) { var c = l.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Relay(c)); } }) { IsBackground = true }.Start();
     }
 
-    /// Eine Anfrage je Verbindung: Host-Kopf auf localhost, Kennung „Mitspieler“ (vom Client gesendete wird verworfen), Antwort zurück
+    /// One request per connection: host header on localhost, the "player" tag (one sent by the client is discarded), response back
     static void Relay(TcpClient c)
     {
         try
@@ -527,7 +527,7 @@ static class Web
                 NetworkStream a = c.GetStream(), b = up.GetStream();
                 if (ReadHead(a) is not { } rq) return;
                 b.Write(Rewrite(rq.Head, $"Host: localhost:{Port}", "X-Dcsfront-Remote: 1", "Connection: close")); b.Write(rq.Body);
-                _ = a.CopyToAsync(b);                                   // Rest des Körpers
+                _ = a.CopyToAsync(b);                                   // rest of the body
                 if (ReadHead(b) is not { } rs) return;
                 a.Write(Rewrite(rs.Head, "Connection: close")); a.Write(rs.Body);
                 b.CopyTo(a);
@@ -551,7 +551,7 @@ static class Web
 
     static object View(string? you = null)
     {
-        if (W == null) return new { Nowar = true, You = you ?? "", Save = NewestSave() };   // „Save“: der neueste Stand auf der Platte, den „Continue“ holt
+        if (W == null) return new { Nowar = true, You = you ?? "", Save = NewestSave() };   // "Save": the newest save on disk that "Continue" picks up
         var w = W; var me = w.Player; var know = w.Intel(me);
         bool Mine(Side s) => s == me || !w.Fog;
         Sight? K(string k) => know.GetValueOrDefault(k);
@@ -590,7 +590,7 @@ static class Web
             Sqns = w.Sqns.Select(q => Mine(q.Side)
                 ? new { q.Id, q.Name, q.Type, q.Side, q.Country, q.Base, Ac = q.Ac, q.Size, q.Lost, Repair = q.Repair.Count, q.Roles, q.Player, Pilots = q.Pilots }
                 : new { q.Id, q.Name, q.Type, q.Side, q.Country, q.Base, Ac = -1, q.Size, Lost = -1, Repair = -1, q.Roles, Player = false, Pilots = new List<Pilot>() }),
-            Flights = w.Flights.Where(f => f.Status != "gestrichen").Select(f =>
+            Flights = w.Flights.Where(f => f.Status != "cancelled").Select(f =>
             {
                 var s = Mine(f.Side) ? null : K($"F{f.Id}");
                 if (!Mine(f.Side) && (s == null || s.T < w.Time.AddMinutes(-3) || !Air.Up(f))) return null;
@@ -606,7 +606,7 @@ static class Web
                 return new { c.Id, c.Side, c.Rail, c.Ship, c.Navy, Range = Sim.NavyRange(c), Types = c.Types.Take(s == null ? c.Trucks : (int)s.Str), Missiles = s == null && c.Navy ? c.Missiles : -1, Sim.Kind(c).What, Troops = c.Reinf >= 0 && s == null ? w.S.Reinf[c.Reinf].Name : "", X = s?.X ?? c.X, Z = s?.Z ?? c.Z, Trucks = s == null ? c.Trucks : (int)s.Str,
                     Tons = s == null ? c.Tons : -1, Fuel = s == null ? c.Fuel : -1, To = s == null ? Sim.ObjName(w, c.To) : "?", Path = s == null ? c.Path.Skip(c.Leg) : [] };
             }).Where(x => x != null),
-            Ops = w.Axes.Select(a => new { a.Id, a.Name, Op = a.Op != "" && (a.OpSide == me || !w.Fog || a.Warned || a.Op != "Bereitstellung") ? a.Op : "", a.OpSide, a.OpSince }),
+            Ops = w.Axes.Select(a => new { a.Id, a.Name, Op = a.Op != "" && (a.OpSide == me || !w.Fog || a.Warned || a.Op != "staging") ? a.Op : "", a.OpSide, a.OpSince }),
             Gates = w.S.Gates.Where(g => Mine(g.S)).Select(g => new { g.At, Open = Scenario.Find(w, g.At)?.Owner == g.S, Tons = g.Mun + g.Pol }),
             Events = w.Events.Where(e => e.Side == me || e.Side == Side.None || !w.Fog).TakeLast(400),
             Threats = Air.Threats(w, me, 3000).Select(t => t.Name),

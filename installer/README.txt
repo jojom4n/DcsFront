@@ -12,7 +12,7 @@ Supercarrier additionally Link 4 336.0 and ACLS.
 Splash Damage (recommended, not included): download Splash_Damage_*.lua by Stevey666 from the DCS User Files
 (https://www.digitalcombatsimulator.com/en/files/3344761/) and put it into %LOCALAPPDATA%\DcsFront\scripts. With the setup option ticked,
 the campaign builds the newest version there into every mission (if it is missing, the event log says so). Unchecked: missions without it.
-The running war goes into the archive (saves\kampagne-date.json) and can be loaded again.
+The running war goes into the archive (saves\dcsfront-DATE.json) and can be loaded again.
 Theaters (the map must be installed in DCS, otherwise greyed out):
  - Caucasus: Russia attacks Georgia, NATO helps from the air. Five axes, rail, road, sea.
  - Gulf: Landing in the Northern Emirates – Iran holds Musandam and Ras al-Khaimah, land front toward Sharjah,
@@ -48,7 +48,7 @@ How it works
       is applied to every new campaign). The equipment per type also applies to the next flights. 5 Start: summary.
       Multiplayer (co-op against the AI, only you plan): choose "Multiplayer" in step 5. In step 1,
       "+ add" puts more flights into the same mission (click = plan, ✕ = back to the AI), in step 2 choose
-      player or AI per aircraft. In DCS: Multiplayer → New server → mission from the Kampagne folder; other players
+      player or AI per aircraft. In DCS: Multiplayer → New server → mission from the Campaign folder; other players
       take the "Player" slots. If someone leaves while airborne, the AI flies the aircraft home; the slot "F…-…U" in
       the slot list takes it back. Landed, lost and AI-flown aircraft are locked.
       Once all players have landed, the campaign evaluates the mission; the server loads the next mission by itself.
@@ -59,9 +59,9 @@ How it works
     "Check" shows fuel (with a matching tanker: frequency/TACAN), known air defenses on the route,
     timing and conflicts with other friendly flights (< 3 km, < 300 m). Attackers automatically fly low in known
     threat zones (150 m above the terrain).
- 4. "Generate mission and fly" (step 5): the mission is then in Saved Games\DCS\Missions\Kampagne
+ 4. "Generate mission and fly" (step 5): the mission is then in Saved Games\DCS\Missions\Campaign
     (older campaign missions there are deleted).
- 5. In DCS: Mission → Kampagne folder → open the file and fly. Kneeboard: situation report + tasking + map.
+ 5. In DCS: Mission → Campaign folder → open the file and fly. Kneeboard: situation report + tasking + map.
     The war clock waits for DCS and then runs with DCS time. The mission contains the schedule of the
     next 8 hours: AI flights, ground units, SAMs, convoys, trains and freighters only appear when they
     come near you (air 100 NM, ground 40 NM), and disappear again when you move away – so you
@@ -153,7 +153,7 @@ In the cockpit: F10 → Campaign (requires the live hook)
 
 Files
  - Save: %LOCALAPPDATA%\DcsFront\saves\dcsfront.json (plus dcsfront.json.bak)
- - Missions: Saved Games\DCS\Missions\Kampagne
+ - Missions: Saved Games\DCS\Missions\Campaign
  - No changes to DCS files, no admin rights, no graphics card required.
  - Live hook (only if chosen during installation): Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua,
    commands via %TEMP%\DcsFront-Cmd.

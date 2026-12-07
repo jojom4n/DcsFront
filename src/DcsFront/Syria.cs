@@ -1,8 +1,8 @@
 namespace DcsFront;
 
-/// Startlage Syrien: Syrien mit russischem Kontingent (Rot) gegen Israel, Jordanien und die Türkei mit der NATO (Blau).
-/// Zwei Kriegsschauplätze, vier Achsen: Golan und Jarmuk im Süden, Aleppo und Idlib–Hatay im Norden, verbunden über Homs–Hama.
-/// Libanon und Irak bleiben neutral. Plätze und Lage kommen aus der Installation (Auto.Def), die Startlage ist von Hand.
+/// Opening position Syria: Syria with a Russian contingent (Red) against Israel, Jordan and Turkey with NATO (Blue).
+/// Two theatres, four axes: Golan and Yarmouk in the south, Aleppo and Idlib–Hatay in the north, joined over Homs–Hama.
+/// Lebanon and Iraq stay neutral. Places and position come from the installation (Auto.Def), the opening position is hand-made.
 static class Syria
 {
     // ---------- Gebiete (Lon, Lat) ----------
@@ -16,7 +16,7 @@ static class Syria
     static Side Owner(double lat, double lon) => Scenario.In(Border, lon, lat) ? Side.Red : Scenario.In(Lebanon, lon, lat) || lon > 39.3 && lat < 37.0 ? Side.None : Side.Blue;
     static bool InWar(double x, double z) { var (lat, lon) = Geo.ToLL(x, z); return lat is > 32.45 and < 37.12 && lon is > 35.2 and < 37.6; }
 
-    /// Lat/Lon → x/z der Syrien-Karte (ohne die globale Projektion umzuschalten)
+    /// Lat/Lon -> x/z of the Syria map (without switching the global projection)
     static P XZ(double lat, double lon) { var d = Auto.Def("Syria")!; var r = Geo.Raw(lat, lon, d.Lon0); return new(Math.Round(r.X + d.FN), Math.Round(r.Z + d.FE)); }
 
     const string Multi = "CAP,Escort,Sweep,Strike,SEAD,CAS,BAI,Interdiction,OCA";
@@ -67,7 +67,7 @@ static class Syria
     static readonly string[] JordanianNames = ["Al-Majali", "Al-Khasawneh", "Al-Zoubi", "Al-Fayez", "Obeidat", "Al-Rawashdeh", "Haddadin", "Al-Hmoud", "Al-Tarawneh", "Bani Hani"];
 
     static Setup? war, golan;
-    /// Nur wenn die Karte installiert und lesbar ist
+    /// Only when the map is installed and readable
     public static IEnumerable<Setup> Sets => Theater.Installed("Syria") && Auto.Def("Syria") != null ? [war ??= Make(), golan ??= war with
     {
         Id = "syria-golan", Name = "Syria: Golan Counterstrike",
@@ -84,10 +84,10 @@ static class Syria
         Start = "War in Syria: Syrian and Russian forces attack the Golan Heights and the Yarmouk valley. Turkey answers with an offensive on Aleppo; the USA joins from Incirlik, Jordan and a carrier off Cyprus.",
         BlueText = "Blue – Israel, Jordan, Turkey + USA", RedText = "Red – Syria + Russia",
         RedC = "Syria", BlueC = "Israel", BlueSite = "USA", RedIds = [0, 47, 34], BlueIds = [2, 15, 3, 59, 4],
-        BullBlue = XZ(32.67, 35.18), BullRed = XZ(33.40, 36.50),            // Ramat David bzw. Damaskus
-        Owner = Owner, InWar = InWar, Cv = (34.10, 34.40),                  // Träger: östliches Mittelmeer südlich Zypern
+        BullBlue = XZ(32.67, 35.18), BullRed = XZ(33.40, 36.50),            // Ramat David and Damascus
+        Owner = Owner, InWar = InWar, Cv = (34.10, 34.40),                  // carrier: eastern Mediterranean south of Cyprus
         BlueBases = [2, 10, 11, 12, 13, 15, 16, 19, 20, 24, 30, 34, 41, 44, 45, 46, 47, 49, 50, 51, 56, 57, 58, 61, 62, 64, 65, 66, 67, 68, 75, 81, 88, 90, 91, 217, 218, 219, 220, 221, 222, 223],
-        Neutral = [6, 32, 33, 40, 53, 54, 55, 225],                         // Libanon, Irak
+        Neutral = [6, 32, 33, 40, 53, 54, 55, 225],                         // Lebanon, Iraq
         Axes =
         [
             ("Golan Heights", Side.Red, ["Damascus", "Qatana", "Kanaker", "Khan Arnabeh", "Ghajar", "Qiryat Shemona", "Hatzor Haglilit"]),
@@ -226,7 +226,7 @@ static class Syria
             (54, Side.Blue, UK.Armor, "Irbid", "US-Armor", "3/69 Armor (US) Tank Bn"),
             (72, Side.Blue, UK.Art, "Iskenderun", "TR-Art", "6th Corps Artillery Rgt 2nd Bn"),
             (96, Side.Blue, UK.Mech, "Afula", "IL-Mech", "Givati Brigade 1st Bn"),
-            (-8, Side.Red, UK.Armor, "Damascus", "IR-Armor", "IRGC 8th Armored Division Tank Bn"),   // H < 0: nach dem Kriegseintritt Irans
+            (-8, Side.Red, UK.Armor, "Damascus", "IR-Armor", "IRGC 8th Armored Division Tank Bn"),   // H < 0: after Iran joins the war
             (-20, Side.Red, UK.Mech, "Homs", "IR-Mech", "IRGC Quds Force 1st Mech Bn"),
             (-32, Side.Red, UK.Art, "Damascus", "IR-Art", "IRGC Artillery Group 2nd Bn"),
         ],

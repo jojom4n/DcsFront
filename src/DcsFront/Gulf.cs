@@ -1,35 +1,35 @@
 namespace DcsFront;
 
-/// Startlagen Persischer Golf: Iran (Rot) gegen die Emirate, Oman und die USA (Blau). Drei Lagen zur Wahl.
+/// Persian Gulf opening positions: Iran (Red) against the Emirates, Oman and the USA (Blue). Three positions to choose from.
 static class Gulf
 {
-    // ---------- Gebiete (Lon, Lat) ----------
-    // Iranische Küste, knapp vor dem Strand (Qeshm, Hormus, Larak liegen darüber): nördlich = Iran
+    // ---------- areas (Lon, Lat) ----------
+    // Iranian coast, just before the beach (Qeshm, Hormuz, Larak lie above it): north of it = Iran
     static readonly (double Lon, double Lat)[] IranCoast = [(50.0, 29.6), (51.0, 28.4), (52.0, 27.6), (53.0, 26.95), (53.7, 26.6), (54.4, 26.4), (55.2, 26.5), (55.9, 26.58),
         (56.2, 26.75), (56.5, 26.95), (56.9, 26.7), (57.2, 26.2), (57.5, 25.7), (58.0, 25.5), (59.5, 25.3)];
-    // Emirate + Musandam + Batina-Küste (Oman), knapp vor der Küste; Inseln liegen draußen
+    // Emirates + Musandam + Batina coast (Oman), just off the coast; islands lie outside
     static readonly (double Lon, double Lat)[] Arabia = [(51.8, 24.0), (52.6, 24.25), (53.6, 24.2), (54.25, 24.47), (54.36, 24.56), (54.5, 24.59), (54.68, 24.66), (54.7, 24.83), (54.85, 24.9), (55.0, 25.06), (55.15, 25.17), (55.3, 25.33), (55.6, 25.62), (55.95, 25.85),
         (56.1, 26.12), (56.22, 26.42), (56.5, 26.42), (56.45, 26.0), (56.42, 25.6), (56.45, 25.0), (56.9, 24.4), (57.4, 23.9), (57.4, 22.5), (51.8, 22.5)];
-    // Iranische Inseln (Lat, Lon, Radius km)
+    // Iranian islands (Lat, Lon, radius km)
     static readonly (double Lat, double Lon, double Km)[] Islands = [(25.875, 55.03, 7), (26.26, 55.30, 5), (26.24, 55.15, 4), (25.91, 54.54, 5), (26.29, 54.52, 5), (26.53, 53.98, 12),
         (26.80, 53.36, 12), (26.68, 53.62, 5), (26.86, 56.36, 6), (27.06, 56.46, 6)];
-    // Von Iran besetzt: Musandam + Ras al-Khaimah bis vor Umm al-Quwain und Dibba
+    // Occupied by Iran: Musandam + Ras al-Khaimah up to before Umm al-Quwain and Dibba
     static readonly (double Lon, double Lat)[] North = [(55.6, 25.7), (55.75, 25.62), (56.05, 25.5), (56.32, 25.55), (56.6, 25.55), (56.6, 26.6), (55.6, 26.6)];
-    // Von Iran besetzt: alles nördlich von Dubai, Al Madam und Fujairah
+    // Occupied by Iran: everything north of Dubai, Al Madam and Fujairah
     static readonly (double Lon, double Lat)[] ToDubai = [(55.2, 25.32), (55.45, 25.30), (55.7, 25.25), (56.0, 25.22), (56.25, 25.25), (56.6, 25.25), (56.6, 26.6), (55.2, 26.6)];
 
     static bool InIran(double lat, double lon) => lat > Scenario.LineLat(IranCoast, lon) || Islands.Any(i => Math.Pow((lat - i.Lat) * 111, 2) + Math.Pow((lon - i.Lon) * 100, 2) < i.Km * i.Km);
     public static bool Land(double lat, double lon) => InIran(lat, lon) || Scenario.In(Arabia, lon, lat);
 
     static Func<double, double, Side> Owner((double Lon, double Lat)[]? red) => (lat, lon) =>
-        lon < 51.8 ? Side.None                                                // Katar, Saudi-Arabien
+        lon < 51.8 ? Side.None                                                // Qatar, Saudi Arabia
         : InIran(lat, lon) ? Side.Red
         : Scenario.In(Arabia, lon, lat) ? (red != null && Scenario.In(red, lon, lat) ? Side.Red : Side.Blue)
-        : Side.None;                                                         // offene See
+        : Side.None;                                                         // open sea
     static bool InWar(double x, double z) { var (lat, lon) = Geo.ToLL(x, z); return lon >= 51.8 && Scenario.In(Arabia, lon, lat); }
 
-    // ---------- gemeinsam ----------
-    // Hinterland Iran und Inseln: keine Straße zur Front, Ziele für Luftangriffe. Hafen Bandar Abbas = Herkunft der iranischen Frachter.
+    // ---------- shared ----------
+    // Iranian hinterland and islands: no road to the front, targets for air attacks. Port Bandar Abbas = origin of the Iranian shipping.
     static readonly (OK K, Side S, string At, string Name, double Value, string Sys)[] Iran =
     [
         (OK.Port, Side.Red, "Rajaei Port", "Port Bandar Abbas", 5, ""),
@@ -62,7 +62,7 @@ static class Gulf
         (OK.Sam, Side.Red, "Bastak", "SA-6 Bastak", 3, "SA-6"),
         (OK.Sam, Side.Red, "Bandar Khamir", "SA-15 Bandar Khamir", 2, "SA-15"),
     ];
-    // Emirate hinten: Abu Dhabi, Jebel Ali, Industrie; Sohar (Oman) für die Einspeisung
+    // Emirates in the rear: Abu Dhabi, Jebel Ali, industry; Sohar (Oman) for the feed-in
     static readonly (OK K, Side S, string At, string Name, double Value, string Sys)[] Rear =
     [
         (OK.Depot, Side.Blue, "Abu Dhabi", "Army Depot Abu Dhabi", 4, ""),
@@ -119,25 +119,25 @@ static class Gulf
     static readonly string[] EmiratiNames = ["Al Mansouri", "Al Mazrouei", "Al Ketbi", "Al Shamsi", "Al Nuaimi", "Al Dhaheri", "Al Hammadi", "Al Kaabi", "Al Suwaidi", "Al Falasi"];
     static readonly (Side S, string Name, double X, double Z, double Alt, string Task)[] Support =
         [(Side.Blue, "Magic", -189697, -106702, 9000, "AWACS"), (Side.Blue, "Texaco", -156114, -131554, 7000, "Tanker"), (Side.Blue, "Shell", -195849, -50993, 7600, "Tanker")];
-    static readonly (Side S, double X, double Z, string From)[] RedSea = [(Side.Red, 31193, -48867, "Port Bandar Abbas"), (Side.Red, -30320, 65740, "Port Bandar Abbas"), (Side.Red, 12000, -168000, "Port Bandar Abbas")];   // Golf, Golf von Oman (Ostküste), vor Lengeh – alle aus Bandar Abbas
-    static readonly (Side S, double X, double Z, string From)[] BlueSea = [(Side.Blue, -129982, 85847, ""), (Side.Blue, -115771, -216725, "")];   // Golf von Oman, westlicher Golf (südlich an Sir Bu Nair vorbei)
+    static readonly (Side S, double X, double Z, string From)[] RedSea = [(Side.Red, 31193, -48867, "Port Bandar Abbas"), (Side.Red, -30320, 65740, "Port Bandar Abbas"), (Side.Red, 12000, -168000, "Port Bandar Abbas")];   // Gulf, Gulf of Oman (east coast), off Lengeh – all from Bandar Abbas
+    static readonly (Side S, double X, double Z, string From)[] BlueSea = [(Side.Blue, -129982, 85847, ""), (Side.Blue, -115771, -216725, "")];   // Gulf of Oman, western Gulf (passing south of Sir Bu Nair)
 
     static Setup Base(string id, string name, string text, string start, (double Lon, double Lat)[]? red) => new()
     {
-        Id = id, Map = "PersianGulf", Name = name, Text = text, Start = start, Cv = (25.0, 53.8),   // Träger: Golf nördlich Abu Dhabi
+        Id = id, Map = "PersianGulf", Name = name, Text = text, Start = start, Cv = (25.0, 53.8),   // carrier: Gulf north of Abu Dhabi
         BlueText = "Blue – Emirates, Oman + USA", RedText = "Red – Iran",
         RedC = "Iran", BlueC = "United Arab Emirates", BlueSite = "United Arab Emirates", RedIds = [34], BlueIds = [2, 73, 74],
-        BullBlue = new(-210842, -173003), BullRed = new(111644, 4434),        // Al Dhafra bzw. Bandar Abbas
+        BullBlue = new(-210842, -173003), BullRed = new(111644, 4434),        // Al Dhafra and Bandar Abbas respectively
         Owner = Owner(red), InWar = InWar, Bridges = Bridges, Sqns = Air, Support = Support,
         AirReinf = [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", 4, 10, "CAP,Sweep,Escort"), (48, Side.Red, "Iran", "F-4E", "31st Fighter-Bomber Squadron (Phantom)", 18, 10, "Strike,OCA,SEAD,BAI,Interdiction"),
                     (72, Side.Blue, "USA", "F-16C_50", "555th FS Triple Nickel", 4, 12, "SEAD,Strike,CAP,BAI,CAS")],
-        Cargo = port => port.Name.Contains("Jebel Ali") || port.Name.Contains("Fujairah") ? (300, 600) : (400, 400),   // Ölhäfen
+        Cargo = port => port.Name.Contains("Jebel Ali") || port.Name.Contains("Fujairah") ? (300, 600) : (400, 400),   // oil ports
         Rockets = [(Side.Red, "Missile Brigade Bastak", 6), (Side.Red, "Drone Base Bandar Khamir", 8)],
         Tels = [(Side.Red, "Bastak", 3, "Scud")],
         RedNames = IranNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = EmiratiNames, Temp = 29,
     };
 
-    // ---------- 1: Landung in den Nordemiraten ----------
+    // ---------- 1: landing in the northern Emirates ----------
     public static readonly Setup Landing = Base("golf-landung", "Gulf: Landing in the Northern Emirates",
         "Iran has landed in Musandam and Ras al-Khaimah. Land front across the Northern Emirates, three axes toward Sharjah, Al Ain and Fujairah. Iranian supply only by sea from Bandar Abbas.",
         "War in the Gulf: Iranian marines hold Musandam and Ras al-Khaimah and attack south. The USA supports the Emirates from the air.", North) with
@@ -150,7 +150,7 @@ static class Gulf
             ("East Coast (Fujairah)", Side.Red, ["Dibba Al-hisn", "Dadna", "Al Qadisa", "Fujairah", "Khalba"]),
         ],
         Sea = [.. RedSea, .. BlueSea],
-        Gates = [(Side.Blue, "Abu Dhabi", 300, 450), (Side.Blue, "Sohar", 150, 250)],   // Straße aus Saudi-Arabien und Oman
+        Gates = [(Side.Blue, "Abu Dhabi", 300, 450), (Side.Blue, "Sohar", 150, 250)],   // road from Saudi Arabia and Oman
         Oob =
         [
             (Side.Red, UK.Mech, 0, "front", "Ras Al Khaimah", "IR-Mech", "IRGC Marines 1st Brigade 1st Bn"),
@@ -220,7 +220,7 @@ static class Gulf
         Caps = [("North", 0, true, Side.None, 0, 0), ("East", 2, false, Side.None, 0, 0), ("Hormuz", -1, true, Side.Red, 60843, -18733)],
     };
 
-    // ---------- 2: Durchbruch bis vor Dubai ----------
+    // ---------- 2: breakthrough up to Dubai ----------
     public static readonly Setup Dubai = Base("golf-dubai", "Gulf: Iran Outside Dubai",
         "Iran has overrun the Northern Emirates up to Sharjah, Al Dhaid and Khor Fakkan. Front outside Dubai, Al Madam and Fujairah – Blue must hold and strike back.",
         "War in the Gulf: Iranian forces stand outside Dubai and Fujairah. The USA supports the Emirates from the air.", ToDubai) with
@@ -304,14 +304,14 @@ static class Gulf
         Caps = [("North", 0, true, Side.None, 0, 0), ("East", 2, false, Side.None, 0, 0), ("Hormuz", -1, true, Side.Red, 60843, -18733)],
     };
 
-    // ---------- 3: Tankerkrieg ohne Landfront ----------
+    // ---------- 3: tanker war without a land front ----------
     public static readonly Setup Tanker = Base("golf-tanker", "Gulf: Tanker War",
         "Air and sea war without a land front: ports, refineries, island positions and freighters in the Strait of Hormuz. Whoever loses their war economy loses the war.",
         "War in the Gulf: Iran attacks ports and ships of the Emirates. The USA supports the Emirates from the air.", null) with
     {
         BlueBases = [4, 5, 6, 7, 10, 12, 14, 17, 20, 22, 23, 25, 28, 29],
-        Sqns = [.. Air.Where(q => q.Name is not ("480th FS Warhawks" or "74th FS Flying Tigers"))],   // ohne Landkrieg schickt die USA weniger
-        Sea = [(Side.Red, 13999, 50800, ""), (Side.Red, 6367, -224051, ""), .. BlueSea],   // iranische Frachter durch die Straße von Hormus bzw. aus dem nördlichen Golf
+        Sqns = [.. Air.Where(q => q.Name is not ("480th FS Warhawks" or "74th FS Flying Tigers"))],   // without a land war the USA sends fewer
+        Sea = [(Side.Red, 13999, 50800, ""), (Side.Red, 6367, -224051, ""), .. BlueSea],   // Iranian ships through the Strait of Hormuz or from the northern Gulf
         Objs =
         [
             .. Iran,

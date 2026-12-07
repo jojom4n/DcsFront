@@ -1,20 +1,20 @@
 namespace DcsFront;
 
-/// Bodenkrieg, Logistik, Aufklärung, Wetter. Takt 1 Minute Kriegszeit.
+/// Land war, logistics, reconnaissance, weather. Tick 1 minute of war time.
 static class Sim
 {
     public static readonly Dictionary<UK, double> Pow = new() { [UK.Armor] = 1.4, [UK.Mech] = 1.0, [UK.Motor] = 0.7, [UK.Art] = 0.35, [UK.Shorad] = 0.25 };
     static readonly Dictionary<UK, double> Kmh = new() { [UK.Armor] = 22, [UK.Mech] = 25, [UK.Motor] = 32, [UK.Art] = 20, [UK.Shorad] = 25 };
 
-    // ---------- Logistik-Kennzahlen (Kalibrierknöpfe) ----------
-    public const double UnitMun = 100, UnitPol = 60;     // t Vorrat eines Bataillons bei 100 %
-    const double LineKm = 130000, LineRate = 0.07;       // Versorgungslinie: Reichweite (m Weg), Füllrate je Stunde direkt am Depot
-    const double PolPerM = 1 / 350000.0;                 // Sprit je m Marsch (voller Vorrat = 350 km)
+    // ---------- Logistics figures (calibration knobs) ----------
+    public const double UnitMun = 100, UnitPol = 60;     // stock of a battalion at 100 %
+    const double LineKm = 130000, LineRate = 0.07;       // supply line: reach (m of route), fill rate per hour right at the depot
+    const double PolPerM = 1 / 350000.0;                 // fuel per m of march (full stock = 350 km)
 
-    /// Materialfluss in t je Seite und Posten (nur Diagnose: --balance).
-    public static readonly Dictionary<string, double> Flow = []; public static void Fl(Side s, string k, double t) { if (t != 0) Flow[$"{s.De()} {k}"] = Flow.GetValueOrDefault($"{s.De()} {k}") + t; }
+    /// Material flow in t per side and post (diagnosis only: --balance).
+    public static readonly Dictionary<string, double> Flow = []; public static void Fl(Side s, string k, double t) { if (t != 0) Flow[$"{s.Label()} {k}"] = Flow.GetValueOrDefault($"{s.Label()} {k}") + t; }
     public static Side Enemy(this Side s) => s == Side.Red ? Side.Blue : Side.Red;
-    public static string De(this Side s) => s == Side.Red ? "Red" : s == Side.Blue ? "Blue" : "neutral";   // Anzeige (englisch)
+    public static string Label(this Side s) => s == Side.Red ? "Red" : s == Side.Blue ? "Blue" : "neutral";   // display name (English)
 
     public static void Advance(World w, DateTime until)
     {
@@ -30,14 +30,14 @@ static class Sim
         if (w.Time.Minute == 0) Hourly(w);
     }
 
-    // ---------- Hilfen ----------
+    // ---------- Helpers ----------
 
-    /// Kampfkraft: unter 35 % Munition sinkt sie bis auf 30 %.
+    /// Combat power: below 35 % ammunition it drops to 30 %.
     public static double Power(Unit u) => u.Str * Pow[u.Kind] * Math.Clamp(0.3 + 0.7 * u.Supply / 0.35, 0.3, 1) * (0.5 + 0.5 * u.Morale) * (0.8 + 0.4 * u.Exp);
     public static bool Broken(Edge e, World w) => e.Bridge >= 0 && w.Objs.First(o => o.Id == e.Bridge).Health < 0.3;
 
-    /// Kürzester Weg (Knotenliste ohne Start) durch eigenes Gebiet; Ziel darf feindlich sein. Konvois meiden zerstörte Brücken.
-    /// Angriff: unbesetzte Feindorte dürfen durchquert (und dabei eingenommen) werden. Rail: nur Gleise, sonst nur Straßen. Schnee sperrt Pässe.
+    /// Shortest way (node list without start) through own territory; the target may be hostile. Convoys avoid destroyed bridges.
+    /// Attack: unoccupied enemy places may be crossed (and taken on the way). Rail: tracks only, otherwise roads. Snow closes the passes.
     public static List<int>? Path(World w, int from, int to, Side side, bool convoy, double maxCost = double.MaxValue, bool attack = false, bool rail = false)
     {
         var held = attack ? w.Units.Where(u => u.Side != side && u.Next < 0).Select(u => u.Node).ToHashSet() : null;
@@ -83,7 +83,7 @@ static class Sim
         : c.Ship ? ("Freighter", "holds") : c.Rail ? ("Freight train", "cars") : ("Convoy", "trucks");
     public static int StartNode(World w, Convoy c) => c.Origin >= 0 ? c.Origin : w.Objs.First(o => o.Id == c.From).Node;
 
-    /// Nachschub über Brücken zählen (Abriegelungsziele nach Fluss).
+    /// Count supply over bridges (interdiction targets beyond the river).
     static void FlowOn(World w, int from, List<int> path, double t, bool rail = false)
     {
         int a = from;
@@ -101,7 +101,7 @@ static class Sim
     {
         u.Order = order; u.Why = why;
         if (u.Node == dest && u.Next < 0) { u.Path.Clear(); return; }
-        var p = Path(w, u.Next >= 0 ? u.Next : u.Node, dest, u.Side, false, attack: order is "Angriff" or "Ausbruch");
+        var p = Path(w, u.Next >= 0 ? u.Next : u.Node, dest, u.Side, false, attack: order is "attack" or "breakout");
         if (p == null) { u.Why = why + " (no route)"; return; }
         u.Path = p;
     }
@@ -110,7 +110,7 @@ static class Sim
 
     static void Move(World w, double hours)
     {
-        foreach (var u in w.Units.ToList())                                // Häuserkampf beim Einmarsch kann Verbände aufreiben
+        foreach (var u in w.Units.ToList())                                // street fighting during the advance can wear units down
         {
             if (u.InDcs || !w.Units.Contains(u)) continue;
             if (u.Next < 0 && u.Path.Count > 0)
@@ -146,15 +146,15 @@ static class Sim
             if (c.Leg >= c.Path.Count) { Deliver(w, c); continue; }
             int from = c.Leg == 0 ? StartNode(w, c) : c.Path[c.Leg - 1], to = c.Path[c.Leg];
             var what = Kind(c).What;
-            if (w.Nodes[to].Owner != c.Side) { Fl(c.Side, "- Transport verloren", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "konvoi", $"{what} to {ObjName(w, c.To)} cut off at {w.Nodes[to].Name}, cargo lost.", c.X, c.Z); continue; }
+            if (w.Nodes[to].Owner != c.Side) { Fl(c.Side, "- Transport verloren", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "convoy", $"{what} to {ObjName(w, c.To)} cut off at {w.Nodes[to].Name}, cargo lost.", c.X, c.Z); continue; }
             var e = EdgeOf(w, from, to, c.Rail);
             if (e != null && (Broken(e, w) || e.Snow && w.Wx.Snow))
             {
                 var p = Path(w, from, w.Objs.First(o => o.Id == c.To).Node, c.Side, true, rail: c.Rail);
                 if (p == null)
                 {
-                    if (!Broken(e, w)) continue;                           // Pass verschneit: warten, bis geräumt
-                    Fl(c.Side, "- Transport verloren", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "konvoi", $"{what} to {ObjName(w, c.To)} turns back: {ObjName(w, e.Bridge)} destroyed, no detour.", c.X, c.Z); continue;
+                    if (!Broken(e, w)) continue;                           // pass snowed in: wait until it is cleared
+                    Fl(c.Side, "- Transport lost", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "convoy", $"{what} to {ObjName(w, c.To)} turns back: {ObjName(w, e.Bridge)} destroyed, no detour.", c.X, c.Z); continue;
                 }
                 c.Path = c.Path.Take(c.Leg).Concat(p).ToList();
                 continue;
@@ -172,7 +172,7 @@ static class Sim
         }
     }
 
-    /// Frachter: geradewegs auf den Hafen zu, bis die Küste kommt (Reede), dann entladen. Hafen zerstört: auf Reede warten.
+    /// Freighters: straight at the port until the coast comes (roadstead), then unload. Port destroyed: wait at the roadstead.
     static void Sail(World w, Convoy c, double hours)
     {
         var p = w.Objs.First(o => o.Id == c.To);
@@ -182,15 +182,15 @@ static class Sim
         else if (p.Health >= 0.3 || p.Side != c.Side) Deliver(w, c);
     }
 
-    /// Kriegsschiffe: einsatzbereit vor den nächsten feindlichen Hafen (Blockade), angeschlagen oder leergeschossen zurück vor den Heimathafen (nachladen).
-    /// Bekannte feindliche Schiffe in Reichweite bekommen Seezielflugkörper: Frachter bis 60 km, Kriegsschiffe bis 150 km.
-    // ponytail: Kurs gierig um Landzungen (±25…80°), Wasser-A* falls Verbände hängen bleiben
+    /// Warships: ready off the next hostile port (blockade), damaged or out of ammunition back off the home port (reload).
+    /// Known enemy ships in range get anti-ship missiles: freighters out to 60 km, warships out to 150 km.
+    // ponytail: course greedy around headlands (±25…80°), water A* in case units get stuck
     internal static void Patrol(World w, Convoy c, double hours)
     {
         var home = w.Objs.First(o => o.Id == c.To);
         bool fit = c.Trucks * 2 > c.Trucks0 && c.Missiles >= 4;
         var (port, dest) = fit ? w.Objs.Where(o => o.Kind == OK.Port && o.Side == c.Side.Enemy() && o.Health > 0).Select(o => (o, p: Scenario.Offshore(w, o, 35000)))
-            .Where(t => t.p != null).OrderBy(t => Geo.Dist(t.p!.Value.X, t.p.Value.Z, home.X, home.Z)).FirstOrDefault() : default;   // kein feindlicher Hafen mehr: default
+            .Where(t => t.p != null).OrderBy(t => Geo.Dist(t.p!.Value.X, t.p.Value.Z, home.X, home.Z)).FirstOrDefault() : default;   // no enemy port left: default
         if (dest == null && home.Side == c.Side) (port, dest) = (home, Scenario.Offshore(w, home));
         if (dest is { } d)
         {
@@ -199,9 +199,9 @@ static class Sim
             {
                 foreach (var o in new[] { 0, 25, -25, 50, -50, 80, -80 })
                     if (Geo.Move(at, Geo.Brg(at, d) + o, Math.Min(dist, 30000 * hours)) is var n && w.Th.Water(n.X, n.Z)) { c.X = n.X; c.Z = n.Z; break; }
-                if (port!.Side != c.Side && Geo.Dist(c.X, c.Z, d.X, d.Z) <= 2000) w.Log(Side.None, "see", $"{c.Name} blockades {port.Name}.", c.X, c.Z);
+                if (port!.Side != c.Side && Geo.Dist(c.X, c.Z, d.X, d.Z) <= 2000) w.Log(Side.None, "sea", $"{c.Name} blockades {port.Name}.", c.X, c.Z);
             }
-            else if (port == home && w.Time.Minute == 0) c.Missiles = Math.Min(c.Ssm * c.Trucks / Math.Max(1, c.Trucks0), c.Missiles + 2);   // vor dem Heimathafen nachladen
+            else if (port == home && w.Time.Minute == 0) c.Missiles = Math.Min(c.Ssm * c.Trucks / Math.Max(1, c.Trucks0), c.Missiles + 2);   // reload off the home port
         }
         foreach (var e in w.Convoys.Where(e => e.Side != c.Side && e.Ship && !e.InDcs && Geo.Dist(c.X, c.Z, e.X, e.Z) < (e.Navy ? 150000 : 60000)).ToList())
         {
@@ -210,11 +210,11 @@ static class Sim
             c.Missiles -= shots;
             string what = e.Navy ? e.Name : $"{Kind(e).What} bound for {ObjName(w, e.To)}";
             int sunk = Sink(w, e, e.Navy ? hits : hits > 0 ? e.Trucks : 0);
-            w.Log(sunk > 0 ? Side.None : c.Side, "see", sunk == 0 ? $"{c.Name} fires {shots} anti-ship missiles at {what} – no hits." : e.Navy ? $"{what}: {sunk} ship(s) sunk by {c.Name}." : $"{what} sunk by {c.Name}.", e.X, e.Z);
+            w.Log(sunk > 0 ? Side.None : c.Side, "sea", sunk == 0 ? $"{c.Name} fires {shots} anti-ship missiles at {what} – no hits." : e.Navy ? $"{what}: {sunk} ship(s) sunk by {c.Name}." : $"{what} sunk by {c.Name}.", e.X, e.Z);
         }
     }
 
-    /// Treffer auf Schiffe: Frachter sinkt je Treffer, Kriegsschiff nach zwei; Ladung und Flugkörper gehen anteilig mit unter.
+    /// Hits on ships: a freighter sinks per hit, a warship after two; cargo and missiles go down proportionally with them.
     public static int Sink(World w, Convoy c, int hits)
     {
         int n = Math.Min(c.Trucks, c.Navy ? hits / 2 + (hits % 2 == 1 && w.Chance(0.5) ? 1 : 0) : hits);
@@ -226,10 +226,10 @@ static class Sim
         return n;
     }
 
-    /// Reichweite der Schiffsflugabwehr (stärkstes noch schwimmendes Schiff): S-300F / SM-2 75 km, SM-1 40 km, Osa-M 15 km, sonst Nahbereich.
+    /// Range of ship-borne air defence (strongest ship still afloat): S-300F / SM-2 75 km, SM-1 40 km, Osa-M 15 km, otherwise close range.
     public static double NavyRange(Convoy c) => c.Types.Take(c.Trucks).Select(t => t switch { "MOSCOW" or "TICONDEROG" or "USS_Arleigh_Burke_IIa" => 75000.0, "PERRY" => 40000, "REZKY" or "ALBATROS" or "NEUSTRASH" => 15000, _ => 5000 }).DefaultIfEmpty(0).Max();
 
-    /// Produktion: Werk = Hallen, ohne Strom (Kraftwerk < 30 %) nur 40 %; Hafen = Gesamtzustand
+    /// Production: plant = halls, without power (power station < 30 %) only 40 %; port = overall condition
     static double Prod(Obj f) => f.Kind == OK.Factory ? f.P("Production halls") * (f.P("Power plant") < 0.3 ? 0.4 : 1) : f.Health;
 
     static void Place(World w, Unit u)
@@ -237,7 +237,7 @@ static class Sim
         var a = w.Nodes[u.Node];
         if (u.Next < 0)
         {
-            // mehrere Verbände pro Ort leicht versetzt, damit man sie sieht
+            // several units per place slightly offset, so that you can see them
             double ang = u.Id * 2.399, r = 900 + (u.Id % 3) * 500;
             u.X = a.X + Math.Cos(ang) * r; u.Z = a.Z + Math.Sin(ang) * r;
             return;
@@ -252,14 +252,14 @@ static class Sim
         var n = w.Nodes[u.Node];
         if (n.Owner != u.Side && !w.Units.Any(o => o.Side != u.Side && o.Node == n.Id && o.Next < 0))
         {
-            if (Garrison(w, n) > 0) { Hit(w, u, 0.03); u.Morale = Math.Max(0, u.Morale - 0.05); if (!w.Units.Contains(u)) return; }   // Häuserkampf gegen die Ortsverteidigung
+            if (Garrison(w, n) > 0) { Hit(w, u, 0.03); u.Morale = Math.Max(0, u.Morale - 0.05); if (!w.Units.Contains(u)) return; }   // street fighting against the local defence
             Capture(w, n, u.Side, u.Name);
         }
-        if (u.Order is "Angriff" or "Ausbruch" && u.Path.Count == 0 && n.Owner == u.Side)
+        if (u.Order is "attack" or "breakout" && u.Path.Count == 0 && n.Owner == u.Side)
         {
-            // Ziel genommen: sichern, Kräfte sammeln – der nächste Angriff wird stündlich neu entschieden
-            u.Why = u.Order == "Ausbruch" ? $"broke out of the pocket to {n.Name}" : $"took {n.Name}, consolidating";
-            u.Order = "Halten";
+            // target taken: secure, mass the forces – the next attack is decided again every hour
+            u.Why = u.Order == "breakout" ? $"broke out of the pocket to {n.Name}" : $"took {n.Name}, consolidating";
+            u.Order = "hold";
             u.Morale = Math.Max(0, u.Morale - 0.1); u.Supply = Math.Max(0, u.Supply - 0.1);
         }
     }
@@ -270,13 +270,13 @@ static class Sim
         foreach (var m in flip) m.Owner = side;
         n.Owner = side;
         var ids = flip.Select(m => m.Id).ToHashSet();
-        w.Log(side, "front", $"{n.Name} captured by {side.De()} ({by}).", n.X, n.Z);
-        foreach (var ax in w.Axes.Where(a => a.Keys.Contains(n.Id))) ax.Pause = w.Time.AddHours(ax.Op == "Angriff" && ax.OpSide == side ? 3 : 8);   // operative Pause: neu ordnen, nachführen (im Schwerpunkt kürzer)
+        w.Log(side, "front", $"{n.Name} captured by {side.Label()} ({by}).", n.X, n.Z);
+        foreach (var ax in w.Axes.Where(a => a.Keys.Contains(n.Id))) ax.Pause = w.Time.AddHours(ax.Op == "attack" && ax.OpSide == side ? 3 : 8);   // operational pause: reorder, bring up follow-on (shorter in the main effort)
         foreach (var o in w.Objs.Where(o => ids.Contains(o.Node) && o.Side != side && o.Kind != OK.Bridge))
         {
             if (o.Kind is OK.Sam or OK.Ewr or OK.Cp or OK.Tel) { o.Health = 0; w.Log(side, "front", $"{o.Name} abandoned and blown up during the withdrawal.", o.X, o.Z); continue; }
-            Fl(o.Side, "- erobert", o.Stock + o.Fuel); Fl(side, "+ Beute", (o.Stock + o.Fuel) * 0.3);
-            o.Side = side; o.Health *= 0.5; o.Stock *= 0.3; o.Fuel *= 0.3; o.Arms = [];   // erbeutete Waffen passen nicht
+            Fl(o.Side, "- captured", o.Stock + o.Fuel); Fl(side, "+ prize", (o.Stock + o.Fuel) * 0.3);
+            o.Side = side; o.Health *= 0.5; o.Stock *= 0.3; o.Fuel *= 0.3; o.Arms = [];   // captured weapons do not fit
             w.Log(side, "front", $"{o.Name} captured (damaged).", o.X, o.Z);
             if (o.Kind == OK.Airbase) Evacuate(w, o);
         }
@@ -291,9 +291,9 @@ static class Sim
             var nb = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == q.Side && o.Health > 0.3 && o.Id != ab.Id).MinBy(o => Geo.Dist(o.X, o.Z, ab.X, ab.Z));
             if (nb == null) { q.Lost += q.Ac; q.Ac = 0; continue; }
             q.Base = nb.Id;
-            w.Log(q.Side, "luft", $"{q.Name} relocated to {nb.Name}.", nb.X, nb.Z);
+            w.Log(q.Side, "air", $"{q.Name} relocated to {nb.Name}.", nb.X, nb.Z);
         }
-        foreach (var f in w.Flights.Where(f => f.Status == "geplant" && w.Sqns.First(q => q.Id == f.Sqn).Base == ab.Id)) f.Status = "gestrichen";
+        foreach (var f in w.Flights.Where(f => f.Status == "planned" && w.Sqns.First(q => q.Id == f.Sqn).Base == ab.Id)) f.Status = "cancelled";
     }
 
     // ---------- Gefecht ----------
@@ -302,34 +302,34 @@ static class Sim
     {
         foreach (var ax in w.Axes)
         {
-            if (Front(w, ax) is not var (rf, bf) || w.Units.Any(u => u.InDcs && (u.Node == rf || u.Node == bf))) continue;   // diese Front kämpft gerade in DCS
+            if (Front(w, ax) is not var (rf, bf) || w.Units.Any(u => u.InDcs && (u.Node == rf || u.Node == bf))) continue;   // this front is fighting in DCS right now
             foreach (var att in new[] { Side.Red, Side.Blue })
             {
                 int own = att == Side.Red ? rf : bf, tgt = att == Side.Red ? bf : rf;
                 var tn = w.Nodes[tgt];
-                if (ax.Op == "Angriff" && ax.OpSide == att && w.Time < ax.OpSince.AddHours(2)) { Barrage(w, att, tn); continue; }   // Feuervorbereitung
-                var a = w.Units.Where(u => u.Side == att && u.Order == "Angriff" && u.Axis == ax.Id && u.Node == own && u.Next < 0 && !u.InDcs).ToList();
+                if (ax.Op == "attack" && ax.OpSide == att && w.Time < ax.OpSince.AddHours(2)) { Barrage(w, att, tn); continue; }   // Feuervorbereitung
+                var a = w.Units.Where(u => u.Side == att && u.Order == "attack" && u.Axis == ax.Id && u.Node == own && u.Next < 0 && !u.InDcs).ToList();
                 if (a.Count == 0) continue;
                 var d = w.Units.Where(u => u.Side != att && u.Node == tgt && u.Next < 0).ToList();
                 if (d.Count == 0)
                 {
-                    // Ortsverteidigung (Polizei, Reservisten) in Städten und Schlüsselorten: ein schwacher Vorstoß bleibt hängen
+                    // local defence (police, reservists) in cities and key places: a weak probe gets stuck
                     double g = Garrison(w, tn), sa = Odds(w, att, a, tn).A;
                     if (sa < g * 1.2)
                     {
-                        foreach (var u in a) { u.Order = "Halten"; u.Why = $"local defense of {tn.Name} holds ({sa:0.0} vs. {g:0.0})"; }
-                        w.Log(att, "front", $"Local defense of {tn.Name} repels the {att.De()} advance.", tn.X, tn.Z);
+                        foreach (var u in a) { u.Order = "hold"; u.Why = $"local defense of {tn.Name} holds ({sa:0.0} vs. {g:0.0})"; }
+                        w.Log(att, "front", $"Local defense of {tn.Name} repels the {att.Label()} advance.", tn.X, tn.Z);
                         continue;
                     }
-                    foreach (var u in a.Where(u => u.Kind is not (UK.Art or UK.Shorad))) { if (g > 0) Hit(w, u, 0.01); Order(w, u, tgt, "Angriff", $"advancing on {tn.Name}"); }
+                    foreach (var u in a.Where(u => u.Kind is not (UK.Art or UK.Shorad))) { if (g > 0) Hit(w, u, 0.01); Order(w, u, tgt, "attack", $"advancing on {tn.Name}"); }
                     continue;
                 }
                 var (A, D) = Odds(w, att, a, tn);
                 if (A <= 0 || D <= 0) continue;
-                if (!w.Daylight && att == Side.Red) A *= 0.85;                    // Nachtkampf: Blau besser ausgerüstet
+                if (!w.Daylight && att == Side.Red) A *= 0.85;                    // night fighting: Blue is better equipped
                 double r = A / D;
                 double dl = 0.012 * Math.Pow(r, 0.7) * (0.5 + w.Rnd()), al = 0.010 * Math.Pow(1 / r, 0.7) * (0.5 + w.Rnd());
-                foreach (var g in w.Units.Where(u => u.Kind == UK.Art && u.Next < 0 && Geo.Dist(u.X, u.Z, tn.X, tn.Z) < 30000)) g.Supply = Math.Max(0, g.Supply - 0.005);   // Artillerie schießt mit
+                foreach (var g in w.Units.Where(u => u.Kind == UK.Art && u.Next < 0 && Geo.Dist(u.X, u.Z, tn.X, tn.Z) < 30000)) g.Supply = Math.Max(0, g.Supply - 0.005);   // artillery fires along
                 foreach (var u in d) { Hit(w, u, dl * (u.Kind is UK.Art or UK.Shorad ? 0.5 : 1)); u.Morale = Math.Max(0, u.Morale - dl * 1.6); u.Supply = Math.Max(0, u.Supply - 0.006); u.Why = $"under attack at {tn.Name} (ratio {r:0.0}:1)"; }
                 foreach (var u in a) { Hit(w, u, al); u.Morale = Math.Max(0, u.Morale - al * 1.4); u.Supply = Math.Max(0, u.Supply - 0.008); u.Fuel = Math.Max(0, u.Fuel - 0.002); u.Why = $"attacking {tn.Name} (ratio {r:0.0}:1)"; }
                 if (d.FirstOrDefault(u => w.Units.Contains(u)) is { } du && !w.Events.Any(e => e.T > w.Time.AddHours(-6) && e.Kind == "front" && e.Text.StartsWith("CAS requested") && e.Text.Contains(tn.Name)))
@@ -338,18 +338,18 @@ static class Sim
                 if (d.Count == 0 || d.Average(u => u.Str) < 0.35 || d.Average(u => u.Morale) < 0.3)
                 {
                     foreach (var u in d) Retreat(w, u, ax);
-                    w.Log(att, "front", $"Defense at {tn.Name} collapses – {att.Enemy().De()} withdraws.", tn.X, tn.Z);
+                    w.Log(att, "front", $"Defense at {tn.Name} collapses – {att.Enemy().Label()} withdraws.", tn.X, tn.Z);
                 }
                 else if (a.Count == 0 || a.Average(u => u.Morale) < 0.3)
                 {
-                    foreach (var u in a) { u.Order = "Halten"; u.Why = $"attack on {tn.Name} called off"; }
-                    w.Log(att, "front", $"{att.De()} attack on {tn.Name} repulsed.", tn.X, tn.Z);
+                    foreach (var u in a) { u.Order = "hold"; u.Why = $"attack on {tn.Name} called off"; }
+                    w.Log(att, "front", $"{att.Label()} attack on {tn.Name} repulsed.", tn.X, tn.Z);
                 }
             }
         }
     }
 
-    /// Kampfkraft der Ortsverteidigung ohne Verbände: Städte und Orte mit Depot/Hafen/Flugplatz/Werk, im Gebirge stärker.
+    /// Combat power of the local defence without units: cities and places with depot/port/airfield/plant, stronger in the mountains.
     public static double Garrison(World w, Node n)
     {
         bool site = w.Objs.Any(o => o.Node == n.Id && o.Side == n.Owner && o.Kind is OK.Depot or OK.Port or OK.Airbase or OK.Factory or OK.Cp);
@@ -357,7 +357,7 @@ static class Sim
         return g * (1 + Math.Clamp(w.Th.Height(n.X, n.Z) / 3000, 0, 0.4));
     }
 
-    /// Artillerievorbereitung: Stellungen zerschlagen (Eingraben weg), Moral und etwas Stärke kosten. Verbraucht Munition der Geschütze.
+    /// Artillery preparation: smash positions (entrenchment gone), costs morale and some strength. Consumes the guns' ammunition.
     static void Barrage(World w, Side att, Node tn)
     {
         var guns = w.Units.Where(u => u.Side == att && u.Kind == UK.Art && u.Next < 0 && u.Supply > 0.05 && Geo.Dist(u.X, u.Z, tn.X, tn.Z) < 30000).ToList();
@@ -371,18 +371,18 @@ static class Sim
         }
     }
 
-    /// Kräfteverhältnis: Angreifer (+ Artillerie in 30 km) gegen Verteidiger am Ort (eingegraben, Gelände, Stadt, Artillerie).
+    /// Balance of forces: attacker (+ artillery within 30 km) against the defender at the place (dug in, terrain, town, artillery).
     public static (double A, double D) Odds(World w, Side att, IEnumerable<Unit> a, Node tn)
     {
         double Art(bool mine) => w.Units.Where(u => u.Kind == UK.Art && (u.Side == att) == mine && u.Next < 0 && Geo.Dist(u.X, u.Z, tn.X, tn.Z) < 30000).Sum(Power) * 0.6;
-        double terr = 1 + Math.Clamp(w.Th.Height(tn.X, tn.Z) / 3000, 0, 0.4) + (tn.Size > 6000 ? 0.1 : 0);   // Gebirge/Pässe: bis +40 %
+        double terr = 1 + Math.Clamp(w.Th.Height(tn.X, tn.Z) / 3000, 0, 0.4) + (tn.Size > 6000 ? 0.1 : 0);   // mountains/passes: up to +40 %
         var d = w.Units.Where(u => u.Side != att && u.Node == tn.Id && u.Next < 0);
         return (a.Sum(Power) + Art(true), d.Sum(u => Power(u) * (1 + u.Dig)) * terr + Art(false));
     }
 
     public static void Hit(World w, Unit u, double loss)
     {
-        // Wracks bleiben liegen (auch in Folgemissionen): je verlorenes Fahrzeug eins, verstreut um die Stellung
+        // wrecks stay where they are (also in follow-on missions): one per lost vehicle, scattered around the position
         var tpl = Scenario.Templates[u.Template];
         for (w.WreckAcc += Math.Min(u.Str, loss) * u.Veh; w.WreckAcc >= 1; w.WreckAcc--)
         {
@@ -394,7 +394,7 @@ static class Sim
         u.Str = Math.Max(0, u.Str - loss);
         if (u.Str >= 0.08) return;
         w.Units.Remove(u);
-        w.Log(u.Side.Enemy(), "front", $"{u.Name} ({u.Side.De()}) wiped out.", u.X, u.Z);
+        w.Log(u.Side.Enemy(), "front", $"{u.Name} ({u.Side.Label()}) wiped out.", u.X, u.Z);
     }
 
     static void Retreat(World w, Unit u, Axis ax)
@@ -402,14 +402,14 @@ static class Sim
         int i = ax.Keys.IndexOf(u.Node);
         int step = u.Side == Side.Red ? -1 : 1;
         for (int k = i + step; k >= 0 && k < ax.Keys.Count; k += step)
-            if (w.Nodes[ax.Keys[k]].Owner == u.Side) { Order(w, u, ax.Keys[k], "Rückzug", $"withdrawing to {w.Nodes[ax.Keys[k]].Name}"); u.Dig = 0; return; }
+            if (w.Nodes[ax.Keys[k]].Owner == u.Side) { Order(w, u, ax.Keys[k], "withdraw", $"withdrawing to {w.Nodes[ax.Keys[k]].Name}"); u.Dig = 0; return; }
         var safe = w.Nodes.Where(n => n.Owner == u.Side && n.Id != u.Node).MinBy(n => Geo.Dist(n.X, n.Z, u.X, u.Z));
-        if (safe != null) Order(w, u, safe.Id, "Rückzug", $"withdrawing to {safe.Name}");
+        if (safe != null) Order(w, u, safe.Id, "withdraw", $"withdrawing to {safe.Name}");
     }
 
-    // ---------- Stündlich: KI, Logistik, Reparatur, Wetter ----------
+    // ---------- Hourly: AI, logistics, repair, weather ----------
 
-    /// Kräfteverlauf: Bodenstärke (Kampfkraft der Verbände), einsatzbereite und reparierbare Maschinen ohne Unterstützer, SAM-Stellungen
+    /// Strength trend: ground strength (combat power of the units), ready and repairable aircraft without supporters, SAM sites
     public static void Snapshot(World w)
     {
         double G(Side s) => Math.Round(w.Units.Where(u => u.Side == s).Sum(u => u.Str * Pow[u.Kind]), 1);
@@ -418,7 +418,7 @@ static class Sim
         w.History.Add(new Snap { T = w.Time, RedG = G(Side.Red), BlueG = G(Side.Blue), RedA = A(Side.Red), BlueA = A(Side.Blue), RedS = M(Side.Red), BlueS = M(Side.Blue) });
     }
 
-    static double Sup(World w, Side s) => s == w.Player ? 1 : w.SupplyPct / 100.0;   // Nachschub des Gegners nach Schwierigkeit
+    static double Sup(World w, Side s) => s == w.Player ? 1 : w.SupplyPct / 100.0;   // enemy supply according to difficulty
 
     static void Hourly(World w)
     {
@@ -439,84 +439,84 @@ static class Sim
         if (w.Time.Hour == 6) { Report(w); if (w.History.Count == 0 || w.Time - w.History[^1].T > TimeSpan.FromHours(12)) Snapshot(w); }
         foreach (var u in w.Units.ToList())
         {
-            if (u.Order is "Halten" or "Verteidigen" && u.Next < 0) u.Dig = Math.Min(0.4, u.Dig + 0.03);
-            if (u.Order != "Angriff") u.Morale = Math.Min(1, u.Morale + (u.Supply > 0.3 && u.Fuel > 0.1 ? 0.03 : 0.005));
-            if (u.Order == "Auffrischen" && u.Next < 0 && Depot(w, u, 15000) is { } dp && dp.Stock > 50)
+            if (u.Order is "hold" or "defend" && u.Next < 0) u.Dig = Math.Min(0.4, u.Dig + 0.03);
+            if (u.Order != "attack") u.Morale = Math.Min(1, u.Morale + (u.Supply > 0.3 && u.Fuel > 0.1 ? 0.03 : 0.005));
+            if (u.Order == "refit" && u.Next < 0 && Depot(w, u, 15000) is { } dp && dp.Stock > 50)
             {
                 double add = Math.Min(0.03, 1 - u.Str);
                 u.Str += add; dp.Stock -= add * 300; Fl(u.Side, "- Auffrischen", add * 300);
-                if (u.Str > 0.85 && u.Morale > 0.7) { u.Order = "Reserve"; u.Role = "reserve"; u.Why = "refitted"; }
+                if (u.Str > 0.85 && u.Morale > 0.7) { u.Order = "reserve"; u.Role = "reserve"; u.Why = "refitted"; }
             }
-            // Kessel: solange Sprit da ist, Ausbruch zum nächsten eigenen Depot; ohne Munition und Sprit bricht die Moral, schließlich Kapitulation
+            // pocket: as long as there is fuel, breakout to the next own depot; without ammunition and fuel morale collapses, finally capitulation
             if (u.Dp < 0 && u.Fuel > 0.08 && u.Next < 0 && u.Path.Count == 0 && !u.InDcs
                 && w.Objs.Where(o => o.Kind == OK.Depot && o.Side == u.Side && o.Health > 0.2).MinBy(o => Geo.Dist(o.X, o.Z, u.X, u.Z)) is { } home
-                && Path(w, u.Node, home.Node, u.Side, false, attack: true) is { Count: > 0 })   // kein Weg: nächste Stunde neu versuchen
+                && Path(w, u.Node, home.Node, u.Side, false, attack: true) is { Count: > 0 })   // no way: try again next hour
             {
-                Order(w, u, home.Node, "Ausbruch", $"breaking out of the pocket at {w.Nodes[u.Node].Name} toward {home.Name}");
+                Order(w, u, home.Node, "breakout", $"breaking out of the pocket at {w.Nodes[u.Node].Name} toward {home.Name}");
                 w.Log(u.Side, "front", $"{u.Name} is encircled at {w.Nodes[u.Node].Name} and breaks out toward {home.Name}.", u.X, u.Z);
             }
             if (u.Dp < 0 && u.Supply < 0.1 && u.Fuel < 0.1)
             {
                 u.Morale = Math.Max(0, u.Morale - 0.04);
-                if (u.Morale < 0.15) { w.Units.Remove(u); w.Log(Side.None, "front", $"{u.Name} ({u.Side.De()}) encircled without ammo or fuel – surrenders at {w.Nodes[u.Node].Name}.", u.X, u.Z); }
+                if (u.Morale < 0.15) { w.Units.Remove(u); w.Log(Side.None, "front", $"{u.Name} ({u.Side.Label()}) encircled without ammo or fuel – surrenders at {w.Nodes[u.Node].Name}.", u.X, u.Z); }
             }
         }
         foreach (var o in w.Objs)
         {
-            // Instandsetzung auch aus 0 %: Plätze schnell, Depots (verteilte Lager) mittel, Werke langsam. Radare: Ersatz in ~10 h, unter 10 % = zerstört. Brücken: Pioniere (unten).
-            // Pistenkrater: Pioniere flicken mit Material vom Platz (4 t/h); ohne Material kaum Fortschritt
+            // repair also from 0 %: airfields fast, depots (distributed stores) medium, plants slow. Radars: replacement in ~10 h, below 10 % = destroyed. Bridges: engineers (below).
+            // runway craters: engineers patch with material from the airfield (4 t/h); without material barely any progress
             double rep = o.Kind switch { OK.Airbase => o.Stock > 20 ? 0.06 : 0.01, OK.Depot => 0.03, OK.Sam or OK.Ewr => o.Health >= 0.1 ? 0.02 : 0, OK.Bridge or OK.Tel => 0.0, _ => 0.01 };
             if (o.Health < 1)
             {
                 bool was = Air.Open(o, 0.35);
-                o.Fix(rep);                                                   // Teil für Teil, Piste zuerst
-                if (o.Kind == OK.Airbase && o.Stock > 20) { o.Stock -= 4; Fl(o.Side, "- Pioniere", 4); }
-                if (o.Kind == OK.Airbase && !was && Air.Open(o, 0.35)) w.Log(o.Side, "logistik", $"Runway at {o.Name} repaired – airfield open again.", o.X, o.Z);
+                o.Fix(rep);                                                   // piece by piece, runway first
+                if (o.Kind == OK.Airbase && o.Stock > 20) { o.Stock -= 4; Fl(o.Side, "- engineers", 4); }
+                if (o.Kind == OK.Airbase && !was && Air.Open(o, 0.35)) w.Log(o.Side, "supply", $"Runway at {o.Name} repaired – airfield open again.", o.X, o.Z);
             }
             if (o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles < Scenario.Sams[o.Sys].Missiles && w.Time.Hour % 6 == 0) o.Missiles = Scenario.Sams[o.Sys].Missiles;
-            if (o.Kind == OK.Airbase && o.Arms != null && o.Stock > 40 && o.P("Ammo dump") > 0.3)   // Waffen aus dem Material des Platzes: ~3 % des Solls je Stunde, 0,2 t je Stück
+            if (o.Kind == OK.Airbase && o.Arms != null && o.Stock > 40 && o.P("Ammo dump") > 0.3)   // weapons from the airfield's own material: ~3 % of the establishment per hour, 0.2 t per piece
                 foreach (var (c, full) in Air.Full(w, o))
                     if (o.Arms.GetValueOrDefault(c) < full)
                     {
                         int add = Math.Max(1, full * 3 / 100);
-                        o.Arms[c] = Math.Min(full, o.Arms.GetValueOrDefault(c) + add); o.Stock -= add * 0.2; Fl(o.Side, "- Waffen", add * 0.2);
+                        o.Arms[c] = Math.Min(full, o.Arms.GetValueOrDefault(c) + add); o.Stock -= add * 0.2; Fl(o.Side, "- weapons", add * 0.2);
                     }
-            if (o.Kind == OK.Bridge) o.Flow *= 0.96;                       // gleitender Tagesfluss
+            if (o.Kind == OK.Bridge) o.Flow *= 0.96;                       // rolling daily flow
         }
-        // Pioniere: Brücken baut die Seite wieder auf, der das Gelände gehört – 10 t Material pro Stunde aus einem Depot im Umkreis von 60 km.
+        // Engineers: the side that owns the terrain rebuilds the bridge – 10 t of material per hour from a depot within 60 km.
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Bridge && o.Health < 1 && !o.InDcs))
         {
             var s = Air.OwnerAt(w, o.X, o.Z);
             var d = w.Objs.Where(d => d.Kind == OK.Depot && d.Side == s && d.Health > 0.2 && d.Stock > 30 && Geo.Dist(d.X, d.Z, o.X, o.Z) < 60000).MinBy(d => Geo.Dist(d.X, d.Z, o.X, o.Z));
             if (d == null) continue;
             double before = o.Health;
-            o.Health = Math.Min(1, o.Health + 0.03); d.Stock -= 10; Fl(d.Side, "- Pioniere", 10);
-            if (before < 0.3 && o.Health >= 0.3) w.Log(s, "logistik", $"{o.Name} temporarily restored by engineers (material from {d.Name}).", o.X, o.Z);
+            o.Health = Math.Min(1, o.Health + 0.03); d.Stock -= 10; Fl(d.Side, "- engineers", 10);
+            if (before < 0.3 && o.Health >= 0.3) w.Log(s, "supply", $"{o.Name} temporarily restored by engineers (material from {d.Name}).", o.X, o.Z);
         }
-        // IADS: SAM, deren Stellung der Gegner genau kennt, zieht um (1 h stumm). Seine Sichtung zeigt dann ins Leere.
+        // IADS: a SAM whose position the enemy knows exactly relocates (1 h silent). Its detection then points at nothing.
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Health > 0.3 && !o.InDcs).ToList())
             if (w.Intel(o.Side.Enemy()).TryGetValue($"O{o.Id}", out var k) && Geo.Dist(k.X, k.Z, o.X, o.Z) < 500 && w.Chance(0.15))
             {
                 var (nx, nz) = Scenario.Near(w, o.X, o.Z, 6000);
                 if (Air.OwnerAt(w, nx, nz) != o.Side) continue;
                 o.X = nx; o.Z = nz; o.QuietUntil = w.Time.AddHours(1);
-                w.Log(o.Side, "flugabwehr", $"{o.Name} relocates – the enemy had located it.", o.X, o.Z);
+                w.Log(o.Side, "air defense", $"{o.Name} relocates – the enemy had located it.", o.X, o.Z);
             }
         foreach (var q in w.Sqns)
         {
             int due = q.Repair.RemoveAll(t => t <= w.Time);
             q.Ac += due;
-            // Ersatz aus der Heimat: 1 Maschine + Pilot pro Tag bis zur Sollstärke
+            // replacement from the homeland: 1 aircraft + pilot per day up to the establishment
             int have = q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && Air.Up(f)).Sum(f => f.Alive);
             if (w.Time.Hour == 6 && have < q.Size)
             {
                 q.Ac++;
                 q.Pilots.Add(new Pilot { Name = Scenario.PilotName(w, q.Side, q.Country), Skill = Math.Clamp(1 + (q.Side != w.Player ? w.SkillAdj : 0), 0, 3) });
-                w.Log(q.Side, "luft", $"{q.Name}: replacement aircraft arrived ({have + 1}/{q.Size}).");
+                w.Log(q.Side, "air", $"{q.Name}: replacement aircraft arrived ({have + 1}/{q.Size}).");
             }
         }
         foreach (var p in w.Sqns.SelectMany(q => q.Pilots)) p.Fatigue = Math.Max(0, p.Fatigue - 0.08);
-        var cut = w.Time.AddHours(-12);                                     // Bewegliches veraltet nach 12 h, Stellungen (SAM) nach 48 h
+        var cut = w.Time.AddHours(-12);                                     // mobile contacts expire after 12 h, positions (SAM) after 48 h
         foreach (var d in new[] { w.IntelRed, w.IntelBlue })
             foreach (var k in d.Where(kv => kv.Value.T < (kv.Key[0] == 'O' ? cut.AddHours(-36) : cut)).Select(kv => kv.Key).ToList()) d.Remove(k);
         w.Flights.RemoveAll(f => f.Done && f.Land < w.Time.AddHours(-30));
@@ -524,8 +524,8 @@ static class Sim
         Victory(w);
     }
 
-    /// Raketen und Drohnen (Startlage): Salve auf das wertvollste bekannte Ziel des Gegners (Häfen, Werke, Depots, Plätze).
-    /// Jede Patriot-Batterie in Reichweite fängt mit 60 % ab (2 Flugkörper). Getroffene oder zerstörte Startstellung = weniger bzw. keine Salven.
+    /// Missiles and drones (launch posture): salvo on the most valuable known target of the enemy (ports, plants, depots, airfields).
+    /// Every Patriot battery in range engages with 60 % (2 missiles). A hit or destroyed launch position = fewer or no salvos.
     static void Rockets(World w)
     {
         foreach (var (s, from, perDay) in w.S.Rockets)
@@ -537,7 +537,7 @@ static class Sim
         }
     }
 
-    /// Wertvollstes bekanntes Ziel des Gegners in Reichweite, das die Kriegsphase freigibt.
+    /// Most valuable known enemy target in range that the war phase releases.
     static Obj? RocketTarget(World w, Obj src, double range)
     {
         var know = w.Intel(src.Side);
@@ -545,24 +545,24 @@ static class Sim
             .MaxBy(o => o.Value * o.Health * (0.6 + 0.8 * w.Rnd()));
     }
 
-    /// Einschlag auf t – jede Patriot-Batterie in Reichweite fängt mit 60 % ab (2 Flugkörper).
+    /// Impact at t – every Patriot battery in range engages with 60 % (2 missiles).
     static void Salvo(World w, Obj src, Obj t, double dmg)
     {
         var pat = w.Objs.Where(o => o.Side == t.Side && o.Kind == OK.Sam && o.Sys == "Patriot" && o.Health > 0.3 && o.Missiles >= 2 && !o.Decoy && Geo.Dist(o.X, o.Z, t.X, t.Z) < o.Range).ToList();
         foreach (var p in pat) p.Missiles -= 2;
         if (pat.Count > 0 && w.Chance(1 - Math.Pow(0.4, pat.Count)))
         {
-            w.Log(Side.None, "luft", $"Missile attack from {src.Name} on {t.Name} – intercepted ({string.Join(", ", pat.Select(p => p.Name))}).", t.X, t.Z);
+            w.Log(Side.None, "air", $"Missile attack from {src.Name} on {t.Name} – intercepted ({string.Join(", ", pat.Select(p => p.Name))}).", t.X, t.Z);
             return;
         }
         double before = t.Health;
         t.Health = Math.Max(0, t.Health - dmg);
         if (t.Kind == OK.Depot) { t.Stock *= 0.85; t.Fuel *= 0.85; }
-        w.Log(Side.None, "luft", $"Missile impact from {src.Name}: {t.Name} hit, condition {before:P0} → {t.Health:P0}.", t.X, t.Z);
+        w.Log(Side.None, "air", $"Missile impact from {src.Name}: {t.Name} hit, condition {before:P0} → {t.Health:P0}.", t.X, t.Z);
     }
 
-    /// Raketenwerfer (Scud/MLRS): schießen bevorzugt nachts, danach packen sie zusammen. Der Start verrät die Stellung (Satellit, AWACS) –
-    /// Jagd auf den Werfer. Kennt der Gegner die Stellung genau, fährt er weiter (shoot and scoot). Täglich 2 Raketen Nachschub.
+    /// Missile launchers (Scud/MLRS): prefer to fire at night, then pack up. The launch gives the position away (satellite, AWACS) –
+    /// hunt for the launcher. If the enemy knows the position exactly, it moves on (shoot and scoot). 2 missiles of resupply per day.
     static void Launchers(World w)
     {
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Tel && o.Health > 0.3 && !o.InDcs).ToList())
@@ -574,7 +574,7 @@ static class Sim
                 var (nx, nz) = Scenario.Near(w, o.X, o.Z, 15000);
                 if (Air.OwnerAt(w, nx, nz) != o.Side) continue;
                 (o.X, o.Z, o.QuietUntil) = (nx, nz, w.Time.AddHours(1));
-                w.Log(o.Side, "luft", $"{o.Name} moved to a new hide – the enemy had located it.", o.X, o.Z);
+                w.Log(o.Side, "air", $"{o.Name} moved to a new hide – the enemy had located it.", o.X, o.Z);
                 continue;
             }
             if (w.Time < o.QuietUntil || o.Missiles == 0 || !w.Chance(w.Daylight ? 0.1 : 0.25) || RocketTarget(w, o, o.Sys == "MLRS" ? 80000 : 300000) is not { } t) continue;
@@ -585,22 +585,22 @@ static class Sim
         }
     }
 
-    /// Luftlandung am Ziel: abgesetzte Kräfte (Stärke nach gelandeten Maschinen) nehmen den Ort, wenn ihn niemand hält.
+    /// Airlanding at the target: landed forces (strength per landed aircraft) take the place if nobody holds it.
     public static void Drop(World w, Flight f)
     {
         var n = w.Nodes[f.Target];
         var tpl = w.S.Oob.Where(o => o.S == f.Side).OrderBy(o => o.K == UK.Motor ? 0 : 1).First().Tpl;
         var u = Scenario.NewUnit(w, f.Side, UK.Motor, -1, "reserve", n, tpl, $"Air assault group {f.Callsign}");
-        (u.Str, u.Supply, u.Order) = (Math.Clamp(0.25 * f.Alive, 0.1, 0.5), 0.5, "Halten");
+        (u.Str, u.Supply, u.Order) = (Math.Clamp(0.25 * f.Alive, 0.1, 0.5), 0.5, "hold");
         f.Result = $"Troops landed at {n.Name}.";
         if (n.Owner != f.Side && !w.Units.Any(x => x.Side != f.Side && x.Node == n.Id)) Capture(w, n, f.Side, "air assault");
         w.Log(f.Side, "front", $"{f.Callsign}: air assault group landed at {n.Name} behind the enemy front.", n.X, n.Z);
-        News(w, "AIR ASSAULT", $"{f.Side.De()} troops land at {n.Name}.");
+        News(w, "AIR ASSAULT", $"{f.Side.Label()} troops land at {n.Name}.");
     }
 
-    // ---------- Kriegsphasen, Verbündete, Waffenstillstand ----------
+    // ---------- War phases, allies, ceasefire ----------
 
-    /// Kriegsphase (ROE): 0 nur militärische Ziele, 1 + Werke/Häfen, 2 + Regierung/Generalstab (Gefechtsstände ab Wert 5).
+    /// War phase (ROE): 0 military targets only, 1 + plants/ports, 2 + government/general staff (command posts from value 5).
     public static bool Roe(World w, Obj o) => o.Kind switch { OK.Factory or OK.Port => w.Esc >= 1, OK.Cp => o.Value < 5 || w.Esc >= 2, _ => true };
 
     public static void Escalate(World w, int lvl, string why)
@@ -614,10 +614,10 @@ static class Sim
 
     static double Ground(World w, Side s) => w.Units.Where(u => u.Side == s).Sum(u => u.Str * Pow[u.Kind]);
 
-    /// Stunde einer Verstärkung: H ≥ 0 ab Kriegsbeginn, H < 0 so viele Stunden nach dem Kriegseintritt des Verbündeten (-1 = noch nicht).
+    /// Hour of a reinforcement: H ≥ 0 from the start of the war, H < 0 that many hours after the ally joined (-1 = not yet).
     static int Due(World w, int h, Side s) => h >= 0 ? h : (s == Side.Red ? w.JoinRed : w.JoinBlue) is var j and >= 0 ? j - h : -1;
 
-    /// Verbündeter tritt ein (Setup.Join): wenn der Krieg auf Phase 3 eskaliert oder die Seite nach zwei Tagen klar unterliegt.
+    /// Ally joins (Setup.Join): when the war escalates to phase 3 or the side is clearly losing after two days.
     static void Join(World w, int hour)
     {
         foreach (var (s, text) in w.S.Join)
@@ -629,19 +629,19 @@ static class Sim
         }
     }
 
-    /// Waffenstillstand: verliert die KI-Seite nach vier Tagen klar, bietet sie ihn an (höchstens zweimal, 48 h Abstand, 12 h gültig). Annehmen = Kriegsende (Web).
+    /// Ceasefire: if the AI side is clearly losing after four days, it offers one (at most twice, 48 h apart, valid 12 h). Accepting = end of war (Web).
     static void Truce(World w, int hour)
     {
         var ai = w.Player.Enemy();
         if (w.Truce != "" && w.Time >= w.TruceAt.AddHours(12)) { w.Truce = ""; w.Log(w.Player, "ato", "The ceasefire offer has lapsed – the war goes on."); }
         if (w.Over != "" || hour < 96 || w.Truce != "" || w.Truces >= 2 || w.Time < w.TruceAt.AddHours(48) || Ground(w, ai) >= 0.7 * Ground(w, w.Player)) return;
         (w.Truces, w.TruceAt) = (w.Truces + 1, w.Time);
-        w.Truce = $"{ai.De()} offers a ceasefire along the current front line.";
+        w.Truce = $"{ai.Label()} offers a ceasefire along the current front line.";
         w.Log(w.Player, "ato", $"{w.Truce} Accept or reject it in the campaign view (valid 12 h).");
         News(w, "CEASEFIRE OFFER", w.Truce);
     }
 
-    /// Verstärkung reist an: per Schiff in den Hafen, per Bahn vom Kartenrand zum Depot – oder wird vor Ort aufgestellt.
+    /// Reinforcements travel in: by ship into the port, by rail from the map edge to the depot – or they are raised on site.
     static void Reinforce(World w, int i)
     {
         var r = w.S.Reinf[i];
@@ -655,7 +655,7 @@ static class Sim
         }
         if (to != null)
         {
-            var best = w.S.Gates.Where(g => g.S == r.S).Select(g => Scenario.Find(w, g.At)).OfType<Node>().Where(g => g.Owner == r.S && g.Id != t.Id)   // am Einspeiseort selbst: gleich da
+            var best = w.S.Gates.Where(g => g.S == r.S).Select(g => Scenario.Find(w, g.At)).OfType<Node>().Where(g => g.Owner == r.S && g.Id != t.Id)   // at the feed-in place itself: straight there
                 .Select(g => (g, p: Path(w, g.Id, t.Id, r.S, true, rail: true))).Where(x => x.p != null).OrderBy(x => PathLen(w, x.g.Id, x.p!)).FirstOrDefault();
             if (best.p != null)
             {
@@ -676,7 +676,7 @@ static class Sim
         w.Log(r.S, "front", $"Reinforcements: {u.Name} arrives at {n.Name}{(str < 0.99 ? $" ({u.Str:P0} combat-ready – losses in transit)" : "")}.", n.X, n.Z);
     }
 
-    /// Kriegsende: eine Seite hat alle Schlüsselorte der Achsen oder alle Flugplätze verloren oder nur noch 20 % der gegnerischen Bodenstärke.
+    /// End of war: a side has lost all key places of the axes or all airfields, or has only 20 % of the enemy's ground strength.
     static void Victory(World w)
     {
         if (w.Over != "") return;
@@ -686,27 +686,27 @@ static class Sim
             double r = Str(s) / Math.Max(0.01, Str(s.Enemy()));
             var econ = w.Objs.Where(o => o.Side == s && o.Kind is OK.Port or OK.Factory or OK.Depot or OK.Cp).ToList();
             double e = econ.Sum(o => o.Value * o.Health) / Math.Max(0.01, econ.Sum(o => o.Value));
-            bool land = w.Axes.Count > 0;                                   // ohne Landfront (Luft-/Seekrieg) zählt die Kriegswirtschaft – frühestens nach 7 Tagen (Instandsetzung läuft)
+            bool land = w.Axes.Count > 0;                                   // without a land front (air/sea war) the war economy counts – earliest after 7 days (repair is running)
             string why = land && w.Axes.SelectMany(a => a.Keys).All(k => w.Nodes[k].Owner != s) ? "has lost all key towns"
                 : !w.Objs.Any(o => o.Kind == OK.Airbase && o.Side == s && o.Health > 0) ? "has lost all airfields"
                 : land && r < 0.2 ? $"is down to {r:P0} of the enemy's ground strength"
                 : !land && econ.Count > 0 && e < 0.25 && w.Time >= w.Start.AddDays(7) ? $"has lost its war economy (ports, factories, depots, HQs at {e:P0})" : "";
             if (why == "") continue;
-            w.Over = $"End of war – {s.Enemy().De()} wins: {s.De()} {why}.";
+            w.Over = $"End of war – {s.Enemy().Label()} wins: {s.Label()} {why}.";
             w.Speed = 0;
-            w.Log(Side.None, "kriegsende", w.Over);
+            w.Log(Side.None, "war end", w.Over);
             return;
         }
     }
 
     static void Weather(World w)
     {
-        // Fronten ziehen von West nach Ost über das Kampfgebiet: davor Aufzug + Südwestwind, an der Front Regen und tiefe Basis, dahinter Aufklaren mit Nordwest.
+        // fronts run west to east across the combat area: ahead of them lift + south-west wind, at the front rain and a low base, behind it clearing with north-west.
         var x = w.Wx;
         double mid = w.Nodes.Average(n => n.Z);
         bool ahead = x.FrontZ < mid - 60000;
         x.FrontZ += x.FrontKmh * 1000;
-        if (ahead && x.FrontZ >= mid - 60000) w.Log(Side.None, "wetter", $"Weather front reaches the battle area: {(x.FrontStr > 0.75 ? "strong – " : "")}rain, low clouds and wind for about {120 / x.FrontKmh:0} hours.");
+        if (ahead && x.FrontZ >= mid - 60000) w.Log(Side.None, "weather", $"Weather front reaches the battle area: {(x.FrontStr > 0.75 ? "strong – " : "")}rain, low clouds and wind for about {120 / x.FrontKmh:0} hours.");
         if (x.FrontKmh == 0 || x.FrontZ > mid + 400000)
         {
             x.FrontZ = mid - 500000 - w.Rnd() * 700000; x.FrontKmh = 25 + w.Rnd() * 20; x.FrontStr = 0.5 + w.Rnd() * 0.5;
@@ -714,25 +714,25 @@ static class Sim
         double dz = mid - x.FrontZ, k = x.FrontStr * Math.Exp(-Math.Pow(dz / 80000, 2)), shield = x.FrontStr * Math.Exp(-Math.Pow((dz - 60000) / 160000, 2));
         x.FrontKm = dz / 1000;
         x.Cloud = Math.Clamp(0.15 + 0.85 * shield + (w.Rnd() - 0.5) * 0.1, 0, 1);
-        x.Rain = k > 0.55 || dz < 0 && k > 0.3 && w.Rnd() < 0.4;          // hinter der Front noch Schauer
+        x.Rain = k > 0.55 || dz < 0 && k > 0.3 && w.Rnd() < 0.4;          // behind the front still showers
         x.Base = Math.Clamp(3200 - 2700 * k + (w.Rnd() - 0.5) * 300, 400, 3500);
         x.Wind = 3 + 11 * k + w.Rnd() * 2;
         x.WindDir = (dz > 0 ? 220 : 300) + (w.Rnd() - 0.5) * 30;
         x.Qnh = 766 - 16 * k - (dz > 0 ? 4 * shield : 0);
         x.Temp = w.S.Temp + 6 * Math.Sin((w.Time.Hour - 9) / 24.0 * 2 * Math.PI) - x.Cloud * 3 - (dz < 0 ? 3 * x.FrontStr : 0);
         x.Vis = x.Rain ? (k > 0.8 ? 4000 : 8000) : x.Cloud > 0.9 ? 15000 : 40000;
-        // Schnee auf den Hochpässen (ca. 2400 m): Niederschlag bei unter 13 °C im Tal. Räumen dauert 12 h nach dem letzten Schneefall.
+        // Snow on the high passes (approx. 2400 m): precipitation below 13 °C in the valley. Clearing takes 12 h after the last snowfall.
         bool was = x.Snow;
         if (x.Rain && x.Temp < 13) x.SnowUntil = w.Time.AddHours(12);
         x.Snow = w.Time < x.SnowUntil;
-        if (x.Snow != was && w.S.SnowText != "") w.Log(Side.None, "wetter", x.Snow ? $"Snowfall in the high mountains: {w.S.SnowText} closed." : $"Passes cleared: {w.S.SnowText} open again.");
+        if (x.Snow != was && w.S.SnowText != "") w.Log(Side.None, "weather", x.Snow ? $"Snowfall in the high mountains: {w.S.SnowText} closed." : $"Passes cleared: {w.S.SnowText} open again.");
     }
 
-    // ---------- Operationen: Schwerpunkt je Seite ----------
+    // ---------- Operations: main effort per side ----------
 
-    /// Sicherungslinie: an jeder Straße über die Front je Seite ein Stützpunkt (Zug) bei 35 % vom eigenen Ort Richtung Feind, wo kein Verband steht,
-    /// dazwischen alle ~9 km entlang der Frontlinie (auch im Gebirge) 3 km hinter der Linie. Gehört dem nächsten eigenen Kampfverband
-    /// (Verluste in DCS treffen ihn). Abgeleitet aus Besitz und Verbänden, nicht gespeichert.
+    /// Security line: on every road across the front one strong point (platoon) per side at 35 % from own place toward the enemy, where no unit stands,
+    /// between them every ~9 km along the front line (also in the mountains) 3 km behind the line. Belongs to the nearest own combat unit
+    /// (losses in DCS hit it). Derived from ownership and units, not stored.
     public record Post(Side Side, double X, double Z, int Unit, int Toward);
     public static List<Post> Line(World w)
     {
@@ -759,8 +759,8 @@ static class Sim
         return l;
     }
 
-    /// Frontlinie wie auf der Karte: Nulllinie von (Abstand zum nächsten blauen − zum nächsten roten Ort) im 2,5-km-Raster, bis 40 km von Orten,
-    /// ohne Meer. Punkte auf der Linie, nur bei Besitzwechsel neu gerechnet.
+    /// Front line as on the map: zero line of (distance to the nearest blue − to the nearest red place) in a 2.5 km grid, up to 40 km from places,
+    /// without sea. Points on the line, recomputed only when ownership changes.
     static (Theater? Th, string Key, List<P> Pts) frontCache = (null, "", []);
     public static List<P> FrontLine(World w)
     {
@@ -799,8 +799,8 @@ static class Sim
 
     static IEnumerable<Unit> AtFront(World w, Side s, int node) => w.Units.Where(u => u.Side == s && u.Node == node && u.Next < 0 && u.Kind is not (UK.Art or UK.Shorad));
 
-    /// Je Seite höchstens ein Schwerpunkt: Bereitstellung (Reserven, Artillerie, Vorrat heran, 12–24 h) → Angriff (2 h Feuervorbereitung, dann Sturm)
-    /// → Kulmination (Munition, Sprit, Verluste, Moral, 72 h) → Konsolidierung (12 h). Danach greift oft der Gegner an derselben Achse an.
+    /// At most one main effort per side: staging (reserves, artillery, bring stock up, 12–24 h) → attack (2 h fire preparation, then assault)
+    /// → culmination (ammunition, fuel, losses, morale, 72 h) → consolidation (12 h). Then the enemy often attacks on the same axis.
     static void Ops(World w)
     {
         foreach (var ax in w.Axes.Where(a => a.Op != ""))
@@ -808,41 +808,41 @@ static class Sim
             var s = ax.OpSide; double h = (w.Time - ax.OpSince).TotalHours;
             if (Front(w, ax) is not var (rf, bf)) { EndOp(w, ax, $"Axis {ax.Name}: front dissolved."); continue; }
             int own = s == Side.Red ? rf : bf, enemy = s == Side.Red ? bf : rf;
-            if (ax.Op != "Konsolidierung") foreach (var u in AtFront(w, s, own)) u.Axis = ax.Id;   // im Schwerpunkt kämpft alles, was am Frontort steht
+            if (ax.Op != "consolidation") foreach (var u in AtFront(w, s, own)) u.Axis = ax.Id;   // in the main effort everything standing at the front place fights
             var at = AtFront(w, s, own).ToList();
-            var op = w.Units.Where(u => u.Side == s && u.Axis == ax.Id && u.Kind is not (UK.Art or UK.Shorad) && u.Order is not ("Auffrischen" or "Rückzug")
-                                        && Geo.Dist(u.X, u.Z, w.Nodes[own].X, w.Nodes[own].Z) < 60000).ToList();   // auch die schon Vorgerückten
+            var op = w.Units.Where(u => u.Side == s && u.Axis == ax.Id && u.Kind is not (UK.Art or UK.Shorad) && u.Order is not ("refit" or "withdraw")
+                                        && Geo.Dist(u.X, u.Z, w.Nodes[own].X, w.Nodes[own].Z) < 60000).ToList();   // also those already advanced
             var (A, D) = Odds(w, s, at, w.Nodes[enemy]);
             double mun = op.Count == 0 ? 0 : op.Average(u => u.Supply), pol = op.Count == 0 ? 0 : op.Average(u => u.Fuel);
             switch (ax.Op)
             {
-                case "Bereitstellung":
+                case "staging":
                     if (h >= 6 && A < 1.3 * D) Reserves(w, s, ax, own, 1, $"reinforcing the attack on {w.Nodes[enemy].Name}");
                     if (!ax.Warned && h >= 6 && w.Chance(0.25))
                     {
                         ax.Warned = true;
-                        w.Log(s.Enemy(), "front", $"Recon: {s.De()} massing forces at {w.Nodes[own].Name} – attack on axis {ax.Name} likely.", w.Nodes[own].X, w.Nodes[own].Z);
+                        w.Log(s.Enemy(), "front", $"Recon: {s.Label()} massing forces at {w.Nodes[own].Name} – attack on axis {ax.Name} likely.", w.Nodes[own].X, w.Nodes[own].Z);
                     }
-                    bool moving = w.Units.Any(u => u.Side == s && u.Axis == ax.Id && u.Order == "Verlegen");
+                    bool moving = w.Units.Any(u => u.Side == s && u.Axis == ax.Id && u.Order == "redeploy");
                     if (h >= 12 && (!moving || h >= 24) && mun >= 0.6 && pol >= 0.5 && A >= 1.1 * D && (w.Daylight || s == Side.Blue) && w.Chance(0.35))
                     {
-                        Stage(ax, "Angriff", w.Time);
-                        w.Log(Side.None, "front", $"{s.De()} attacks on axis {ax.Name}: artillery fire on {w.Nodes[enemy].Name}, then assault ({A:0.0} vs. {D:0.0}).", w.Nodes[enemy].X, w.Nodes[enemy].Z);
+                        Stage(ax, "attack", w.Time);
+                        w.Log(Side.None, "front", $"{s.Label()} attacks on axis {ax.Name}: artillery fire on {w.Nodes[enemy].Name}, then assault ({A:0.0} vs. {D:0.0}).", w.Nodes[enemy].X, w.Nodes[enemy].Z);
                     }
-                    else if (h >= 30) EndOp(w, ax, $"{s.De()} calls off the attack on axis {ax.Name}: {(A < 1.1 * D ? $"too weak ({A:0.0} vs. {D:0.0})" : "insufficient supply")}.");
+                    else if (h >= 30) EndOp(w, ax, $"{s.Label()} calls off the attack on axis {ax.Name}: {(A < 1.1 * D ? $"too weak ({A:0.0} vs. {D:0.0})" : "insufficient supply")}.");
                     break;
-                case "Angriff":
+                case "attack":
                     double str = op.Count == 0 ? 0 : op.Average(u => u.Str), mor = op.Count == 0 ? 0 : op.Average(u => u.Morale);
                     string? why = op.Count == 0 || str < 0.45 ? "losses too high" : mun < 0.3 ? "ammo exhausted" : pol < 0.15 ? "fuel exhausted" : mor < 0.4 ? "morale exhausted"
-                        : h >= 72 ? "forces exhausted after three days" : h >= 8 && A <= D && !op.Any(u => u.Order == "Angriff") ? $"no breakthrough ({A:0.0} vs. {D:0.0})" : null;
+                        : h >= 72 ? "forces exhausted after three days" : h >= 8 && A <= D && !op.Any(u => u.Order == "attack") ? $"no breakthrough ({A:0.0} vs. {D:0.0})" : null;
                     if (why != null && w.Time >= ax.Pause)
                     {
-                        Stage(ax, "Konsolidierung", w.Time);
-                        foreach (var u in op.Where(u => u.Order == "Angriff")) { u.Order = "Halten"; u.Path.Clear(); u.Why = $"attack halted: {why}"; }
-                        w.Log(Side.None, "front", $"{s.De()} attack on axis {ax.Name} stalls at {w.Nodes[enemy].Name}: {why}.", w.Nodes[enemy].X, w.Nodes[enemy].Z);
+                        Stage(ax, "consolidation", w.Time);
+                        foreach (var u in op.Where(u => u.Order == "attack")) { u.Order = "hold"; u.Path.Clear(); u.Why = $"attack halted: {why}"; }
+                        w.Log(Side.None, "front", $"{s.Label()} attack on axis {ax.Name} stalls at {w.Nodes[enemy].Name}: {why}.", w.Nodes[enemy].X, w.Nodes[enemy].Z);
                     }
                     break;
-                case "Konsolidierung":
+                case "consolidation":
                     if (h >= 12) EndOp(w, ax, null);
                     break;
             }
@@ -857,16 +857,16 @@ static class Sim
                 int own = s == Side.Red ? rf : bf, enemy = s == Side.Red ? bf : rf;
                 var force = AtFront(w, s, own).Concat(FreeReserves(w, s, own).Take(2)).ToList();
                 var (A, D) = Odds(w, s, force, w.Nodes[enemy]);
-                if (A < 1.5 || force.Average(u => u.Str) < 0.6) continue;              // mindestens zwei kampfkräftige Bataillone
-                bool counter = ax.OpSide == s.Enemy() && w.Time < ax.OpSince.AddHours(24);   // Gegner hat sich hier gerade festgelaufen
+                if (A < 1.5 || force.Average(u => u.Str) < 0.6) continue;              // at least two effectives battalions
+                bool counter = ax.OpSide == s.Enemy() && w.Time < ax.OpSince.AddHours(24);   // the enemy just ran aground here
                 double score = A / Math.Max(D, 0.05) * (ax.Push == s ? 1.15 : 0.85) * (counter ? 1.4 : 1) * (0.85 + 0.3 * w.Rnd());
                 if (score > bs) { bs = score; best = ax; bown = own; ben = enemy; }
             }
             if (best == null || bs < 1.25) continue;
             bool ctr = best.OpSide == s.Enemy() && w.Time < best.OpSince.AddHours(24);
-            Stage(best, "Bereitstellung", w.Time); best.OpSide = s; best.Warned = false;
+            Stage(best, "staging", w.Time); best.OpSide = s; best.Warned = false;
             int n = Reserves(w, s, best, bown, 2, $"staging for the attack on {w.Nodes[ben].Name}");
-            w.Log(s, "front", $"Commander {s.De()}: {(ctr ? "counterattack" : "main effort")} on axis {best.Name} – staging at {w.Nodes[bown].Name}{(n > 0 ? $", {n} reserve(s) moving up" : "")}, attack in 12–24 h.", w.Nodes[bown].X, w.Nodes[bown].Z);
+            w.Log(s, "front", $"Commander {s.Label()}: {(ctr ? "counterattack" : "main effort")} on axis {best.Name} – staging at {w.Nodes[bown].Name}{(n > 0 ? $", {n} reserve(s) moving up" : "")}, attack in 12–24 h.", w.Nodes[bown].X, w.Nodes[bown].Z);
         }
     }
 
@@ -874,23 +874,23 @@ static class Sim
     static void EndOp(World w, Axis ax, string? why)
     {
         if (why != null) w.Log(Side.None, "front", why);
-        ax.Op = ""; ax.OpSince = w.Time;                                    // OpSide bleibt: Gegenangriff erkennen
+        ax.Op = ""; ax.OpSince = w.Time;                                    // OpSide stays: recognises a counter-attack
         w.CmdOf(ax.OpSide).NextOp = w.Time.AddHours(12);
     }
 
     static IEnumerable<Unit> FreeReserves(World w, Side s, int node) =>
-        w.Units.Where(u => u.Side == s && u.Role == "reserve" && u.Order == "Reserve" && u.Next < 0 && u.Path.Count == 0 && u.Kind is not (UK.Art or UK.Shorad)
+        w.Units.Where(u => u.Side == s && u.Role == "reserve" && u.Order == "reserve" && u.Next < 0 && u.Path.Count == 0 && u.Kind is not (UK.Art or UK.Shorad)
                            && Geo.Dist(u.X, u.Z, w.Nodes[node].X, w.Nodes[node].Z) < 250000)
                .OrderBy(u => Geo.Dist(u.X, u.Z, w.Nodes[node].X, w.Nodes[node].Z));
 
     static int Reserves(World w, Side s, Axis ax, int node, int max, string why)
     {
         var l = FreeReserves(w, s, node).Take(max).ToList();
-        foreach (var u in l) { u.Role = "front"; u.Axis = ax.Id; Order(w, u, node, "Verlegen", why); }
+        foreach (var u in l) { u.Role = "front"; u.Axis = ax.Id; Order(w, u, node, "redeploy", why); }
         return l.Count;
     }
 
-    /// Örtliche Führung einer Achse: an die Front verlegen, Sturm im Schwerpunkt, sonst nur bei klarer Überlegenheit angreifen, Reserven zur Abwehr, Auffrischen.
+    /// Local leadership of an axis: move up to the front, assault in the main effort, otherwise attack only with clear superiority, reserves for defence, refit.
     static void Operate(World w, Axis ax)
     {
         if (Front(w, ax) is not var (rf, bf)) return;
@@ -900,35 +900,35 @@ static class Sim
             var on = w.Nodes[own]; var en = w.Nodes[enemy];
             bool myOp = ax.Op != "" && ax.OpSide == s;
             var mine = w.Units.Where(u => u.Side == s && u.Axis == ax.Id && !u.InDcs).ToList();
-            foreach (var u in mine.Where(u => u.Role == "front" && u.Order != "Rückzug" && u.Order != "Auffrischen" && u.Node != own && u.Next < 0 && u.Path.Count == 0
+            foreach (var u in mine.Where(u => u.Role == "front" && u.Order != "withdraw" && u.Order != "refit" && u.Node != own && u.Next < 0 && u.Path.Count == 0
                                               && (u.Kind != UK.Art || myOp && Geo.Dist(u.X, u.Z, en.X, en.Z) > 25000)))
-                Order(w, u, own, "Verlegen", u.Kind == UK.Art ? $"artillery moving into position against {en.Name}" : $"moving up to the front at {on.Name}");
-            foreach (var u in mine.Where(u => u.Order == "Rückzug" && u.Next < 0 && u.Path.Count == 0))
+                Order(w, u, own, "redeploy", u.Kind == UK.Art ? $"artillery moving into position against {en.Name}" : $"moving up to the front at {on.Name}");
+            foreach (var u in mine.Where(u => u.Order == "withdraw" && u.Next < 0 && u.Path.Count == 0))
             {
-                if (u.Str < 0.6 || u.Morale < 0.5) { var dp = NearestDepot(w, u); if (dp != null) Order(w, u, dp.Node, "Auffrischen", $"refitting at {dp.Name}"); else u.Order = "Halten"; }
-                else { u.Order = "Halten"; u.Role = "front"; }
+                if (u.Str < 0.6 || u.Morale < 0.5) { var dp = NearestDepot(w, u); if (dp != null) Order(w, u, dp.Node, "refit", $"refitting at {dp.Name}"); else u.Order = "hold"; }
+                else { u.Order = "hold"; u.Role = "front"; }
             }
             var at = mine.Where(u => u.Node == own && u.Next < 0).ToList();
             bool Combatant(Unit u) => u.Kind is not (UK.Art or UK.Shorad);
             bool Fit(Unit u) => u.Supply >= 0.3 && u.Fuel >= 0.1 && u.Morale > 0.45;
-            var (A, D) = Odds(w, s, at.Where(Combatant), en);                                        // unser Angriff
-            var (EA, ED) = Odds(w, s.Enemy(), w.Units.Where(u => u.Side != s && Combatant(u) && (u.Node == enemy && u.Next < 0 || u.Order == "Angriff" && Geo.Dist(u.X, u.Z, on.X, on.Z) < 40000)), on);   // sein Angriff, auch anrückend
-            bool assault = myOp && ax.Op == "Angriff" && w.Time >= ax.OpSince.AddHours(2) && w.Time >= ax.Pause && A > D;
+            var (A, D) = Odds(w, s, at.Where(Combatant), en);                                        // our attack
+            var (EA, ED) = Odds(w, s.Enemy(), w.Units.Where(u => u.Side != s && Combatant(u) && (u.Node == enemy && u.Next < 0 || u.Order == "attack" && Geo.Dist(u.X, u.Z, on.X, on.Z) < 40000)), on);   // his attack, also incoming
+            bool assault = myOp && ax.Op == "attack" && w.Time >= ax.OpSince.AddHours(2) && w.Time >= ax.Pause && A > D;
             bool local = ax.Op == "" && w.Time >= ax.Pause && at.Count > 0 && at.Average(u => u.Supply) > 0.5 && at.Average(u => u.Fuel) > 0.35
-                         && at.Average(u => u.Morale) > 0.55 && A > 2.0 * Math.Max(D, 0.05);   // ohne Schwerpunkt nur bei klarer Überlegenheit
-            bool was = at.Any(u => u.Order == "Angriff");
+                         && at.Average(u => u.Morale) > 0.55 && A > 2.0 * Math.Max(D, 0.05);   // without a main effort only with clear superiority
+            bool was = at.Any(u => u.Order == "attack");
             foreach (var u in at.Where(Combatant))
             {
-                if ((assault || local) && Fit(u)) { if (u.Order != "Angriff") { u.Order = "Angriff"; u.Why = $"attacking {en.Name} ({A:0.0} vs. {D:0.0})"; u.Dig = 0; } }
-                else if (u.Order == "Angriff") { u.Order = "Verteidigen"; u.Why = !Fit(u) ? $"not fit to attack (ammo {u.Supply:P0}, fuel {u.Fuel:P0}, morale {u.Morale:P0})" : $"too weak to attack {en.Name} ({A:0.0} vs. {D:0.0})"; }
+                if ((assault || local) && Fit(u)) { if (u.Order != "attack") { u.Order = "attack"; u.Why = $"attacking {en.Name} ({A:0.0} vs. {D:0.0})"; u.Dig = 0; } }
+                else if (u.Order == "attack") { u.Order = "defend"; u.Why = !Fit(u) ? $"not fit to attack (ammo {u.Supply:P0}, fuel {u.Fuel:P0}, morale {u.Morale:P0})" : $"too weak to attack {en.Name} ({A:0.0} vs. {D:0.0})"; }
             }
-            if (local && !was && at.Any(u => u.Order == "Angriff")) w.Log(s, "front", $"Local attack by {s.De()} on {en.Name} ({A:0.0} vs. {D:0.0}).", en.X, en.Z);
-            foreach (var u in at.Where(u => u.Order is "Halten" or "Verlegen" or "Reserve"))
-            { u.Order = "Verteidigen"; u.Why = myOp && ax.Op == "Bereitstellung" ? $"staging at {on.Name} for the attack on {en.Name}" : $"defending {on.Name}"; }
-            // Reserven zur Abwehr, wenn der Gegner durchbrechen könnte
+            if (local && !was && at.Any(u => u.Order == "attack")) w.Log(s, "front", $"Local attack by {s.Label()} on {en.Name} ({A:0.0} vs. {D:0.0}).", en.X, en.Z);
+            foreach (var u in at.Where(u => u.Order is "hold" or "redeploy" or "reserve"))
+            { u.Order = "defend"; u.Why = myOp && ax.Op == "staging" ? $"staging at {on.Name} for the attack on {en.Name}" : $"defending {on.Name}"; }
+            // reserves for defence, if the enemy could break through
             if (!myOp && EA > ED * 0.9) Reserves(w, s, ax, own, 1, $"reserve to {on.Name}: enemy superior ({EA:0.0} vs. {ED:0.0})");
-            if (!(myOp && ax.Op == "Angriff"))
-                foreach (var u in at.Where(u => u.Str < 0.3 && u.Order != "Angriff")) { var dp = NearestDepot(w, u); if (dp != null && dp.Node != u.Node) Order(w, u, dp.Node, "Auffrischen", $"badly weakened, refitting at {dp.Name}"); }
+            if (!(myOp && ax.Op == "attack"))
+                foreach (var u in at.Where(u => u.Str < 0.3 && u.Order != "attack")) { var dp = NearestDepot(w, u); if (dp != null && dp.Node != u.Node) Order(w, u, dp.Node, "refit", $"badly weakened, refitting at {dp.Name}"); }
         }
     }
 
@@ -941,7 +941,7 @@ static class Sim
 
     static Obj? NearestDepot(World w, Unit u) => Depot(w, u, 120000);
 
-    /// Versorgungslinie eines Verbands: nächstes erreichbares Depot mit Vorrat (leere nur als Notlösung), Weg durch eigenes Gebiet ohne zerstörte Brücken.
+    /// Supply line of a unit: next reachable depot with stock (empty ones only as a stopgap), route through own territory without destroyed bridges.
     static (Obj? Dp, List<int> Path) Source(World w, Unit u)
     {
         (Obj? Dp, List<int> Path, double Score) best = (null, [], double.MaxValue);
@@ -958,8 +958,8 @@ static class Sim
 
     public static string ObjName(World w, int id) => w.Objs.FirstOrDefault(o => o.Id == id)?.Name ?? "?";
 
-    /// Ladung zu einem Depot mit Platz für genau diese Güter schicken (Armeedepots zuerst, das leerste/nächste vorn): Güterzug über das Gleis (bis max t),
-    /// sonst Lkw-Kolonne (160 t) über die Straße.
+    /// Send a load to a depot with room for exactly these goods (army depots first, the emptiest/nearest first): freight train over the track (up to max t),
+    /// otherwise truck column (160 t) over the road.
     static bool Dispatch(World w, Side s, Obj? src, int node, double mun, double pol, double max)
     {
         var n0 = w.Nodes[node];
@@ -981,44 +981,44 @@ static class Sim
 
     static void Logistics(World w)
     {
-        // Häfen: jeden Morgen läuft ein Frachter von See ein, solange keiner unterwegs ist – zu Kriegsbeginn sind die ersten schon unterwegs.
+        // Ports: every morning a freighter comes in from sea as long as none is on its way – at the start of the war the first ones are already underway.
         foreach (var p in w.Objs.Where(o => o.Kind == OK.Port && o.Health > 0 && o.Side != Side.None && (w.Time.Hour == 6 || w.Time - w.Start <= TimeSpan.FromHours(1)) && !w.Convoys.Any(c => c.Ship && !c.Navy && c.Reinf < 0 && c.To == o.Id)))
         {
-            if (Scenario.SeaGate(w, p) is not var (x, z, k)) { w.Log(p.Side, "logistik", $"{p.Name}: no freighter – the port of origin is destroyed.", p.X, p.Z); continue; }
-            if (w.S.Sea.Any(g => g.From == p.Name)) continue;                 // selbst Herkunftshafen
+            if (Scenario.SeaGate(w, p) is not var (x, z, k)) { w.Log(p.Side, "supply", $"{p.Name}: no freighter – the port of origin is destroyed.", p.X, p.Z); continue; }
+            if (w.S.Sea.Any(g => g.From == p.Name)) continue;                 // the port is itself the port of origin
             var (m, f) = w.S.Cargo(p); m *= k * Sup(w, p.Side); f *= k * Sup(w, p.Side);
             w.Convoys.Add(new Convoy { Id = w.NewId(), Side = p.Side, From = -1, To = p.Id, Tons = m, Fuel = f, Trucks = 8, Trucks0 = 8, X = x, Z = z, Ship = true });
-            Fl(p.Side, "+ Frachter", m + f);
+            Fl(p.Side, "+ freighter", m + f);
         }
-        // Einspeisung von außerhalb der Karte: um 05 und 17 Uhr je Bahnanschluss ein Zug – nur solange der Ort gehalten wird.
+        // Feed-in from outside the map: at 05 and 17 one train per rail connection – only as long as the place is held.
         if (w.Time.Hour % 12 == 5)
             foreach (var (s, at, mun, pol) in w.S.Gates)
             {
                 if (Scenario.Find(w, at) is not { } g) continue;
-                if (g.Owner != s) { w.Log(s, "logistik", $"Supply feed via {g.Name} cut – town in enemy hands.", g.X, g.Z); continue; }
-                if (Dispatch(w, s, null, g.Id, mun * Sup(w, s), pol * Sup(w, s), 800)) Fl(s, "+ Einspeisung", (mun + pol) * Sup(w, s));
-                else w.Log(s, "logistik", $"Supply feed via {g.Name}: no route to a depot with space.", g.X, g.Z);
+                if (g.Owner != s) { w.Log(s, "supply", $"Supply feed via {g.Name} cut – town in enemy hands.", g.X, g.Z); continue; }
+                if (Dispatch(w, s, null, g.Id, mun * Sup(w, s), pol * Sup(w, s), 800)) Fl(s, "+ feed-in", (mun + pol) * Sup(w, s));
+                else w.Log(s, "supply", $"Supply feed via {g.Name}: no route to a depot with space.", g.X, g.Z);
             }
-        // Werke produzieren Munition (max. 600 t Lager), Häfen löschen Frachter. Ab 200 t geht die Ladung weiter.
+        // Plants produce ammunition (max. 600 t in store), ports clear freighters. From 200 t the load moves on.
         foreach (var f in w.Objs.Where(o => o.Kind is OK.Factory or OK.Port && o.Health > 0))
         {
             if (f.Kind == OK.Factory)
             {
                 double made = f.Output * Prod(f) * Sup(w, f.Side);
-                Fl(f.Side, "+ Produktion", made); Fl(f.Side, "- Werkslager voll", Math.Max(0, f.Stock + made - 600));
+                Fl(f.Side, "+ production", made); Fl(f.Side, "- factory store full", Math.Max(0, f.Stock + made - 600));
                 f.Stock = Math.Min(600, f.Stock + made);
             }
-            if (f.Node < 0 || f.Stock + f.Fuel < 200 || w.Convoys.Any(c => c.From == f.Id)) continue;   // Hinterland ohne Straßenanschluss: Lager bleibt
-            if (!Dispatch(w, f.Side, f, f.Node, f.Stock, f.Fuel, 600) && w.Time.Hour % 6 == 0) w.Log(f.Side, "logistik", $"{f.Name}: no onward shipment (route cut), stock {f.Stock + f.Fuel:0} t.", f.X, f.Z);
+            if (f.Node < 0 || f.Stock + f.Fuel < 200 || w.Convoys.Any(c => c.From == f.Id)) continue;   // hinterland without road connection: the store stays
+            if (!Dispatch(w, f.Side, f, f.Node, f.Stock, f.Fuel, 600) && w.Time.Hour % 6 == 0) w.Log(f.Side, "supply", $"{f.Name}: no onward shipment (route cut), stock {f.Stock + f.Fuel:0} t.", f.X, f.Z);
         }
-        foreach (var ab in w.Objs.Where(o => o.Kind == OK.Airbase && o.Node < 0))   // Plätze im Hinterland außerhalb der Karte: Bahn aus dem Landesinneren, bis 60 %
+        foreach (var ab in w.Objs.Where(o => o.Kind == OK.Airbase && o.Node < 0))   // airfields in the hinterland off the map: rail from the interior, up to 60 %
         {
-            if (ab.BaseId < 0) { ab.Stock = ab.Fuel = ab.Cap; continue; }   // Träger: Versorgungsschiffe
+            if (ab.BaseId < 0) { ab.Stock = ab.Fuel = ab.Cap; continue; }   // carriers: replenishment ships
             double m = Math.Clamp(ab.Cap * 0.6 - ab.Stock, 0, 5), p = Math.Clamp(ab.Cap * 0.6 - ab.Fuel, 0, 15);
-            Fl(ab.Side, "+ Hinterland-Plätze", m + p); ab.Stock += m; ab.Fuel += p;
+            Fl(ab.Side, "+ hinterland airfields", m + p); ab.Stock += m; ab.Fuel += p;
         }
-        // Lkw-Kolonnen: Armeedepot → Frontdepot / Flugplatz. Depots im Schwerpunkt einer Operation zuerst und voller (85 %), je Armeedepot höchstens 3 Kolonnen gleichzeitig.
-        var prio = w.Axes.Where(a => a.Op is "Bereitstellung" or "Angriff").SelectMany(a => w.Units.Where(u => u.Side == a.OpSide && u.Axis == a.Id && u.Dp >= 0).Select(u => u.Dp)).ToHashSet();
+        // Truck columns: army depot → front depot / airfield. Depots in the main effort of an operation first and full (85 %), at most 3 columns per army depot at a time.
+        var prio = w.Axes.Where(a => a.Op is "staging" or "attack").SelectMany(a => w.Units.Where(u => u.Side == a.OpSide && u.Axis == a.Id && u.Dp >= 0).Select(u => u.Dp)).ToHashSet();
         foreach (var t in w.Objs.Where(o => (o.Kind == OK.Depot && !o.Name.StartsWith("Army") || o.Kind == OK.Airbase && o.Node >= 0) && o.Health > 0.2)
                      .OrderByDescending(o => prio.Contains(o.Id)).ThenBy(o => Math.Min(o.Stock, o.Fuel) / Math.Max(1, o.Cap)).ToList())
         {
@@ -1028,7 +1028,7 @@ static class Sim
             foreach (var s in w.Objs.Where(o => o.Kind == OK.Depot && o.Name.StartsWith("Army") && o.Side == t.Side && o.Health > 0.2 && o.Stock + o.Fuel > 400 && o.Id != t.Id
                                                 && w.Convoys.Count(c => c.From == o.Id) < 3).OrderBy(o => Geo.Dist(o.X, o.Z, t.X, t.Z)))
                 if ((path = Path(w, s.Node, t.Node, t.Side, true)) != null) { src = s; break; }
-            if (src == null || path == null) { if (w.Time.Hour % 6 == 0) w.Log(t.Side, "logistik", $"{t.Name}: no supply route (bridge destroyed, cut off or army depots empty).", t.X, t.Z); continue; }
+            if (src == null || path == null) { if (w.Time.Hour % 6 == 0) w.Log(t.Side, "supply", $"{t.Name}: no supply route (bridge destroyed, cut off or army depots empty).", t.X, t.Z); continue; }
             double dm = Math.Max(0, t.Cap * 0.9 - t.Stock), dpol = Math.Max(0, t.Cap * 0.9 - t.Fuel), k = 160 / Math.Max(1, dm + dpol);
             double m = Math.Min(Math.Min(dm, dm * k), Math.Max(0, src.Stock - 150)), p = Math.Min(Math.Min(dpol, dpol * k), Math.Max(0, src.Fuel - 150));
             if (m + p < 20) continue;
@@ -1036,7 +1036,7 @@ static class Sim
             int n = (int)Math.Ceiling((m + p) / 10);
             w.Convoys.Add(new Convoy { Id = w.NewId(), Side = t.Side, From = src.Id, Origin = src.Node, To = t.Id, Path = path, Tons = m, Fuel = p, Trucks = n, Trucks0 = n, X = src.X, Z = src.Z });
         }
-        // Verbände: Grundverbrauch, dann Nachschub über die Versorgungslinie (Leistung sinkt mit der Weglänge, bei Regen und beschädigtem Depot)
+        // Units: basic consumption, then supply over the supply line (output falls with route length, in rain and with a damaged depot)
         foreach (var u in w.Units.Where(u => !u.InDcs))
         {
             u.Supply = Math.Max(0, u.Supply - 0.004); u.Fuel = Math.Max(0, u.Fuel - 0.003);
@@ -1065,26 +1065,26 @@ static class Sim
         var t = w.Objs.FirstOrDefault(o => o.Id == c.To);
         w.Convoys.Remove(c);
         if (c.Reinf >= 0) { Spawn(w, c.Reinf, w.Nodes[t?.Node ?? (c.Path.Count > 0 ? c.Path[^1] : StartNode(w, c))], c.Trucks / (double)Math.Max(1, c.Trucks0)); return; }
-        if (t == null || t.Side != c.Side) { Fl(c.Side, "- Transport verloren", c.Tons + c.Fuel); return; }
-        Fl(c.Side, "- Lager voll bei Ankunft", Math.Max(0, t.Stock + c.Tons - t.Cap) + Math.Max(0, t.Fuel + c.Fuel - t.Cap));
+        if (t == null || t.Side != c.Side) { Fl(c.Side, "- transport lost", c.Tons + c.Fuel); return; }
+        Fl(c.Side, "- store full on arrival", Math.Max(0, t.Stock + c.Tons - t.Cap) + Math.Max(0, t.Fuel + c.Fuel - t.Cap));
         t.Stock = Math.Min(t.Cap, t.Stock + c.Tons); t.Fuel = Math.Min(t.Cap, t.Fuel + c.Fuel);
     }
 
-    // ---------- Lagebericht ----------
+    // ---------- Situation report ----------
 
-    /// Morgendlicher Lagebericht (06:00) für die Spielerseite: Front, Verluste, Logistik, vermutete Absicht des Gegners – mit Unsicherheit.
+    /// Morning situation report (06:00) for the player side: front, losses, logistics, suspected intention of the enemy – with uncertainty.
     public static void Report(World w)
     {
         var me = w.Player; var foe = me.Enemy();
         var ev = w.Events.Where(e => e.T > w.Time.AddHours(-24)).ToList();
-        var r = new List<string> { $"SITREP {w.Time:dd.MM.yyyy HH:mm} – {me.De()}", "", "FRONT (24 h)" };
+        var r = new List<string> { $"SITREP {w.Time:dd.MM.yyyy HH:mm} – {me.Label()}", "", "FRONT (24 h)" };
         var cap = ev.Where(e => e.Kind == "front" && e.Text.Contains(" captured by ")).ToList();
         r.Add(cap.Count == 0 ? "No ground changed hands." : $"{cap.Count(e => e.Side == me)} towns taken, {cap.Count(e => e.Side == foe)} lost.");
         r.AddRange(cap.TakeLast(4).Select(e => $"  {e.T:HH:mm} {e.Text}"));
         foreach (var ax in w.Axes)
             r.Add(Front(w, ax) is var (rf, bf) ? $"  {ax.Name}: {w.Nodes[me == Side.Red ? rf : bf].Name} vs. {w.Nodes[me == Side.Red ? bf : rf].Name}" : $"  {ax.Name}: broken through");
-        int Lost(Side s) => ev.Count(e => e.Kind == "verlust" && e.Side == s && e.Text.Contains("loses an aircraft"));
-        int Ground(Side s) => ev.Count(e => e.Text.Contains($"({s.De()}) wiped out") || e.Text.Contains($"({s.De()}) encircled without"));
+        int Lost(Side s) => ev.Count(e => e.Kind == "loss" && e.Side == s && e.Text.Contains("loses an aircraft"));
+        int Ground(Side s) => ev.Count(e => e.Text.Contains($"({s.Label()}) wiped out") || e.Text.Contains($"({s.Label()}) encircled without"));
         r.AddRange(["", "LOSSES (24 h)", $"Aircraft: own {Lost(me)}, enemy {Lost(foe)} (reported)", $"Battalions wiped out/surrendered: own {Ground(me)}, enemy {Ground(foe)}"]);
         int missing = w.Downed.Count(d => d.Side == me);
         if (missing > 0) r.Add($"{missing} pilot(s) missing – CSAR under way.");
@@ -1094,11 +1094,11 @@ static class Sim
         int cut = w.Units.Count(u => u.Side == me && u.Line == 0);
         if (cut > 0) r.Add($"{cut} battalion(s) without a supply line.");
         r.AddRange(w.S.Gates.Where(g => g.S == me && Scenario.Find(w, g.At) is { } n && n.Owner != me).Select(g => $"Supply feed via {g.At} cut."));
-        r.AddRange(ev.Where(e => e.Kind == "logistik" && e.Text.Contains("destroyed")).TakeLast(3).Select(e => $"  {e.T:HH:mm} {e.Text}"));
+        r.AddRange(ev.Where(e => e.Kind == "supply" && e.Text.Contains("destroyed")).TakeLast(3).Select(e => $"  {e.T:HH:mm} {e.Text}"));
         r.AddRange(["", "ENEMY (intel)"]);
         var know = w.Intel(me);
-        var ops = w.Axes.Where(a => a.Op != "" && a.OpSide == foe && (a.Warned || a.Op != "Bereitstellung")).ToList();
-        foreach (var a in ops) r.Add(a.Op == "Bereitstellung" ? $"Staging detected on axis {a.Name} – attack likely in 12–24 h." : $"Enemy conducting operations on axis {a.Name} ({En.Of(a.Op)}).");
+        var ops = w.Axes.Where(a => a.Op != "" && a.OpSide == foe && (a.Warned || a.Op != "staging")).ToList();
+        foreach (var a in ops) r.Add(a.Op == "staging" ? $"Staging detected on axis {a.Name} – attack likely in 12–24 h." : $"Enemy conducting operations on axis {a.Name} ({a.Op}).");
         if (ops.Count == 0)
         {
             var seen = w.Units.Where(u => u.Side == foe && know.ContainsKey($"U{u.Id}")).Select(u => (u, k: know[$"U{u.Id}"])).ToList();
@@ -1113,7 +1113,7 @@ static class Sim
             }
         }
         w.Report = r;
-        w.Log(me, "lage", $"Sitrep {w.Time:dd.MM. HH:mm} available.");
+        w.Log(me, "situation", $"Sitrep {w.Time:dd.MM. HH:mm} available.");
         Paper(w, ev);
     }
 
@@ -1123,7 +1123,7 @@ static class Sim
         if (w.News.Count > 60) w.News.RemoveRange(0, w.News.Count - 60);
     }
 
-    /// Zeitung zwischen den Einsätzen: die drei größten Ereignisse der letzten 24 h als Schlagzeilen
+    /// Newspaper between the missions: the three biggest events of the last 24 h as headlines
     static void Paper(World w, List<Ev> ev)
     {
         var me = w.Player; var foe = me.Enemy();
@@ -1132,31 +1132,31 @@ static class Sim
         foreach (var e in ev.Where(e => e.Kind == "front" && e.Text.Contains(" captured by ")))
         {
             var town = e.Text[..e.Text.IndexOf(" captured by ")];
-            c.Add((w.Nodes.Any(n => n.Name == town && n.Key == n.Id) ? 9 : 5, e.Side == me ? $"{me.De()} forces take {town}" : $"{town} falls to {foe.De()}", e.Text));
+            c.Add((w.Nodes.Any(n => n.Name == town && n.Key == n.Id) ? 9 : 5, e.Side == me ? $"{me.Label()} forces take {town}" : $"{town} falls to {foe.Label()}", e.Text));
         }
-        foreach (var a in w.Axes.Where(a => a.Op == "Angriff" && a.OpSince > w.Time.AddHours(-24)))
-            c.Add((8, $"{a.OpSide.De()} offensive on the {a.Name} axis", a.OpSide == me ? "Our troops are on the move – the air force supports the attack." : "Enemy armour advances – close air support requested."));
+        foreach (var a in w.Axes.Where(a => a.Op == "attack" && a.OpSince > w.Time.AddHours(-24)))
+            c.Add((8, $"{a.OpSide.Label()} offensive on the {a.Name} axis", a.OpSide == me ? "Our troops are on the move – the air force supports the attack." : "Enemy armour advances – close air support requested."));
         foreach (var e in ev.Where(e => e.Kind == "front" && (e.Text.Contains(" wiped out") || e.Text.Contains(" surrenders at "))))
             c.Add((6, e.Text.Contains(" surrenders at ") ? "Encircled battalion surrenders" : $"{e.Text[..Math.Max(0, e.Text.IndexOf(" ("))]} wiped out", e.Text));
-        int Lost(Side s) => ev.Count(e => e.Kind == "verlust" && e.Side == s && e.Text.Contains("loses an aircraft"));
+        int Lost(Side s) => ev.Count(e => e.Kind == "loss" && e.Side == s && e.Text.Contains("loses an aircraft"));
         int lm = Lost(me), lf = Lost(foe);
-        if (lm + lf >= 3) c.Add((lm + lf, lf > lm ? $"{foe.De()} loses {lf} aircraft in heavy air fighting" : lm > lf ? $"Black day for {me.De()} airmen: {lm} aircraft lost" : $"Air war in the balance: {lm} aircraft lost on each side",
-            $"Reported losses in the last 24 hours: {me.De()} {lm}, {foe.De()} {lf}."));
+        if (lm + lf >= 3) c.Add((lm + lf, lf > lm ? $"{foe.Label()} loses {lf} aircraft in heavy air fighting" : lm > lf ? $"Black day for {me.Label()} airmen: {lm} aircraft lost" : $"Air war in the balance: {lm} aircraft lost on each side",
+            $"Reported losses in the last 24 hours: {me.Label()} {lm}, {foe.Label()} {lf}."));
         foreach (var e in ev.Where(e => e.Text.StartsWith("CSAR")).TakeLast(2)) c.Add((5, "Downed airman rescued", e.Text));
-        foreach (var e in ev.Where(e => e.Kind == "luft" && e.Text.Contains(" is now an ace")).TakeLast(2))
+        foreach (var e in ev.Where(e => e.Kind == "air" && e.Text.Contains(" is now an ace")).TakeLast(2))
             c.Add((e.Side == me ? 6 : 4, e.Side == me ? $"New ace: {e.Text[..e.Text.IndexOf(" (")]}" : $"Enemy ace {e.Text[..e.Text.IndexOf(" (")]} feared by our pilots", e.Text));
-        foreach (var e in ev.Where(e => e.Kind == "spieler" && System.Text.RegularExpressions.Regex.IsMatch(e.Text, @": .*(Medal|Cross|Heart|Star)\.$")).TakeLast(2))
+        foreach (var e in ev.Where(e => e.Kind == "player" && System.Text.RegularExpressions.Regex.IsMatch(e.Text, @": .*(Medal|Cross|Heart|Star)\.$")).TakeLast(2))
             c.Add((4, $"{e.Text[..e.Text.IndexOf(": ")]} decorated", e.Text));
-        foreach (var e in ev.Where(e => e.Kind == "see" && (e.Text.Contains(" sunk") || e.Text.Contains(" blockades "))).TakeLast(2))
+        foreach (var e in ev.Where(e => e.Kind == "sea" && (e.Text.Contains(" sunk") || e.Text.Contains(" blockades "))).TakeLast(2))
             c.Add((7, e.Text.Contains(" blockades ") ? $"Naval blockade off {e.Text[(e.Text.IndexOf(" blockades ") + 11)..].TrimEnd('.')}" : e.Text.Contains(" bound for ") ? "Freighter sunk at sea" : $"Warships sunk – {e.Text[..e.Text.IndexOf(':')]}", e.Text));
-        foreach (var e in ev.Where(e => e.Kind == "logistik" && e.Text.Contains("destroyed")).TakeLast(2)) c.Add((3, "Supply lines under attack", e.Text));
+        foreach (var e in ev.Where(e => e.Kind == "supply" && e.Text.Contains("destroyed")).TakeLast(2)) c.Add((3, "Supply lines under attack", e.Text));
         if (w.Downed.Count(d => d.Side == me) is var mia and > 0) c.Add((3, $"{mia} airm{(mia == 1 ? "a" : "e")}n missing behind enemy lines", "Rescue helicopters stand by – the search goes on."));
         if (w.Wx.Snow) c.Add((2, "Snow closes the mountain passes", "Convoys detour, the front holds still."));
         if (c.Count == 0) c.Add((0, "Quiet day along the front", "No ground changed hands in the last 24 hours."));
         foreach (var (_, h, sub) in c.OrderByDescending(x => x.S).DistinctBy(x => x.H).Take(3).Reverse()) News(w, h, sub);
     }
 
-    // ---------- Aufklärung (Fog of War) ----------
+    // ---------- Reconnaissance (Fog of War) ----------
 
     static void Intel(World w)
     {
@@ -1170,23 +1170,23 @@ static class Sim
                 foreach (var e in eyes)
                     if (Geo.Dist(u.X, u.Z, e.X, e.Z) < e.R)
                     {
-                        double err = e.Src == "Ground contact" ? ((u.Id * 7919 + w.Time.Hour * 104729) % 1000 / 1000.0 - 0.5) * 0.4 : 0;   // Bodenkontakt schätzt ±20 %, Flugzeuge zählen
+                        double err = e.Src == "Ground contact" ? ((u.Id * 7919 + w.Time.Hour * 104729) % 1000 / 1000.0 - 0.5) * 0.4 : 0;   // ground contact estimates ±20 %, aircraft count
                         know[$"U{u.Id}"] = new Sight { X = u.X, Z = u.Z, T = w.Time, Src = e.Src, Str = Math.Clamp(u.Str * (1 + err), 0.05, 1) };
                         break;
                     }
-            foreach (var o in w.Objs.Where(o => o.Decoy && !o.Exposed && o.Side != s && o.Health > 0.3))   // Aufklärer im Tiefflug entlarven Attrappen
+            foreach (var o in w.Objs.Where(o => o.Decoy && !o.Exposed && o.Side != s && o.Health > 0.3))   // recon at low level uncovers decoys
                 if (w.Flights.Any(f => f.Side == s && f.Task == "Recon" && Air.Up(f) && Geo.Dist(f.X, f.Z, o.X, o.Z) < 25000))
                 {
                     o.Exposed = true; know.Remove($"O{o.Id}");
-                    w.Log(s, "luft", $"Recon: {o.Name} is a decoy – removed from the target list.", o.X, o.Z);
+                    w.Log(s, "air", $"Recon: {o.Name} is a decoy – removed from the target list.", o.X, o.Z);
                 }
             foreach (var c in w.Convoys.Where(c => c.Side != s))
-                if (c.Ship) { if (Radar(w, s, c.X, c.Z, 30) is { } src) know[$"C{c.Id}"] = new Sight { X = c.X, Z = c.Z, T = w.Time, Src = src, Str = c.Trucks }; }   // Seeziele: Küstenradar/AWACS
+                if (c.Ship) { if (Radar(w, s, c.X, c.Z, 30) is { } src) know[$"C{c.Id}"] = new Sight { X = c.X, Z = c.Z, T = w.Time, Src = src, Str = c.Trucks }; }   // sea targets: coastal radar/AWACS
                 else foreach (var e in eyes)
                     if (Geo.Dist(c.X, c.Z, e.X, e.Z) < e.R * 1.5) { know[$"C{c.Id}"] = new Sight { X = c.X, Z = c.Z, T = w.Time, Src = e.Src, Str = c.Trucks }; break; }
-            foreach (var o in w.Objs.Where(o => o.Side != s && o.Kind is not (OK.Sam or OK.Tel)))   // feste Anlagen sind aus Karten bekannt
+            foreach (var o in w.Objs.Where(o => o.Side != s && o.Kind is not (OK.Sam or OK.Tel)))   // fixed installations are known from maps
                 if (!know.ContainsKey($"O{o.Id}")) know[$"O{o.Id}"] = new Sight { X = o.X, Z = o.Z, T = w.Time, Src = "Pre-war intel", Str = 1 };
-            foreach (var o in w.Objs.Where(o => o.Side != s && o.Kind == OK.Tel && o.Health > 0))   // Raketenwerfer: nur wer nah genug ist, sieht sie
+            foreach (var o in w.Objs.Where(o => o.Side != s && o.Kind == OK.Tel && o.Health > 0))   // missile launchers: only whoever is close enough sees them
                 foreach (var e in eyes)
                     if (Geo.Dist(o.X, o.Z, e.X, e.Z) < e.R * 0.5) { know[$"O{o.Id}"] = new Sight { X = o.X, Z = o.Z, T = w.Time, Src = e.Src, Str = o.Health }; break; }
             foreach (var f in w.Flights.Where(f => f.Side != s && Air.Up(f)))
@@ -1194,7 +1194,7 @@ static class Sim
         }
     }
 
-    /// Sieht eine Seite einen Punkt in der Luft? (Frühwarnradar mit Radarhorizont, AWACS, eigene Jäger)
+    /// Does a side see a point in the air? (early warning radar with radar horizon, AWACS, own fighters)
     public static string? Radar(World w, Side s, double x, double z, double alt)
     {
         foreach (var o in w.Objs.Where(o => o.Side == s && o.Kind == OK.Ewr && o.Health > 0.3))
@@ -1202,7 +1202,7 @@ static class Sim
             double d = Geo.Dist(o.X, o.Z, x, z), horizon = 4120 * (Math.Sqrt(30) + Math.Sqrt(Math.Max(0, alt - w.Th.Height(x, z))));
             if (d < Math.Min(o.Range, horizon)) return o.Name;
         }
-        foreach (var f in w.Flights.Where(f => f.Side == s && f.Task == "AWACS" && f.Status == "im Einsatz"))
+        foreach (var f in w.Flights.Where(f => f.Side == s && f.Task == "AWACS" && f.Status == "on task"))
             if (Geo.Dist(f.X, f.Z, x, z) < 320000) return $"AWACS {f.Callsign}";
         foreach (var f in w.Flights.Where(f => f.Side == s && f.Missiles > 0 && Air.Up(f)))
             if (Geo.Dist(f.X, f.Z, x, z) < 80000) return $"Radar {f.Callsign}";

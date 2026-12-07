@@ -1,11 +1,11 @@
--- DcsFront (Hook, optional): reicht Live-Befehle der App in die laufende Kampagnenmission – neue Flüge, Verbände, Konvois, Entfernen.
--- Ort: Saved Games\DCS\Scripts\Hooks (wie SRS), keine Änderung an DCS-Dateien. Die App legt Lua-Befehle als
--- %TMP%\DcsFront-Cmd\*.lua ab; der Hook führt sie per net.dostring_in('mission', 'a_do_script(...)') im Missionsskript aus und löscht sie.
--- Ohne Kampagnenmission passiert nichts (jeder Befehl prüft das Token der Mission).
--- Mehrspieler: load.miz enthält den Pfad der neuen Kampagnenmission – der Server lädt sie (net.load_mission).
--- Platzwahl: Maschinen, die gelandet, verloren oder von der KI heimgeflogen werden (DCSFRONT.blocked), sind gesperrt.
--- Nur der Server (oder Einzelspieler) führt Befehle aus; ein beigetretener Client auf demselben PC lässt sie liegen.
--- Waffen-Lager: einmal je DCS-Start CLSID -> wsType der Waffe aus der DCS-Datenbank nach %TMP%\DcsFront-Weapons.txt (Platzlager in der Mission).
+-- DcsFront (Hook, optional): feeds the app's live commands into the running campaign mission – new flights, formations, convoys, removals.
+-- Location: Saved Games\DCS\Scripts\Hooks (like SRS), no change to DCS files. The app drops Lua commands as
+-- %TMP%\DcsFront-Cmd\*.lua; the hook runs them via net.dostring_in('mission', 'a_do_script(...)') inside the mission script and deletes them.
+-- Without a campaign mission nothing happens (every command checks the mission's token).
+-- Multiplayer: load.miz holds the path of the new campaign mission – the server loads it (net.load_mission).
+-- Seat choice: machines that have landed, been lost or are being flown home by the AI (DCSFRONT.blocked) are locked.
+-- Only the server (or single player) runs commands; a client that joined on the same PC leaves them lying there.
+-- Weapon database: once per DCS start, CLSID -> wsType of the weapon from the DCS database to %TMP%\DcsFront-Weapons.txt (airbase stocks in the mission).
 local lfs = require('lfs')
 local dir = (os.getenv('TMP') or os.getenv('TEMP') or '') .. '\\DcsFront-Cmd'
 local cb, nextPoll, exported = {}, 0, false

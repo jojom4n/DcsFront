@@ -2,18 +2,18 @@ using System.Text.RegularExpressions;
 
 namespace DcsFront;
 
-/// Jede weitere installierte DCS-Karte (Syrien, Sinai, Kola, Afghanistan, Irak, …) ohne handgemachte Startlage:
-/// Projektion aus den Funkfeuern gerechnet (Beacons.lua hat x/z und Lat/Lon), Plätze aus Funkfeuern und Funk (genaue Namen und Lage),
-/// Städte und Höhen wie bei jeder Karte. Dazu eine erzeugte Startlage:
-/// Front quer durch die Mitte der Plätze, Rot greift auf bis zu drei Achsen an, Ziele und Staffeln an den größten Orten bzw. Plätzen.
-// ponytail: Startlage nach Schema (gerade Front, Russland gegen NATO); handgemachte Startlagen wie Kaukasus/Golf bei Bedarf je Karte nachziehen.
+/// Every further installed DCS map (Syria, Sinai, Kola, Afghanistan, Iraq, …) without a hand-made opening position:
+/// projection computed from the beacons (Beacons.lua has x/z and lat/lon), places from beacons and radio (exact names and position),
+/// towns and heights as for every map. Plus a generated opening position:
+/// front straight across the middle of the places, Red attacks on up to three axes, targets and squadrons at the largest towns respectively places.
+// ponytail: opening position by scheme (straight front, Russia against NATO); hand-made opening positions like Caucasus/Gulf per map as needed.
 static class Auto
 {
     static string Terr(string map) => Path.Combine(Theater.FindDcs(), @"Mods\terrains", map);
     static readonly Dictionary<string, MapDef?> Defs = [];
     static readonly Dictionary<string, Setup> Sets = [];
 
-    /// Installierte Karten ohne eigene Startlage, deren Daten die Kampagne lesen kann
+    /// Installed maps without own opening position whose data the campaign can read
     public static IEnumerable<string> Maps()
     {
         var d = Path.Combine(Theater.FindDcs(), @"Mods\terrains");
@@ -26,7 +26,7 @@ static class Auto
     static double N(string s) => double.Parse(s);
     public record Bcn(int Ab, string Name, string Type, double X, double Y, double Z, double Dir, double Lat, double Lon, int Ch, bool Geo);
 
-    /// Funkfeuer der Karte: Platz-Id (airfieldN_k), Art, Lage x/y/z, Richtung, Lat/Lon, TACAN-Kanal
+    /// Beacons of the map: place id (airfieldN_k), type, position x/y/z, direction, lat/lon, TACAN channel
     public static List<Bcn> Beacons(string file)
     {
         var r = new List<Bcn>();
@@ -45,7 +45,7 @@ static class Auto
         return r;
     }
 
-    /// Transversal-Mercator wie DCS (WGS84, k0 0,9996): Mittelmeridian (halbe Grad) mit dem kleinsten Rest, Versatz = Mittel der Abweichungen
+    /// Transverse mercator like DCS (WGS84, k0 0.9996): central meridian (half degrees) with the smallest remainder, offset = mean of the deviations
     public static (double Lon0, double FE, double FN, double Err) Fit(IList<(double Lat, double Lon, double X, double Z)> pts)
     {
         var best = (Lon0: 0.0, FE: 0.0, FN: 0.0, Err: double.MaxValue);
@@ -60,8 +60,8 @@ static class Auto
         return best;
     }
 
-    /// Plätze aus den Rollwegnetzen (AirfieldsTaxiways\Name.rn4: Ketten von Double-Tripeln x, Höhe, z), Id über den Kommentar in Radio.lua.
-    /// Mitte = Median der Punkte, Piste = längste gerade Kette (ab 500 m), Span = 95 % der Punkte liegen so nah an der Mitte (Hubschrauberplätze klein).
+    /// Places from the taxiway networks (AirfieldsTaxiways\Name.rn4: chains of double triples x, height, z), id via the comment in Radio.lua.
+    /// Centre = median of the points, runway = longest straight chain (from 500 m), span = 95 % of the points lie this close to the centre (helicopter places small).
     public static Dictionary<int, (double X, double Y, double Z, double Hdg, double Span)> Taxiways(string dir, string radio)
     {
         var r = new Dictionary<int, (double, double, double, double, double)>();
@@ -99,19 +99,19 @@ static class Auto
         return r;
     }
 
-    /// Kartendefinition aus der Installation (dir = Mods\terrains\Karte)
+    /// Map definition from the installation (dir = Mods\terrains\map)
     public static MapDef? MakeDef(string map, string dir)
     {
         var bs = Beacons(Path.Combine(dir, "Beacons.lua"));
         var geo = bs.Where(b => b.Geo).Select(b => (b.Lat, b.Lon, b.X, b.Z)).ToList();
         if (geo.Count < 3) return null;
         var (lon0, fe, fn, err) = Fit(geo);
-        if (err > 500) return null;                                         // keine TM-Projektion wie erwartet
+        if (err > 500) return null;                                         // no TM projection as expected
         var radio = File.ReadAllText(Path.Combine(dir, "Radio.lua"));
         var comment = new Dictionary<int, string>(); var call = new Dictionary<int, string>();
         foreach (Match m in Regex.Matches(radio, @"radioId\s*=\s*'airfield(\d+)_0'[\s\S]*?callsign\s*=\s*\{\{\[""\w+""\]\s*=\s*\{_\(""([^""]+)""\)")) call[int.Parse(m.Groups[1].Value)] = m.Groups[2].Value;
         foreach (Match m in Regex.Matches(radio, @"--[ \t]*([^\r\n]+?)[ \t]*\r?\n\s*radioId\s*=\s*'airfield(\d+)_0'")) comment[int.Parse(m.Groups[2].Value)] = m.Groups[1].Value;
-        string Name(int id, string? beacon)                                 // Kommentar in Radio.lua, Funkfeuer, Rufname – der erste, der kein Kürzel in Großbuchstaben ist (OIBA, ADANA)
+        string Name(int id, string? beacon)                                 // comment in Radio.lua, beacon, callsign – the first that is not an abbreviation in capital letters (OIBA, ADANA)
         {
             var c = new[] { comment.GetValueOrDefault(id), beacon == null ? null : Regex.Replace(beacon, "(?<=[a-z])(?=[A-Z])", " "), call.GetValueOrDefault(id) }
                 .OfType<string>().Select(n => n.Replace('_', ' ').Trim()).Where(n => n.Length > 0).ToList();
@@ -127,7 +127,7 @@ static class Auto
         }
         foreach (var g in bs.Where(b => b.Ab > 0).GroupBy(b => b.Ab).OrderBy(g => g.Key))
         {
-            var on = g.Where(b => !b.Type.Contains("HOMER")).ToList();       // auf dem Platz: ILS, TACAN, VOR, RSBN; Funkfeuer der Anflüge liegen km draußen
+            var on = g.Where(b => !b.Type.Contains("HOMER")).ToList();       // on the place: ILS, TACAN, VOR, RSBN; approach beacons lie km outside
             if (on.Count == 0) on = [.. g];
             var loc = g.FirstOrDefault(b => b.Type.Contains("LOCALIZER")) ?? g.FirstOrDefault(b => b.Type.Contains("GLIDESLOPE"));
             double h = loc != null ? (loc.Dir % 360 + 360) % 360 : taxi.TryGetValue(g.Key, out var tx) ? tx.Hdg : 0;
@@ -136,7 +136,7 @@ static class Auto
             lines.Add(Line(g.Key, name, on.Average(b => b.X), on.Average(b => b.Z), on.Min(b => b.Y), h));
             if (g.FirstOrDefault(b => b.Type is "TACAN" or "VORTAC" && b.Ch > 0) is { } t) tac.TryAdd(name, $"{t.Ch}X");
         }
-        foreach (var (id, t) in taxi.Where(t => t.Value.Span > 450 && !bs.Any(b => b.Ab == t.Key)).OrderBy(t => t.Key))   // Plätze ohne Funkfeuer (Hubschrauberplätze sind klein)
+        foreach (var (id, t) in taxi.Where(t => t.Value.Span > 450 && !bs.Any(b => b.Ab == t.Key)).OrderBy(t => t.Key))   // places without beacons (helicopter places are small)
             lines.Add(Line(id, Name(id, null), t.X, t.Z, t.Y, t.Hdg));
         if (lines.Count < 2) return null;
         var entry = Path.Combine(dir, "entry.lua");
@@ -167,24 +167,24 @@ static class Auto
         Sqns = [.. Air.OrderBy(a => a.S != Side.Red).Select(a => (a.S, a.S == Side.Red ? "Russia" : "USA", a.Type, a.Name, 0, a.N, a.Roles))],
     };
 
-    /// Für die Auswahl (ohne die Karte zu laden)
+    /// For the selection (without loading the map)
     public static IEnumerable<Setup> List() => Maps().Select(Light);
 
-    /// Vollständige Startlage zu "auto-Karte" (lädt die Karte), sonst null
+    /// Complete opening position for "auto-map" (loads the map), otherwise null
     public static Setup? Get(string id) => id.StartsWith("auto-") ? For(Theater.Get(id[5..])) : null;
 
-    /// Startlage für eine geladene Karte erzeugen (einmal je Karte, immer gleich: hängt nur an Plätzen aus der Installation, Städten und Höhen)
+    /// Generate the opening position for a loaded map (once per map, always the same: only hangs on places from the installation, towns and heights)
     public static Setup For(Theater th)
     {
         lock (Sets) if (Sets.TryGetValue(th.Map.Id, out var have)) return have;
         Geo.Use(th.Map);
         var defs = th.Map.Bases.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(';')).Select(f => (X: N(f[2]), Z: N(f[3]))).ToList();
-        var unique = th.Towns.GroupBy(t => t.Name).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();   // doppelte Ortsnamen taugen nicht als Ort
+        var unique = th.Towns.GroupBy(t => t.Name).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();   // duplicate town names are no good as a place
         var land = th.Towns.Where(t => unique.Contains(t.Name) && !th.Water(t.X, t.Z) && !th.Clipped(t.X, t.Z)).ToList();
         if (defs.Count < 2 || land.Count < 10) throw new ArgumentException($"{th.Map.Name}: not enough airfields or towns for a generated war");
 
-        // Front: gerade Linie zwischen den Plätzen (jede Seite 35–65 % davon), Richtung und Lage so, dass sie möglichst viele Orte an Land schneidet
-        // (Inseln wie Zypern oder ein Meer dazwischen ziehen sie sonst ins Wasser). Rot im Norden (bzw. Osten).
+        // front: straight line between the places (each side 35-65 % of it), direction and position so that it cuts as many places on land as possible
+        // (islands like Cyprus or a sea in between would otherwise pull it into the water). Red in the north (respectively east).
         double cx = defs.Average(p => p.X), cz = defs.Average(p => p.Z);
         var (score, ux, uz, split) = (-1, 1.0, 0.0, 0.0);
         for (int a = 0; a < 180; a += 15)
@@ -201,8 +201,8 @@ static class Auto
             }
         }
         if (ux < -0.3 || Math.Abs(ux) <= 0.3 && uz < 0) (ux, uz, split) = (-ux, -uz, -split);
-        double T(double x, double z) => (x - cx) * ux + (z - cz) * uz;     // Tiefe: + Rot, - Blau
-        double L(double x, double z) => -(x - cx) * uz + (z - cz) * ux;    // quer zur Front
+        double T(double x, double z) => (x - cx) * ux + (z - cz) * uz;     // depth: + Red, - Blue
+        double L(double x, double z) => -(x - cx) * uz + (z - cz) * ux;    // across the front
         double D(double x, double z) => T(x, z) - split;
         Side SideAt(double x, double z) => D(x, z) > 0 ? Side.Red : Side.Blue;
         P At(double d, double l) => new(cx + ux * (split + d) - uz * l, cz + uz * (split + d) + ux * l);
@@ -213,10 +213,10 @@ static class Auto
         Town? Near(P p, double r, HashSet<string> used) => land.Where(t => !used.Contains(t.Name) && InWar(t.X, t.Z) && Geo.Dist(t.X, t.Z, p.X, p.Z) < r)
             .MinBy(t => Geo.Dist(t.X, t.Z, p.X, p.Z) - t.Light * 20);
 
-        // Achsen: Orte im Abstand ~20 km von hinten Rot nach hinten Blau
+        // axes: towns at ~20 km spacing, from back Red to back Blue
         var used = new HashSet<string>();
         var cands = new List<(double La, List<Town> Keys)>();
-        for (double la = l0; la <= l1; la += 20000)                         // Kandidaten quer zur Front, die längsten Ketten gewinnen
+        for (double la = l0; la <= l1; la += 20000)                         // candidates across the front, the longest chains win
         {
             var seen = new HashSet<string>();
             var keys = new List<Town>();
@@ -232,7 +232,7 @@ static class Auto
         foreach (var (_, keys) in pick.OrderBy(p => p.La))
             axes.Add(($"Axis {axes.Count + 1} ({keys.First(k => SideAt(k.X, k.Z) == Side.Blue).Name})", Side.Red, [.. keys.Select(k => k.Name)]));
 
-        // Verbände: je Achse vorn Mech/Panzer/Flugabwehr, dahinter Artillerie und Reserve
+        // units: per axis in front mech/tanks/air defence, behind it artillery and reserve
         var oob = new List<(Side S, UK K, int Ax, string Role, string At, string Tpl, string Name)>();
         var redRes = new List<string>(); var blueRes = new List<string>();
         string Ord(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
@@ -258,7 +258,7 @@ static class Auto
             ]);
         }
 
-        // Ziele je Seite: Depots, Werke, Stäbe, Radar, Häfen, Flugabwehr an den größten Orten
+        // targets per side: depots, plants, HQs, radar, ports, air defence at the largest towns
         var objs = new List<(OK K, Side S, string At, string Name, double Value, string Sys)>();
         var taken = new HashSet<string>();
         void Obj(OK k, Side s, string at, string name, double v, string sys = "") { if (taken.Add(name)) objs.Add((k, s, at, name, v, sys)); }
@@ -294,7 +294,7 @@ static class Auto
             }
         }
 
-        // Nachschub: Straße von hinten (Anfang/Ende der mittleren Achse), Frachter von See zu den Häfen
+        // supply: road from the rear (start/end of the middle axis), shipping from sea to the ports
         var gates = new List<(Side S, string At, double Mun, double Pol)>();
         var reinf = new List<(int H, Side S, UK K, string At, string Tpl, string Name)>();
         if (axes.Count > 0)
@@ -314,7 +314,7 @@ static class Auto
             if (p != null) sea.Add((s, Math.Round(p.X), Math.Round(p.Z), ""));
         }
 
-        // Plätze: Seite nach Lage; Staffeln vorn (Erdkampf, Hubschrauber), hinten (AWACS, Tanker, Transport), sonst reihum
+        // places: side by position; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
         var bases = th.Bases.Where(b => b.Id > 0).ToList();
         var sqns = new List<(Side S, string Country, string Type, string Name, int Base, int N, string Roles)>();
         foreach (var s in new[] { Side.Red, Side.Blue })
