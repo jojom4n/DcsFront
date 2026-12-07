@@ -334,7 +334,6 @@ static class Miz
         {
             var all = w.Th.Parking.GetValueOrDefault(b.Id)?.Where(p => (Air.Helo(f.Type) ? HeloSpots : PlaneSpots).Contains(p.Type)).ToList() ?? [];
             if (all.Count >= f.Alive) { var s0 = all.MinBy(p => p.Num); spots = all.OrderBy(p => Geo.Dist(p.X, p.Z, s0.X, s0.Z)).Take(f.Alive).ToList(); }
-            else x.Notes.Add($"Parking spots at {b.Name} not in the campaign data – DCS parks the flight itself.");   // Startart und -zeit bleiben: DCS weist der Gruppe freie Rampenplätze zu
         }
         double spd = Air.PerfOf(f.Type).Spd, hdg, alt;
         P lead;
