@@ -49,7 +49,7 @@ static class Miz
     static string Cat(string type) => Air.Helo(type) ? "helicopter" : "plane";
     static double Above(string type) => Air.Helo(type) ? 100 : 500;          // Erscheinen in der Luft: über dem Gelände
 
-    sealed class Ctx(World w, Flight f, DateTime t0)
+    internal sealed class Ctx(World w, Flight f, DateTime t0)
     {
         public readonly World W = w;
         public Flight F = f;                                                // Spielerflug, an dem gerade gebaut wird (Mehrspieler: einer nach dem anderen)
@@ -146,11 +146,14 @@ static class Miz
             var (hb, st) = Player(x, starts[m]);
             var (brief, task, card, data, lineup) = Brief(x, st, hb);
             string? dn = null, dtc = null;
-            if (m.Type == "FA-18C_hornet" && Dtc(x) is { } dj)
+            if (DtcTypes.Contains(m.Type))
             {
-                dn = pages.Any(o => o.DtcName != null) ? $"Kampagne-F{m.Id}" : "Kampagne";       // ponytail: weitere Hornet-Flüge eigene Kartusche, in DCS noch nicht erprobt
-                dtc = dj.Replace("\"name\": \"Kampagne\"", $"\"name\": \"{dn}\"");
-                foreach (var u in x.Seats) u["DTC"] = D(("AutoLoad", true), ("Cartridges", L(D(("name", dn), ("default", true)))));
+                dn = pages.Any(o => o.DtcName != null) ? $"Kampagne-F{m.Id}" : "Kampagne";       // ponytail: further flights with a cartridge get their own name, not yet proven in DCS
+                if (Dtc(x, dn) is { } dj)
+                {
+                    dtc = dj;
+                    foreach (var u in x.Seats) u["DTC"] = D(("AutoLoad", true), ("Cartridges", L(D(("name", dn), ("default", true)))));
+                }
             }
             pages.Add(new(m, hb, st, brief, task, card, data, lineup, MapPage(x), dn, dtc));
         }
@@ -559,97 +562,486 @@ static class Miz
 
     // ---------- F/A-18C-Kartusche (DTC): Funk, Bedrohungsringe (MEZ), Frontlinie (FLOT) ----------
 
-    static readonly Dictionary<string, (string Type, string Text)> MezTypes = new()     // Namen wie CoreMods\aircraft\FA-18C\DTC\SA\MEZ_THRTS_defs.lua
+    static readonly Dictionary<string, (string Text, string Code)> MezTypes = new()     // threat_type = Code, text = Name (MEZ_THRTS_defs.lua)
     {
         ["SA-2"] = ("SAM SA-2 'Guideline'", "2"), ["SA-3"] = ("SAM SA-3 'Goa'", "3"), ["SA-5"] = ("SAM SA-5 'Gammon'", "5"), ["SA-6"] = ("SAM SA-6 'Gainful'", "6"),
         ["SA-8"] = ("SAM SA-8 'Gecko'", "8"), ["SA-10"] = ("SAM SA-10 'Grumble'", "10"), ["SA-11"] = ("SAM SA-11 'Gadfly'", "11"), ["SA-13"] = ("SAM SA-13 'Gopher'", "13"),
         ["SA-15"] = ("SAM SA-15 'Gauntlet'", "15"), ["SA-19"] = ("SAM SA-19 'Grison'", "19"), ["Hawk"] = ("SAM Hawk", "HK"), ["Patriot"] = ("SAM Patriot", "P"), ["NASAMS"] = ("SAM NASAMS", "NS"),
     };
 
-    /// Vorlage ist eine vom DCS-Missionseditor gespeicherte Hornet-Kartusche des Spielers (Saved Games\DCS\DTC): eigene CMDS-, RWR- und HARM-Einstellungen
-    /// bleiben, Funk/MEZ/FLOT kommen aus der Kampagne, kartenbezogene Punkte werden geleert. Ohne Vorlage keine Kartusche.
-    static (string? File, string Json)? dtcTpl;                                 // einmal lesen (neue Vorlage: Kampagne neu starten)
-    public static JsonNode? DtcTemplate()
+    /// Types with a native DTC in DCS (CoreMods/aircraft/<type>/DTC); no cartridge for the rest.
+    public static readonly string[] DtcTypes = ["FA-18C_hornet", "F-16C_50", "F-14BU", "AH-64D_BLK_II"];
+
+    /// F-16C THREAT_PTS: def_num = index in MPD/THREAT_PTS_defs.lua (1 = Custom).
+    static readonly Dictionary<string, int> DefNum = new()
     {
-        if (dtcTpl == null)
-        {
-            dtcTpl = (null, "");
-            var dir = Path.Combine(Program.SavedGames, "DTC");
-            if (Directory.Exists(dir))
-                foreach (var file in Directory.EnumerateFiles(dir, "*.dtc"))
-                    try { var j = JsonNode.Parse(File.ReadAllText(file)); if ((string?)j?["type"] == "FA-18C_hornet" && j["data"] is JsonObject) { dtcTpl = (Path.GetFileNameWithoutExtension(file), j.ToJsonString()); break; } } catch { }
-        }
-        return dtcTpl.Value.File == null ? null : JsonNode.Parse(dtcTpl.Value.Json);
-    }
-    public static string? DtcName() { DtcTemplate(); return dtcTpl!.Value.File; }
+        ["SA-2"] = 13, ["SA-3"] = 14, ["SA-5"] = 15, ["SA-6"] = 16, ["SA-8"] = 17, ["SA-9"] = 18, ["SA-10"] = 19, ["SA-11"] = 20,
+        ["SA-13"] = 21, ["SA-15"] = 22, ["SA-19"] = 24, ["Hawk"] = 6, ["Patriot"] = 10, ["NASAMS"] = 9,
+    };
+
+    /// AH-64D TGT: symbol ids from NAV/Points.lua PointsID.TGT (2 = Generic AD).
+    static readonly Dictionary<string, int> AhTgt = new()
+    {
+        ["SA-2"] = 4, ["SA-3"] = 5, ["SA-5"] = 7, ["SA-6"] = 8, ["SA-8"] = 10, ["SA-9"] = 11, ["SA-10"] = 12, ["SA-11"] = 13,
+        ["SA-13"] = 15, ["SA-15"] = 17, ["SA-19"] = 20, ["Hawk"] = 24, ["Patriot"] = 43, ["NASAMS"] = 2,
+    };
+
+    /// Kartuschenname (Datei im DTC-Ordner, Eintrag in unit.DTC)
+    public static string DtcName() => "Kampagne";
+
+    /// Zulu-Versatz der Karte in Stunden: DCS-Missionszeit ist Ortszeit, Kartuschenzeiten sind Zulu (me_managerDTC.lua, FA-18C-Guide p.123).
+    /// Feste Zeit ohne DST: Kaukasus +4 (seit 2004), Golf +4 (Gulf Standard Time), Syrien +3 (seit 10/2022). Unbekannt = 0 + Note.
+    static readonly Dictionary<string, int> DtcUtc = new() { ["Caucasus"] = 4, ["PersianGulf"] = 4, ["Syria"] = 3 };
 
     public static readonly string[] CmdsProgs = ["MAN_1", "MAN_2", "MAN_3", "MAN_4", "MAN_5", "MAN_6"];
-    /// ALE-47-Programme (F/A-18C): eigene, sonst aus der Kartuschen-Vorlage. Je Programm Düppel, Wiederholungen, Intervall s, Fackeln.
+    /// ALE-47-Programme (F/A-18C): eigene, sonst Standard. Je Programm Düppel, Wiederholungen, Intervall s, Fackeln.
     public static Dictionary<string, double[]> Cmds(World w)
     {
-        var tpl = DtcTemplate()?["data"]?["ALR67"]?["CMDS"]?["CMDSProgramSettings"];
         var own = w.KitOf("FA-18C_hornet").Cmds;
-        return CmdsProgs.ToDictionary(p => p, p => own.TryGetValue(p, out var v) ? v : tpl?[p] is { } t
-            ? [(double?)t["Chaff"]?["Quantity"] ?? 0, (double?)t["Chaff"]?["Repeat"] ?? 1, (double?)t["Chaff"]?["Interval"] ?? 1, (double?)t["Flare"]?["Quantity"] ?? 0] : [1.0, 1, 1, 1]);
+        return CmdsProgs.ToDictionary(p => p, p => own.TryGetValue(p, out var v) ? v : [1.0, 1, 1, 1]);
     }
-    /// Höhenwarnung Baro/Radar (ft): eigene oder aus der Vorlage
+    /// Höhenwarnung Baro/Radar (ft): eigene, sonst Standard
     public static (int Baro, int Rdr) AltWarn(World w)
     {
-        var k = w.KitOf("FA-18C_hornet"); var a = DtcTemplate()?["data"]?["WYPT"]?["NAV_SETTINGS"]?["Altitude_Warning"];
-        return (k.AltBaro >= 0 ? k.AltBaro : (int?)a?["Warn_Alt_Baro"] ?? 2000, k.AltRdr >= 0 ? k.AltRdr : (int?)a?["Warn_Alt_Rdr"] ?? 500);
+        var k = w.KitOf("FA-18C_hornet");
+        return (k.AltBaro >= 0 ? k.AltBaro : 2000, k.AltRdr >= 0 ? k.AltRdr : 500);
     }
 
-    static string? Dtc(Ctx x)
+    /// Cartridge built from scratch (native DCS DTC formats, CoreMods/aircraft/<type>/DTC) instead of patching the
+    /// player's template (Saved Games\DCS\DTC): it is often missing or incomplete, and missing sections crashed the
+    /// patch (symptom: empty cartridge). Common schema: { data: { … }, name, type }; sections left out keep the
+    /// editor defaults (the cartridge is laid over the base).
+    static string? Dtc(Ctx x, string name) => x.F.Type switch
     {
-        var root = DtcTemplate();
-        if (root == null) { x.Notes.Add("No F/A-18C cartridge template in Saved Games\\DCS\\DTC – radios and waypoints come from the mission, no MEZ/FLOT."); return null; }
-        try
+        "FA-18C_hornet" => DtcHornet(x, name),
+        "F-16C_50" => DtcViper(x, name),
+        "F-14BU" => DtcTomcat(x, name),
+        "AH-64D_BLK_II" => DtcApache(x, name),
+        _ => null,
+    };
+
+    /// The map's Zulu offset in seconds (see DtcUtc).
+    static int DtcOff(Ctx x)
+    {
+        if (!DtcUtc.TryGetValue(x.W.Th.Map.Id, out var off))
+        { x.Notes.Add($"DTC: timezone of {x.W.Th.Map.Id} unknown – waypoint times local, not Zulu"); return 0; }
+        return off * 3600;
+    }
+
+    /// Zulu seconds for a point: the cartridge clock is Zulu, the mission script runs on local time.
+    static int DtcEta(Ctx x, DateTime t, int off)
+    {
+        double start = (x.T0 - x.T0.Date).TotalSeconds - off;           // mission start in Zulu (seconds, day rollover past 86400)
+        return Math.Max(0, (int)Math.Round((t - x.T0.Date).TotalSeconds - off - Math.Floor(start / 86400) * 86400));
+    }
+
+    /// Frequency for channels without a name field (F-16C COMM): integer where whole (editor templates), else two
+    /// decimals. Fractional MHz in the DTC is unconfirmed – the templates only show whole numbers.
+    static JsonNode DtcFreq(double f) => f == Math.Floor(f) ? (long)f : Math.Round(f, 2);
+
+    static string DtcHornet(Ctx x, string name)
+    {
+        var (w, f) = (x.W, x.F);
+        int off = DtcOff(x);
+        int Eta(DateTime t) => DtcEta(x, t, off);
+        var cut = new List<string>();
+        JsonObject Channel(double freq, string chName)                  // < 88 MHz = FM (Modulation 1), sonst AM; Name max. 5 Zeichen
         {
-            var (w, f) = (x.W, x.F);
-            var d = root["data"]!;
-            root["name"] = "Kampagne"; d["name"] = "Kampagne"; d["terrain"] = w.Th.Map.Id;
-            for (int k = 1; k <= 2; k++)
-            {
-                var ch = Comm(w, f, k);
-                for (int i = 1; i <= 20; i++)
-                    if (d["COMM"]?[$"COMM{k}"]?[$"Channel_{i}"] is JsonObject c) { c["frequency"] = ch[i - 1].F; c["modulation"] = 0; c["name"] = ch[i - 1].N.Length > 8 ? ch[i - 1].N[..8] : ch[i - 1].N; }
-            }
-            if (d["ALR67"]?["CMDS"]?["CMDSProgramSettings"] is JsonObject cp)
-                foreach (var (prog, v) in Cmds(w))
-                    if (cp[prog] is JsonObject pr) { pr["Chaff"] = new JsonObject { ["Quantity"] = v[0], ["Repeat"] = v[1], ["Interval"] = v[2] }; if (pr["Flare"] is JsonObject fl) fl["Quantity"] = v[3]; }
-            if (d["WYPT"]?["NAV_SETTINGS"] is JsonObject ns)
-            {
-                var (baro, rdr) = AltWarn(w);
-                ns["Altitude_Warning"] = new JsonObject { ["Warn_Alt_Baro"] = baro, ["Warn_Alt_Rdr"] = rdr };
-                if (System.Text.RegularExpressions.Regex.Match(TacanOf(w, f), @"^(\d+)([XY])$") is { Success: true } tc && ns["TACAN"] is JsonObject tn)
-                { tn["Channel"] = int.Parse(tc.Groups[1].Value); tn["ChannelMode"] = tc.Groups[2].Value == "X" ? 1 : 2; tn["OnOff"] = true; }
-            }
-            if (d["WYPT"] is JsonObject wy) { wy["NAV_PTS"] = new JsonArray(); wy["NAV_ROUTE"] = new JsonArray(new JsonArray(), new JsonArray(), new JsonArray()); wy["terrain"] = w.Th.Map.Id; }   // Wegpunkte kommen aus der Mission
-            d["GPS_WYPT"] = new JsonArray();
-            var sa = d["SA"]!.AsObject();
-            sa["CAP_PTS"] = new JsonArray(); sa["CORRIDORS"] = new JsonArray();
-            var know = w.Intel(f.Side);
-            var mez = new JsonArray();
-            foreach (var o in w.Objs.Where(o => o.Side == f.Side.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}")).OrderBy(o => RouteDist(x, know[$"O{o.Id}"].X, know[$"O{o.Id}"].Z)).Take(40))
-            {
-                var (type, text) = MezTypes.GetValueOrDefault(o.Sys, ("Custom", o.Sys.Replace("SA-", "")));
-                int n = mez.Count + 1;
-                mez.Add(new JsonObject { ["id"] = $"MEZ_THRTS_{n}", ["num"] = n, ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z), ["text"] = text, ["threat_type"] = type, ["threat_ring_radius"] = Math.Round((o.Ring > 0 ? o.Ring : o.Range) / Geo.NM, 1), ["threat_level"] = 1 });   // die Kartusche zeichnet den nominalen DTC-Ring, nicht die Gefechtsreichweite
-            }
-            sa["MEZ_THRTS"] = mez;
-            var flot = new JsonArray();
-            var line = Flot(w);
-            for (int k = 0; k < 3 && k * 6 < line.Count - 1; k++)                // max. 3 Linien à 7 Punkte, aneinander anschließend
-                flot.Add(new JsonObject
-                {
-                    ["id"] = $"FLOT_{k + 1}", ["num"] = k + 1, ["note"] = "",
-                    ["points"] = new JsonArray(line.Skip(k * 6).Take(7).Select((p, i) => (JsonNode)new JsonObject { ["id"] = $"FLOT_{k + 1}_PT_{i + 1}", ["x"] = Math.Round(p.X), ["y"] = Math.Round(p.Z) }).ToArray()),
-                });
-            sa["FAOR_FLOT"] = new JsonObject { ["FAOR"] = new JsonArray(), ["FLOT"] = flot };
-            x.Notes.Add($"F/A-18C cartridge: radio 1–20, ALE-47 programs, altitude warning, TACAN, {mez.Count} threat rings, FLOT – loaded at start.");
-            return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+            if (chName.Length > 5) { if (!cut.Contains(chName)) cut.Add(chName); chName = chName[..5]; }
+            return new JsonObject { ["frequency"] = freq, ["modulation"] = freq < 88 ? 1 : 0, ["name"] = chName };
         }
-        catch (Exception e) { x.Notes.Add("Cartridge not created: " + e.Message); return null; }
+        JsonObject Radio(int k)
+        {
+            var ch = Comm(w, f, k);
+            var t = new JsonObject { ["Guard"] = false };
+            for (int i = 1; i <= 20; i++) t[$"Channel_{i}"] = Channel(ch[i - 1].F, ch[i - 1].N);
+            t["Channel_G"] = Channel(243.0, "GUARD"); t["Channel_M"] = Channel(305.0, "MAN"); t["Channel_C"] = Channel(30.0, "CUE"); t["Channel_S"] = Channel(156.05, "MAR");
+            return t;
+        }
+        // WYPT: WP 0 = Start/Aufstieg (Maschine ist dort), Editor-Limit 59; alle Punkte auf Route 1, ETA in Zulu
+        var wps = x.Wps.Skip(1).Take(59).ToList();
+        if (x.Wps.Count - 1 > 59) x.Notes.Add("DTC: more than 59 waypoints – only the first 59 in the cartridge");
+        double spd = Air.PerfOf(f.Type).Spd * 3.6;                      // km/h, DTC-Einheit
+        var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
+        var lw = f.Route.LastOrDefault(r => r.Kind == "land");
+        var pts = new JsonArray(); var route = new JsonObject();
+        for (int i = 0; i < wps.Count; i++)
+        {
+            var (nm, px, pz, alt, t) = wps[i];
+            var a = Math.Round(Math.Clamp(alt, -609.6, 7620));          // WYPT_NAV.lua: -2000 bis 25000 ft
+            pts.Add(new JsonObject
+            {
+                ["wypt_num"] = i + 1, ["id"] = $"STPT{i + 1}", ["text_note"] = "", ["note"] = nm,
+                ["x"] = Math.Round(px), ["y"] = Math.Round(pz), ["alt"] = a, ["altitudeType"] = 1, ["velocityType"] = 3,
+                ["R1"] = true, ["R2"] = false, ["R3"] = false, ["R1_order"] = i + 1,
+                ["isOA"] = false, ["idOA"] = $"OA{i + 1}", ["idOA_Line"] = $"OA{i + 1}Line",
+                ["OA_X"] = 0, ["OA_Y"] = 0, ["OA_Alt"] = 0, ["OA_Bearing"] = 0, ["OA_Bearing_Units"] = 1,
+                ["OA_Range"] = 0, ["OA_Range_Units"] = 1, ["OA_DeltaX"] = 0, ["OA_DeltaY"] = 0, ["OA_Elevation_Units"] = 1,
+            });
+            route[$"STPT{i + 1}"] = new JsonObject
+            {
+                ["route_num"] = 1, ["wypt_num"] = i + 1, ["alt"] = a, ["altitudeType"] = 1,
+                ["speed"] = Math.Round(spd), ["ETA"] = Eta(t), ["FIX_Time"] = true,
+                ["TGT"] = tw != null && px == tw.X && pz == tw.Z,
+            };
+        }
+        var tacan = new JsonObject { ["Mode"] = 1, ["Channel"] = 1, ["ChannelMode"] = 1, ["OnOff"] = false };
+        if (System.Text.RegularExpressions.Regex.Match(TacanOf(w, f), @"^(\d+)([XY])$") is { Success: true } tc)
+            tacan = new JsonObject { ["Mode"] = 1, ["Channel"] = int.Parse(tc.Groups[1].Value), ["ChannelMode"] = tc.Groups[2].Value == "X" ? 1 : 2, ["OnOff"] = true };
+        int home = 59;                                                  // Heim-WP: Landepunkt, sonst 59 (inaktiv)
+        if (lw != null) for (int i = 0; i < wps.Count; i++) if (wps[i].X == lw.X && wps[i].Z == lw.Z) home = i + 1;
+        var (baro, rdr) = AltWarn(w);
+        var wypt = new JsonObject
+        {
+            ["NAV_PTS"] = pts,
+            ["NAV_ROUTE"] = new JsonArray(route, new JsonArray(), new JsonArray()),
+            ["NAV_SETTINGS"] = new JsonObject
+            {
+                ["TACAN"] = tacan,
+                ["ICLS"] = new JsonObject { ["Channel"] = 1, ["OnOff"] = false },
+                ["ACLS"] = new JsonObject { ["Frequency"] = 225.0, ["OnOff"] = false },
+                ["AA_Waypoint"] = new JsonObject { ["AA_WP_Number"] = 59, ["AA_WP_Enabled"] = false },
+                ["Home_Waypoint"] = new JsonObject { ["FPAS_HOME_WP"] = home },
+                ["Altitude_Warning"] = new JsonObject { ["Warn_Alt_Rdr"] = rdr, ["Warn_Alt_Baro"] = baro },
+            },
+            ["terrain"] = w.Th.Map.Id,
+            ["mirror_NAV_PTS"] = false,
+        };
+        // TCN: TACAN-Stationen (Editor-Limit 10): Träger, Heimat- und Landeplatz, dann die nächstgelegenen der Karte
+        var tcn = new JsonArray();
+        void Tcn(JsonObject s) { if (tcn.Cast<JsonObject?>().All(o => (string?)o?["display_name"] != (string?)s["display_name"])) tcn.Add(s); }
+        if (x.Cv > 0 && tcn.Count < 10 && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv && Scenario.Carriers.TryGetValue(cv.Sys, out var cn))
+            Tcn(new JsonObject { ["callsign"] = cn.Cs, ["channel"] = cn.Tacan, ["modeChannel"] = "X", ["display_name"] = $"{cn.Name}_P1", ["elevation"] = 0,
+                ["unitId"] = x.Cv, ["unitPointNum"] = 1, ["x"] = Math.Round(cv.X), ["y"] = Math.Round(cv.Z) });
+        void Ground(string bname)
+        {
+            if (tcn.Count >= 10 || !w.Th.Map.Tacans.TryGetValue(bname, out var c) || !int.TryParse(c[..^1], out var ch)
+                || w.Th.Bases.FirstOrDefault(b => b.Name == bname) is not { } b) return;
+            Tcn(new JsonObject { ["callsign"] = bname, ["channel"] = ch, ["display_name"] = bname, ["elevation"] = Math.Round(b.Elev), ["x"] = Math.Round(b.X), ["y"] = Math.Round(b.Z) });
+        }
+        var homeName = Home(w, f).Name;
+        Ground(homeName);
+        if (lw != null) Ground(BaseAt(w, lw.X, lw.Z).Name);
+        var landName = lw != null ? BaseAt(w, lw.X, lw.Z).Name : "";
+        foreach (var b in w.Th.Map.Tacans.Keys
+            .Select(n => w.Th.Bases.FirstOrDefault(b => b.Name == n))
+            .Where(b => b != null && b.Name != homeName && b.Name != landName)
+            .Cast<Base>().OrderBy(b => RouteDist(x, b.X, b.Z)))
+        { Ground(b.Name); if (tcn.Count >= 10) break; }
+        if (tcn.Count >= 10) x.Notes.Add("DTC: 10 TACAN stations – editor limit reached");
+        // SA: Bedrohungsringe + Frontlinie (wie bisher), dazu die Editor-Boilerplate-Sektionen
+        var know = w.Intel(f.Side);
+        var mez = new JsonArray();
+        foreach (var o in w.Objs.Where(o => o.Side == f.Side.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"))
+            .OrderBy(o => RouteDist(x, know[$"O{o.Id}"].X, know[$"O{o.Id}"].Z)).Take(40))
+        {
+            var (text, type) = MezTypes.GetValueOrDefault(o.Sys, (o.Sys, o.Sys.Replace("SA-", "")));
+            int n = mez.Count + 1;
+            mez.Add(new JsonObject { ["id"] = $"MEZ_THRTS_{n}", ["num"] = n, ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z),
+                ["text"] = text, ["threat_type"] = type, ["threat_ring_radius"] = Math.Round(o.Range / Geo.NM, 1), ["threat_level"] = 1 });
+        }
+        var flot = new JsonArray();
+        var line = Flot(w);
+        for (int k = 0; k < 3 && k * 6 < line.Count - 1; k++)           // max. 3 Linien à 7 Punkte, aneinander anschließend
+            flot.Add(new JsonObject
+            {
+                ["id"] = $"FLOT_{k + 1}", ["num"] = k + 1, ["note"] = "",
+                ["points"] = new JsonArray(line.Skip(k * 6).Take(7).Select((p, i) => (JsonNode)new JsonObject { ["id"] = $"FLOT_{k + 1}_PT_{i + 1}", ["x"] = Math.Round(p.X), ["y"] = Math.Round(p.Z) }).ToArray()),
+            });
+        JsonObject Dcltr() => new() { ["Bullseye_TDC_Info"] = true, ["Waypoint_Info"] = true, ["Compase_Rose"] = true, ["Ground_Speed"] = true,   // frische Nodes: JsonNode hat nur einen Parent
+            ["Countermeasure_Inventory"] = true, ["SEQ"] = true, ["CAP"] = true, ["CORR"] = true, ["FAOR"] = true, ["FLOT"] = true, ["MEZ_Names"] = true, ["MEZ_Rings"] = true };
+        var sa = new JsonObject
+        {
+            ["CAP_PTS"] = new JsonArray(), ["CORRIDORS"] = new JsonArray(),
+            ["FAOR_FLOT"] = new JsonObject { ["FAOR"] = new JsonArray(), ["FLOT"] = flot },
+            ["MEZ_THRTS"] = mez,
+            ["SETTINGS"] = new JsonObject
+            {
+                ["SENSORS_SETTINGS"] = new JsonObject { ["RWR_Symbols"] = 1, ["FRIEND_Symbols"] = 3, ["PPLI_tracks"] = true, ["FF_tracks"] = true, ["SURV_tracks"] = true, ["UNK_tracks"] = true },
+                ["DCLTR_SETTINGS"] = new JsonObject { ["MREJ1"] = Dcltr(), ["MREJ2"] = Dcltr() },
+            },
+            ["Default_CAP_Point"] = 1, ["Default_CORRIDORS_Point"] = 1, ["Default_FAOR_Line"] = 1, ["Default_FLOT_Line"] = 1, ["Default_MEZ_THRTS_Level"] = 1,
+            ["mirror_MEZ_THRTS"] = false,
+        };
+        var progs = new JsonObject();
+        foreach (var (p, v) in Cmds(w))
+            progs[p] = new JsonObject
+            {
+                ["Chaff"] = new JsonObject { ["Quantity"] = v[0], ["Repeat"] = v[1], ["Interval"] = v[2] },
+                ["Flare"] = new JsonObject { ["Quantity"] = v[3] },
+                ["Other1"] = new JsonObject { ["Quantity"] = 0 },
+                ["Other2"] = new JsonObject { ["Quantity"] = 0 },
+            };
+        var data = new JsonObject
+        {
+            ["name"] = name, ["type"] = "FA-18C_hornet", ["terrain"] = w.Th.Map.Id,
+            ["TCN"] = tcn,
+            ["COMM"] = new JsonObject { ["COMM1"] = Radio(1), ["COMM2"] = Radio(2), ["mirror_COMM1"] = false, ["mirror_COMM2"] = false },
+            ["WYPT"] = wypt, ["SA"] = sa,
+            ["ALR67"] = new JsonObject { ["CMDS"] = new JsonObject { ["CMDSProgramSettings"] = progs, ["delay_between_programs"] = 0 } },
+            ["GPS_WYPT"] = new JsonArray(),
+        };
+        if (cut.Count > 0) x.Notes.Add($"DTC: radio channel names limited to 5 chars – truncated: {string.Join(", ", cut)}");
+        x.Notes.Add($"F/A-18C cartridge: radio 1–20, ALE-47 programs, altitude warning, TACAN, {tcn.Count} stations, {mez.Count} threat rings, FLOT – loaded at start.");
+        return new JsonObject { ["data"] = data, ["name"] = name, ["type"] = "FA-18C_hornet" }
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// F-16C (CoreMods/aircraft/F-16C/DTC): COMM1 = UHF, COMM2 = VHF (20 channels each, {freq, modulation} only, no name
+    /// field – the cockpit frequencies come from the unit's radio table anyway), MPD with NAV_PTS (route ≤20, TOS + speed
+    /// on the point, no route table), GEO_LINES (front, L1, points 31..55), THREAT_PTS (≤15, steerpoints 56..70), DEST
+    /// (≤19, 81..99, 3-char labels). CMDS/ROE/VIPVRP/ELINT stay on editor defaults.
+    static string DtcViper(Ctx x, string name)
+    {
+        var (w, f) = (x.W, x.F);
+        int off = DtcOff(x);
+        double spd = Air.PerfOf(f.Type).Spd * 3.6;
+        var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
+        // NAV_PTS: WP 0 = start, editor limit 20 route points (auto-sequence); TOS in Zulu, speed inline
+        var wps = x.Wps.Skip(1).Take(20).ToList();
+        if (x.Wps.Count - 1 > 20) x.Notes.Add("DTC: F-16C: more than 20 route points – only the first 20 in the cartridge");
+        var pts = new JsonArray();
+        for (int i = 0; i < wps.Count; i++)
+        {
+            var (nm, px, pz, alt, t) = wps[i];
+            var a = Math.Round(Math.Clamp(alt, -609.6, 7620));
+            pts.Add(new JsonObject
+            {
+                ["number"] = i + 1, ["id"] = $"STPT{i + 1}", ["type"] = tw != null && px == tw.X && pz == tw.Z ? "TGT" : "STPT",
+                ["note"] = nm, ["x"] = Math.Round(px), ["y"] = Math.Round(pz), ["alt"] = a, ["altitudeType"] = 1,
+                ["R1"] = true, ["R2"] = false, ["R3"] = false,
+                ["speed"] = Math.Round(spd), ["velocityType"] = 3,
+                ["TOS"] = DtcEta(x, t, off), ["isTOSEnabled"] = true, ["FIX_Time"] = false,
+                ["routeAltitude"] = 2000,
+                ["isOAP_1"] = false, ["idOA1"] = $"OA1{i + 1}", ["idOA1_Line"] = $"OA1{i + 1}Line",
+                ["OAP_1_Alt"] = 0, ["OAP_1_Bearing"] = 0, ["OAP_1_Range"] = 0, ["OAP_1_X"] = 0, ["OAP_1_Y"] = 0, ["OAP_1_DeltaX"] = 0, ["OAP_1_DeltaY"] = 0,
+                ["isOAP_2"] = false, ["idOA2"] = $"OA2{i + 1}", ["idOA2_Line"] = $"OA2{i + 1}Line",
+                ["OAP_2_Alt"] = 0, ["OAP_2_Bearing"] = 0, ["OAP_2_Range"] = 0, ["OAP_2_X"] = 0, ["OAP_2_Y"] = 0, ["OAP_2_DeltaX"] = 0, ["OAP_2_DeltaY"] = 0,
+            });
+        }
+        // GEO_LINES: front on line 1 (points 31..55, max 25)
+        var glines = new JsonArray();
+        var front = Flot(w).Take(25).ToList();
+        for (int i = 0; i < front.Count; i++)
+            glines.Add(new JsonObject
+            {
+                ["number"] = i + 1, ["id"] = $"GEO_LINES{31 + i}", ["L1"] = true, ["L2"] = false, ["L3"] = false, ["L4"] = false,
+                ["note"] = "FRONT", ["alt"] = 0, ["x"] = Math.Round(front[i].X), ["y"] = Math.Round(front[i].Z),
+            });
+        // THREAT_PTS: SAM sites with rings (steerpoints 56..70, max 15), def_num per THREAT_PTS_defs
+        var know = w.Intel(f.Side);
+        var th = new JsonArray(); int n = 0;
+        foreach (var o in w.Objs.Where(o => o.Side == f.Side.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"))
+            .OrderBy(o => RouteDist(x, know[$"O{o.Id}"].X, know[$"O{o.Id}"].Z)))
+        {
+            if (n >= 15) { x.Notes.Add("DTC: F-16C: more than 15 SAM threats – only the nearest 15 in the cartridge"); break; }
+            n++;
+            var (text, _) = MezTypes.GetValueOrDefault(o.Sys, (o.Sys, ""));
+            th.Add(new JsonObject
+            {
+                ["number"] = n, ["id"] = $"THREAT_PTS{55 + n}",
+                ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z),
+                ["threatName"] = text, ["def_num"] = DefNum.GetValueOrDefault(o.Sys, 1), ["radius"] = Math.Round(o.Range),
+                ["alt"] = o.MaxAlt > 0 ? Math.Round(o.MaxAlt) : 9144, ["elev"] = 0, ["text"] = o.Sys, ["ring"] = true,
+            });
+        }
+        // DEST: own landing fields (home first, then by distance to the target) + the hostile target field, labels ≤3 chars
+        P? refp = null;
+        if (tw is { } tgt) refp = new P(tgt.X, tgt.Z);
+        else if (x.Wps.Count > 0) refp = new P(x.Wps[^1].X, x.Wps[^1].Z);
+        var dest = new JsonArray(); var taken = new HashSet<string>(); int d = 0;
+        void AddDest(Base b)
+        {
+            if (d >= 19 || taken.Contains(b.Name)) return;
+            var base3 = new string(b.Name.ToUpper().Where(char.IsLetterOrDigit).Take(3).ToArray());
+            if (base3.Length == 0) base3 = "DST";
+            var label = base3;
+            for (int s = 2; taken.Contains(label) && s < 100; s++) label = base3[..Math.Max(0, 3 - s.ToString().Length)] + s;
+            taken.Add(b.Name); taken.Add(label);
+            dest.Add(new JsonObject
+            {
+                ["number"] = ++d, ["id"] = $"DEST{80 + d}", ["x"] = Math.Round(b.X), ["y"] = Math.Round(b.Z), ["alt"] = 0,
+                ["text"] = label, ["note"] = b.Name,
+            });
+        }
+        if (w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId == Home(w, f).Id && o.Side == f.Side && o.P("Runway") >= 0.7) is { } homeObj
+            && w.Th.Bases.FirstOrDefault(b => b.Id == homeObj.BaseId) is { } homeB) AddDest(homeB);
+        double DestDist(Obj o) => refp is { } rp ? Geo.Dist(o.X, o.Z, rp.X, rp.Z) : 0;
+        if (tw != null && refp is not null)
+        {
+            var hostile = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side.Enemy() && o.P("Runway") >= 0.7)
+                .FirstOrDefault(o => DestDist(o) <= 10 * Geo.NM);
+            if (hostile != null && w.Th.Bases.FirstOrDefault(b => b.Id == hostile.BaseId) is { } hb) AddDest(hb);
+        }
+        foreach (var o in w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side && o.P("Runway") >= 0.7)
+            .OrderBy(DestDist))
+            if (w.Th.Bases.FirstOrDefault(b => b.Id == o.BaseId) is { } b) { AddDest(b); if (d >= 19) break; }
+        JsonObject Vcomm(int k)
+        {
+            var ch = Comm(w, f, k);
+            var t = new JsonObject();
+            for (int i = 1; i <= 20; i++) t[$"Channel_{i}"] = new JsonObject { ["freq"] = DtcFreq(ch[i - 1].F), ["modulation"] = 1 };
+            return t;
+        }
+        var data = new JsonObject
+        {
+            ["name"] = name, ["type"] = "F-16C_50", ["terrain"] = w.Th.Map.Id,
+            ["COMM"] = new JsonObject { ["COMM1"] = Vcomm(1), ["COMM2"] = Vcomm(2), ["mirror_COMM1"] = false, ["mirror_COMM2"] = false },
+            ["MPD"] = new JsonObject
+            {
+                ["terrain"] = w.Th.Map.Id,
+                ["mirror_NAV_PTS"] = false, ["NAV_PTS"] = pts,
+                ["mirror_GEO_LINES"] = false, ["GEO_LINES"] = glines,
+                ["mirror_THREAT_PTS"] = false, ["THREAT_PTS"] = th,
+                ["mirror_DEST"] = false, ["DEST"] = dest,
+            },
+        };
+        x.Notes.Add($"F-16C cartridge: UHF/VHF radios (20 ch each), {wps.Count} route points with TOS, front line, {th.Count} threat rings, {dest.Count} destinations – loaded at start.");
+        return new JsonObject { ["data"] = data, ["name"] = name, ["type"] = "F-16C_50" }
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// F-14B(U) (CoreMods/aircraft/F14/DTC): 12 navigation plans; waypoints {x, y, lat, lon, elev, name, spd, tot},
+    /// lines {closed, points {x, y, lat, lon, elev}}. Limits per plan: 4 lines, 9 line points, 20 points in total.
+    /// No terrain field (the editor writes none – without a base the own navigation data is kept).
+    /// Plan 1 = route, plan 2 = front line; CMDS/JDAM/TIS stay on editor defaults.
+    static string DtcTomcat(Ctx x, string name)
+    {
+        var (w, f) = (x.W, x.F);
+        double spd = Air.PerfOf(f.Type).Spd * 3.6;
+        JsonObject Waypoint(string nm, double px, double pz)
+        {
+            var (lat, lon) = Geo.ToLL(px, pz);
+            return new JsonObject
+            {
+                ["x"] = Math.Round(px), ["y"] = Math.Round(pz), ["lat"] = Math.Round(lat, 5), ["lon"] = Math.Round(lon, 5),
+                ["elev"] = 0, ["name"] = nm, ["spd"] = Math.Round(spd), ["tot"] = "",
+            };
+        }
+        var route = new JsonArray();
+        foreach (var (nm, px, pz, _, _) in x.Wps.Skip(1).Take(20)) route.Add(Waypoint(nm, px, pz));
+        if (x.Wps.Count - 1 > 20) x.Notes.Add("DTC: F-14B(U): more than 20 route points – only the first 20 in the cartridge");
+        var front = new JsonArray();                                   // 2 lines of 9 points (20-point plan limit)
+        var line = Flot(w).Take(18).ToList();
+        for (int k = 0; k < 2 && k * 9 < line.Count - 1; k++)
+        {
+            var seg = new JsonArray();
+            foreach (var p in line.Skip(k * 9).Take(9))
+            {
+                var (lat, lon) = Geo.ToLL(p.X, p.Z);
+                seg.Add(new JsonObject { ["x"] = Math.Round(p.X), ["y"] = Math.Round(p.Z), ["lat"] = Math.Round(lat, 5), ["lon"] = Math.Round(lon, 5), ["elev"] = 0 });
+            }
+            front.Add(new JsonObject { ["closed"] = false, ["points"] = seg });
+        }
+        var nav = new JsonArray();
+        void Slot(string nm, JsonArray? wps, JsonArray? lines)
+            => nav.Add(new JsonObject
+            {
+                ["name"] = nm, ["waypoints"] = wps ?? new JsonArray(), ["lines"] = lines ?? new JsonArray(),
+                ["additional_points"] = new JsonArray(), ["route_as_line"] = false,
+            });
+        Slot("ROUTE", route, null);
+        if (front.Count > 0) Slot("FRONT", null, front);
+        while (nav.Count < 12) Slot("", null, null);
+        var data = new JsonObject
+        {
+            ["name"] = name, ["type"] = "F-14BU", ["cartridge_name"] = "DEFAULT",
+            ["NAV"] = nav,
+        };
+        x.Notes.Add($"F-14B(U) cartridge: {route.Count} route waypoints + front line as NAV plans – loaded at start.");
+        return new JsonObject { ["data"] = data, ["name"] = name, ["type"] = "F-14BU" }
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// AH-64D (CoreMods/aircraft/AH-64D/DTC): NAV.Mission_1 with Routes (route ALPHA), Lines (FLOT, type_num 4, 2..4
+    /// line points) and Points: CTRLM (own forces, C51..; ids from Points.lua: 14/29/23/24/12, FARP 68) and TGT
+    /// (enemy air defence, T01..; symbol ids see AhTgt, 2 = generic). WPTHZ, ADF, radios/presets stay on editor
+    /// defaults (cockpit frequencies come from the unit's radio table).
+    static string DtcApache(Ctx x, string name)
+    {
+        var (w, f) = (x.W, x.F);
+        var line = Flot(w);
+        double FrontDist(double px, double pz) =>
+            line.Count > 0 ? line.Min(p => Geo.Dist(px, pz, p.X, p.Z)) : double.MaxValue;
+        // Route ALPHA (mission 1), max 20 points; point shape as in the Points.lua default {alt, id, note, num, text, x, y}
+        var wps = x.Wps.Skip(1).Take(20).ToList();
+        if (x.Wps.Count - 1 > 20) x.Notes.Add("DTC: AH-64D: more than 20 route points – only the first 20 in the cartridge");
+        var rp = new JsonArray();
+        for (int i = 0; i < wps.Count; i++)
+        {
+            var (nm, px, pz, alt, _) = wps[i];
+            rp.Add(new JsonObject
+            {
+                ["num"] = i + 1, ["id"] = 1, ["x"] = Math.Round(px), ["y"] = Math.Round(pz),
+                ["alt"] = Math.Round(Math.Clamp(alt, -609.6, 7620)), ["note"] = nm, ["text"] = "",
+            });
+        }
+        var routeNames = new[] { "ALPHA", "BRAVO", "DELTA", "ECHO ", "HOTEL", "INDIA", "LIMA ", "OSCAR", "ROMEO", "TANGO" };
+        var routes = new JsonArray();
+        for (int i = 0; i < 10; i++) routes.Add(new JsonObject { ["isEnabled"] = i == 0, ["Name"] = routeNames[i], ["POINTS"] = i == 0 ? rp : new JsonArray() });
+        // CTRLM: own airfields (FARP) + own ground units near the front (friendly-fire warning), max 49
+        var cp = new JsonArray();
+        void AddCtrlm(double px, double pz, int id, string note, string text)
+        {
+            if (cp.Count >= 49) return;
+            cp.Add(new JsonObject
+            {
+                ["num"] = 51 + cp.Count, ["id"] = id, ["x"] = Math.Round(px), ["y"] = Math.Round(pz), ["alt"] = 0,
+                ["note"] = note.Length > 40 ? note[..40] : note, ["text"] = text,
+            });
+        }
+        int fn = 0;
+        foreach (var b in w.Th.Bases
+                 .Where(b => w.Objs.Any(o => o.Kind == OK.Airbase && o.BaseId == b.Id && o.Side == f.Side && o.Health > 0.3))
+                 .OrderBy(b => FrontDist(b.X, b.Z)))
+            AddCtrlm(b.X, b.Z, 68, b.Name, $"F{++fn:00}");
+        foreach (var u in w.Units.Where(u => u.Side == f.Side && FrontDist(u.X, u.Z) < 10000)
+                 .OrderBy(u => FrontDist(u.X, u.Z)))
+        {
+            string cls = u.Kind switch { UK.Armor => "ARMOR", UK.Mech => "MECH", UK.Art => "ARTY", UK.Shorad => "AD", _ => "UNIT" };
+            AddCtrlm(u.X, u.Z, u.Kind switch { UK.Armor => 14, UK.Mech => 29, UK.Art => 23, UK.Shorad => 12, _ => 24 }, $"{cls} {u.Name}", u.Veh.ToString());
+        }
+        // TGT: enemy air defence (intel), max 25 (T26..T50 stay free for the crew's TADS targets)
+        var know = w.Intel(f.Side);
+        var tp = new JsonArray();
+        foreach (var o in w.Objs.Where(o => o.Side == f.Side.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"))
+                 .OrderBy(o => RouteDist(x, know[$"O{o.Id}"].X, know[$"O{o.Id}"].Z)).Take(25))
+            tp.Add(new JsonObject
+            {
+                ["num"] = tp.Count + 1, ["id"] = AhTgt.GetValueOrDefault(o.Sys, 2),
+                ["x"] = Math.Round(know[$"O{o.Id}"].X), ["y"] = Math.Round(know[$"O{o.Id}"].Z), ["alt"] = 0,
+                ["note"] = o.Sys, ["text"] = $"T{tp.Count + 1:00}",
+            });
+        // Lines: front as FLOT (type_num 4), 15 lines of 2..4 points
+        var lines = new JsonArray();
+        for (int k = 0; k < 15 && k * 4 < line.Count - 1; k++)
+            lines.Add(new JsonObject
+            {
+                ["note"] = "FRONT", ["text"] = "", ["type_num"] = 4,
+                ["vertices"] = new JsonArray(line.Skip(k * 4).Take(4).Select(p => (JsonNode)new JsonObject { ["x"] = Math.Round(p.X), ["y"] = Math.Round(p.Z) }).ToArray()),
+            });
+        var data = new JsonObject
+        {
+            ["name"] = name, ["type"] = "AH-64D_BLK_II", ["terrain"] = w.Th.Map.Id,
+            ["NAV"] = new JsonObject
+            {
+                ["MissionFile"] = 1,
+                ["Mission_1"] = new JsonObject
+                {
+                    ["Routes"] = routes,
+                    ["Points"] = new JsonObject
+                    {
+                        ["CTRLM"] = new JsonObject { ["isEnabled"] = true, ["POINTS"] = cp },
+                        ["TGT"] = new JsonObject { ["isEnabled"] = true, ["POINTS"] = tp },
+                        ["WPTHZ"] = new JsonObject { ["isEnabled"] = true, ["POINTS"] = new JsonArray() },
+                    },
+                    ["Lines"] = lines,
+                },
+            },
+        };
+        x.Notes.Add($"AH-64D cartridge: {wps.Count} route points (ALPHA), {cp.Count} control measures, {tp.Count} threats, front line – loaded at start.");
+        return new JsonObject { ["data"] = data, ["name"] = name, ["type"] = "AH-64D_BLK_II" }
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 
     static double RouteDist(Ctx x, double px, double pz) =>
@@ -1093,6 +1485,41 @@ static class Miz
 
     static string[] Keys => Splash == null ? ["ResKey_1", "ResKey_2"] : ["ResKey_1", "ResKey_2", "ResKey_3"];
 
+    /// Top-Level-Entries `theatre` + `options`: der Missionseditor schreibt sie in jede Mission, der MP-Server lehnt
+    /// ohne sie die Datei ab (SP ignoriert sie). Optionen = fester Minimal-Block (Kampagne = realistisch: Sprit/Waffen),
+    /// maschinenabhängige Sektionen (VR/Graphics/Sound) setzt der Editor beim ersten Speichern.
+    const string Options = """
+options =
+{
+    ["playerName"] = "Warclock",
+    ["miscellaneous"] =
+    {
+        ["chat_window_at_start"] = true,
+        ["f11_free_camera"] = true,
+        ["f10_awacs"] = true,
+        ["accidental_failures"] = false,
+        ["autologin"] = true,
+        ["f5_nearest_ac"] = true,
+        ["launcher"] = true,
+    }, -- end of ["miscellaneous"]
+    ["difficulty"] =
+    {
+        ["fuel"] = true,
+        ["map"] = true,
+        ["weapons"] = true,
+        ["permitCrash"] = true,
+        ["immortal"] = false,
+        ["birds"] = 0,
+        ["reports"] = true,
+        ["easyFlight"] = false,
+        ["tips"] = true,
+        ["labels"] = 4,
+        ["units"] = "metric",
+    }, -- end of ["difficulty"]
+    ["format"] = 1,
+}
+""";
+
     static void WriteMiz(Ctx x, string token, string path, List<Page> pages)
     {
         var splash = Splash;
@@ -1112,6 +1539,8 @@ static class Miz
             var res = D(("ResKey_1", "DcsCampaignData.lua"), ("ResKey_2", "DcsCampaign.lua"));
             if (splash != null) { res["ResKey_3"] = Path.GetFileName(splash); Put("l10n/DEFAULT/" + Path.GetFileName(splash), File.ReadAllBytes(splash)); }
             Text("l10n/DEFAULT/mapResource", Lua.Write("mapResource", res));
+            Text("theatre", x.W.Th.Map.Id);
+            Text("options", Options);
             var gone = x.W.Objs.Where(o => o.Kind == OK.Bridge && o.Health < 0.3).Select(o => (object?)D(("x", Math.Round(o.X)), ("z", Math.Round(o.Z)))).ToArray();
             Text("l10n/DEFAULT/DcsCampaignData.lua", Lua.Write("DCSCAMP", D(("token", token), ("bridges", L(gone)), ("trains", x.Trains),   // zerstörte Brücken sprengen, Züge aufs Gleis
                     ("player", $"F{mine[0].Id}-1"), ("max", MaxGround[Math.Clamp(x.W.Perf, 0, 2)]), ("maxAir", MaxAir[Math.Clamp(x.W.Perf, 0, 2)]), ("spawn", x.Spawn),                                              // Fahrplan + Bubble

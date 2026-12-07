@@ -2,6 +2,7 @@ bin/
 obj/
 dist/
 tmp/
+reference/
 *.user
 .vs/
 
@@ -9,3 +10,5 @@ tmp/
 dcs_db.json
 dcs_missiles.json
 dcs_templates.json
+
+testing/

@@ -1098,15 +1098,17 @@ print((ok and "OK" or "FEHLER") .. "|Bubble im Missionsskript (DCS-Attrappen): "
               && Amt(cc) == Math.Max(0, Air.Stores(m, ho).GetValueOrDefault(cls!)) + pyl[cc] && Ap(miss)["unlimitedMunitions"] is true && Ap(null)["unlimitedMunitions"] is true
               && (double)((Dictionary<string, object?>)lim["jet_fuel"]!)["InitFuel"]! == Math.Round(ho.Fuel + 12, 1),
             $"Platzlager {ho.Name}: Kerosin {want} t (Bestand + Rotte), {Theater.Wpn(cc ?? "").Name} {(cc == null ? 0 : Amt(cc))} = {cls}-Bestand + {(cc == null ? 0 : pyl[cc])} an Bord; unbekannte Station/ohne Waffenliste → unbegrenzt");
-        if (pf.Type == "FA-18C_hornet" && Miz.DtcTemplate() != null)
+        if (pf.Type == "FA-18C_hornet")
         {
             var dtc = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(x, "DTC", "Kampagne.dtc")))!;
             int mez = dtc["data"]!["SA"]!["MEZ_THRTS"]!.AsArray().Count, flot = dtc["data"]!["SA"]!["FAOR_FLOT"]!["FLOT"]!.AsArray().Count;
+            int stpt = dtc["data"]!["WYPT"]!["NAV_PTS"]!.AsArray().Count, tacan = dtc["data"]!["TCN"]!.AsArray().Count;
             check(mission.Contains("[\"DTC\"]") && (double)dtc["data"]!["COMM"]!["COMM1"]!["Channel_1"]!["frequency"]! == pf.Freq && flot > 0
-                  && (string?)dtc["data"]!["COMM"]!["COMM1"]!["Channel_7"]!["name"] == "TEST" && (double)dtc["data"]!["ALR67"]!["CMDS"]!["CMDSProgramSettings"]!["MAN_1"]!["Chaff"]!["Quantity"]! == 2,
-                $"F/A-18C-Kartusche in der Mission: Funk mit Namen, ALE-47-Programme, {mez} Bedrohungsringe, {flot} FLOT-Linien");
+                  && (string?)dtc["data"]!["COMM"]!["COMM1"]!["Channel_7"]!["name"] == "TEST" && (double)dtc["data"]!["ALR67"]!["CMDS"]!["CMDSProgramSettings"]!["MAN_1"]!["Chaff"]!["Quantity"]! == 2
+                  && stpt > 0 && tacan > 0 && (int)dtc["data"]!["WYPT"]!["NAV_SETTINGS"]!["Home_Waypoint"]!["FPAS_HOME_WP"]! > 0
+                  && File.ReadAllText(Path.Combine(x, "theatre")) == m.Th.Map.Id && File.Exists(Path.Combine(x, "options")),
+                $"F/A-18C-Kartusche in der Mission: Funk mit Namen, ALE-47-Programme, {stpt} Steuerpunkte, {tacan} TACANs, {mez} Bedrohungsringe, {flot} FLOT-Linien; theatre/options für MP");
         }
-        else Console.WriteLine("       (keine Hornet-Kartusche als Vorlage – DTC-Test übersprungen)");
         var luae = Path.Combine(m.Th.Dcs, "bin", "luae.exe");
         if (File.Exists(luae))
         {

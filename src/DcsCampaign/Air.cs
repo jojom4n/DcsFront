@@ -207,7 +207,7 @@ static class Air
     {
         var l = new List<Threat>();
         foreach (var o in w.Objs.Where(o => o.Side == s.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles > 0))
-            if (alt < o.MaxAlt) l.Add(new(o.Name, o.X, o.Z, o.Range * (alt < 1500 ? 0.45 : 1), Leth(o.Sys)));
+            if (alt < o.MaxAlt) l.Add(new(o.Name, o.X, o.Z, o.Range * (alt < 1500 ? 0.45 : 1), Scenario.Leth(o.Sys)));
         foreach (var u in w.Units.Where(u => u.Side == s.Enemy() && u.Kind == UK.Shorad))
             if (alt < 3800) l.Add(new($"Air defense {u.Name}", u.X, u.Z, 9000, 1.5));
         foreach (var c in w.Convoys.Where(c => c.Navy && c.Side == s.Enemy()))

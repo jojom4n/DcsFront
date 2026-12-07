@@ -115,7 +115,7 @@ public class Flight
     public string Crew = "";                    // je Maschine P = Mensch, K = KI ("" = Maschine 1 Mensch); wirkt im Mehrspieler (Client-Plätze)
     public string Owner = "";                   // Mehrspieler: Mitspieler, der den Flug plant ("" = Host bzw. frei)
 }
-/// Ausrüstung des Spielers je Muster, gilt auch für den nächsten Flug. -1 = Standard (Muster bzw. Kartuschen-Vorlage).
+/// Ausrüstung des Spielers je Muster, gilt auch für den nächsten Flug. -1 = Standard (Muster bzw. DTC-Default).
 public class Kit
 {
     public int Chaff = -1, Flare = -1, Gun = 100, Fuel = 100, Hmd = 1, AltBaro = -1, AltRdr = -1;   // Hmd (F/A-18C): 0 ohne, 1 JHMCS, 2 Nachtsichtbrille

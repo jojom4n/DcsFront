@@ -1037,8 +1037,7 @@ const FTAB = {
     const c = W.Plan.Cmds, lim = [[0, 6, 1], [1, 24, 1], [0.25, 5, 0.25], [0, 6, 1]], dis = hostOnly();
     return '<h2>ALE-47 programs <span class="dim">MAN 1–6</span></h2><table class="cmds"><tr><th>Prog.</th><th>Chaff</th><th>Repeat</th><th>Interval s</th><th>Flares</th></tr>'
       + S.Cmds.map(pr => `<tr><td class="mono">${pr.replace('_', ' ')}</td>${c[pr].map((v, i) => `<td><input type="number" data-chg="cmd" data-p="${pr}" data-i="${i}" value="${v}" min="${lim[i][0]}" max="${lim[i][1]}" step="${lim[i][2]}" ${dis}></td>`).join('')}</tr>`).join('') + '</table>'
-      + (W.Plan.Dtc ? `<p class="note">Per release: chaff × repeat at the interval, plus flares. Loaded into the jet via the cartridge (template “${esc(W.Plan.Dtc)}”).</p>`
-        : '<div class="msg warn">No F/A-18C cartridge template – programs only work with a template (see Navigation and systems).</div>');
+      + `<p class="note">Per release: chaff × repeat at the interval, plus flares. Loaded into the jet via the cartridge “${esc(W.Plan.Dtc)}”.</p>`;
   },
 
   com(f) {
@@ -1063,8 +1062,7 @@ const FTAB = {
       h += `<span>Baro warning</span><span><input type="number" step="100" min="0" data-chg="kit" data-k="AltBaro" value="${P.Alt[0]}" ${dis}> ft</span><span>Radar warning</span><span><input type="number" step="50" min="0" data-chg="kit" data-k="AltRdr" value="${P.Alt[1]}" ${dis}> ft</span>`
         + `<span>Helmet</span><span class="seg">${['none', 'JHMCS', 'NVG'].map((n, i) => `<button data-act="kitv" data-k="Hmd" data-v="${i}" class="${(k.Hmd ?? 1) === i ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</span>`
         + `<span>Rockets</span><span class="seg">${['single', 'ripple'].map((n, i) => `<button data-act="kitv" data-k="Ripple" data-v="${i}" class="${!!k.Ripple === !!i ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</span></div>`
-        + (P.Dtc ? `<div class="msg">Cartridge (DTC): template “${esc(P.Dtc)}” + campaign – radio 1–20 with names, ALE-47 programs, altitude warnings, TACAN, known SAM rings (MEZ), front line (FLOT). Loads automatically at start; RWR and HARM stay as in the template.</div>`
-          : '<div class="msg warn">No template found: save an F/A-18C cartridge once in the DCS mission editor (Saved Games\\DCS\\DTC), then restart the campaign.</div>');
+        + `<div class="msg">Cartridge (DTC) “${esc(P.Dtc)}” – radio 1–20 with names, waypoints with Zulu times, TACAN, ALE-47 programs, altitude warnings, known SAM rings (MEZ), front line (FLOT). Loads automatically at start.</div>`;
     } else h += '</div>';
     return h + '<p class="note">Laser codes (default 1688), datalink and everything else in the cockpit.</p>'
       + `<div class="btnrow"><button data-act="kitreset" ${dis}>Reset ${typ(f.Type)} setup to default</button></div>`;
