@@ -963,7 +963,7 @@ function bindMap() {
 
 function render() {
   if (!W) return;
-  if (W.Nowar) st.screen = 'menu';                                          // keine Kampagne: immer Hauptmenü
+  if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // keine Kampagne: Hauptmenü, nur der Assistent bleibt offen
   else if (W.You) st.screen = 'map';                                        // Mitspieler: kein Hauptmenü
   const onMap = st.screen === 'map';
   if (onMap && !mapEntered) { mapEntered = true; if (map) actionFit(); }   // entering the map centres on the action; the zfit button stays the whole front
