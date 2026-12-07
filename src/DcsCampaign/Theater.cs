@@ -107,6 +107,7 @@ public sealed class Theater
         }
         var sb = File.Exists(Path.ChangeExtension(pic, ".lua")) ? Nums(File.ReadAllText(Path.ChangeExtension(pic, ".lua"))) : [];
         if (sb.Length >= 4) t.PicBox = (sb[0], sb[1], sb[2], sb[3]);         // minX, minZ, maxX, maxZ in metres
+        t.Relief = t.MakeRelief();                                       // hillshade behind the mission's own map (Miz.cs), not the web basemap
         lock (Cache) Cache[map] = t;
         return t;
     }
