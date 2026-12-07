@@ -18,6 +18,10 @@ public sealed class Theater
     public string Dcs = "";
     public MapDef Map = Maps["Caucasus"];
     public List<Town> Towns = [];
+    /// DCS writes country/region labels (Iran, Oman, United Arab Emirates, …) into towns.lua. They are not
+    /// places: they must never become map nodes or town labels. Same vocabulary as the game's countries.
+    static readonly HashSet<string> CountryLabels = new(StringComparer.OrdinalIgnoreCase)
+        { "Iran", "Oman", "United Arab Emirates", "Russia", "Georgia", "USA", "Syria", "Israel", "Turkey", "Jordan" };
     public List<Base> Bases = [];
     public Dictionary<int, List<(double X, double Z, int Num, int Type)>> Parking = [];
     public Dictionary<string, List<Payload>> Payloads = [];
@@ -27,9 +31,12 @@ public sealed class Theater
     public int HW, HH;
     public float[] H = [];
     public float[] Light = [];
-    public byte[] Relief = [];          // PNG für die Weboberfläche
-    public byte[] Satellite = [];       // nodesMap.png
-    public (double X0, double Z0, double X1, double Z1) SatBox = (-418619.1875, 113728.15625, 26382.5, 943187.0625);
+    public byte[] Relief = [];          // hillshade PNG for the DCS mission's own map (Miz.cs), not served to the client
+    public int[] PicPx = [];            // nodesMap.png pixels (ARGB) — served to the client as tiles
+    public int PW, PH;                  // picture size in pixels
+    // Picture frame from nodesMap.lua; null on maps without that picture. A fixed frame (the old Caucasus
+    // numbers) would shift the picture by hundreds of km on every other map.
+    public (double X0, double Z0, double X1, double Z1)? PicBox = null;
 
     public static string FindDcs()
     {
@@ -67,9 +74,12 @@ public sealed class Theater
         var towns = Lua.Get(Lua.Parse(File.ReadAllText(Path.Combine(terr, @"Map\towns.lua"))), "towns") as Dictionary<string, object?> ?? [];
         foreach (var (name, v) in towns)
         {
+            var dn = Lua.Str(v, "display_name");
+            var nm = Nice(dn is { Length: > 0 } ? dn : name);
             var (x, z) = Geo.ToXZ(Lua.Num(v, "latitude"), Lua.Num(v, "longitude"));
+            if (CountryLabels.Contains(name) || dn is { Length: > 0 } && CountryLabels.Contains(dn)) continue;   // country name: never a town, and no label either
             if (x < tb[0] || x > tb[1] || z < tb[2] || z > tb[3]) continue;
-            t.Towns.Add(new Town(Nice(Lua.Str(v, "display_name") is { Length: > 0 } dn ? dn : name), x, z, t.LightAt(x, z)));
+            t.Towns.Add(new Town(nm, x, z, t.LightAt(x, z)));
         }
         foreach (var l in m.Bases.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -85,11 +95,19 @@ public sealed class Theater
                 if (Regex.Match(block, @"^\s*=\s*'airfield(\d+)_0'") is { Success: true } rid
                     && new[] { "UHF", "VHF_HI" }.Select(b => Regex.Match(block, $@"\[{b}\]\s*=\s*\{{\s*MODULATIONTYPE_AM,\s*([\d.]+)")).FirstOrDefault(x => x.Success) is { } mf)
                     t.Uhf[int.Parse(rid.Groups[1].Value)] = Math.Round(D(mf.Groups[1].Value) / 1e6, 3);
-        var sat = Path.Combine(terr, @"MissionGenerator\nodesMap.png");
-        if (File.Exists(sat)) t.Satellite = File.ReadAllBytes(sat);
-        var sb = File.Exists(Path.ChangeExtension(sat, ".lua")) ? Nums(File.ReadAllText(Path.ChangeExtension(sat, ".lua"))) : [];
-        if (sb.Length >= 4) t.SatBox = (sb[0], sb[1], sb[2], sb[3]);         // minX, minZ, maxX, maxZ
-        t.Relief = t.MakeRelief();
+        var pic = Path.Combine(terr, @"MissionGenerator\nodesMap.png");
+        if (File.Exists(pic))
+        {
+            using var pb = new Bitmap(pic);
+            t.PW = pb.Width; t.PH = pb.Height;
+            t.PicPx = new int[t.PW * t.PH];
+            var d = pb.LockBits(new Rectangle(0, 0, t.PW, t.PH), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            Marshal.Copy(d.Scan0, t.PicPx, 0, t.PicPx.Length);
+            pb.UnlockBits(d);
+        }
+        var sb = File.Exists(Path.ChangeExtension(pic, ".lua")) ? Nums(File.ReadAllText(Path.ChangeExtension(pic, ".lua"))) : [];
+        if (sb.Length >= 4) t.PicBox = (sb[0], sb[1], sb[2], sb[3]);         // minX, minZ, maxX, maxZ in metres
+        t.Relief = t.MakeRelief();                                       // hillshade behind the mission's own map (Miz.cs), not the web basemap
         lock (Cache) Cache[map] = t;
         return t;
     }
@@ -241,6 +259,17 @@ public sealed class Theater
     bool LandAt(double x, double z) => Map.Land is { } l && Geo.ToLL(x, z) is var (la, lo) && l(la, lo);
     public bool Sea(double x, double z) => Height(x, z) < 1 && !LandAt(x, z);
     public bool Water(double x, double z) => Sea(x, z) && Height(x + 2000, z) < 1 && Height(x - 2000, z) < 1 && Height(x, z + 2000) < 1 && Height(x, z - 2000) < 1;
+    /// Nächster Punkt an Land (Fahrzeuge und Stellungen nicht ins Meer stellen): Kriterium wie der .miz-Snap, damit Spielstand und .miz identisch bleiben.
+    public P Land(double px, double pz, double maxR = 8000)
+    {
+        for (double r = 0; r <= maxR; r += 500)
+            for (int a = 0; a < (r == 0 ? 1 : 12); a++)
+            {
+                var p = Geo.Move(new P(px, pz), a * 30, r);
+                if (Height(p.X, p.Z) > 3 && !Clipped(p.X, p.Z)) return p;
+            }
+        return new P(px, pz);
+    }
 
     double LightAt(double x, double z)
     {
@@ -280,6 +309,31 @@ public sealed class Theater
         bmp.Save(ms, ImageFormat.Png);
         return ms.ToArray();
     }
+
+    /// Water mask for the web client: one pixel per DEM cell, white = water, transparent = land, row 0 = north.
+    /// The client draws territory and the front line from this instead of guessing water from the relief's
+    /// colour (the old seaCol sniffing broke as soon as the basemap stopped being that one PNG).
+    public byte[] SeaMask()
+    {
+        if (seaMask is { } m) return m;
+        var px = new byte[HW * HH * 4];
+        for (int r = 0; r < HH; r++)
+            for (int c = 0; c < HW; c++)
+            {
+                bool water = Sea(HX0 - (r + 0.5) * HCell, HZ0 + (c + 0.5) * HCell);
+                int o = (r * HW + c) * 4;
+                px[o] = px[o + 1] = px[o + 2] = (byte)(water ? 255 : 0);
+                px[o + 3] = 255;
+            }
+        using var bmp = new Bitmap(HW, HH, PixelFormat.Format32bppArgb);
+        var data = bmp.LockBits(new Rectangle(0, 0, HW, HH), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+        Marshal.Copy(px, 0, data.Scan0, px.Length);
+        bmp.UnlockBits(data);
+        using var ms = new MemoryStream();
+        bmp.Save(ms, ImageFormat.Png);
+        return seaMask = ms.ToArray();
+    }
+    byte[]? seaMask = null;
 
     // Id;Name;x;z;Höhe m;Pistenkurs (Grad, rechtweisend);Piste — Positionen wie von DCS (world.getAirbases) gemeldet
     const string CaucasusBases = """

@@ -32,10 +32,17 @@ static class Web
         try { http.Start(); }
         catch (HttpListenerException)
         {
-            try       // läuft schon? Dann nur Oberfläche öffnen. Sonst gehört der Port einem fremden Programm.
+            try       // läuft schon? Gleiche Version: nur Oberfläche öffnen. Ältere Version: keine Übernahme (veraltete Web-UI).
             {
                 using var hc = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-                if (hc.GetStringAsync($"http://localhost:{port}/api/static").Result.Contains("\"Speeds\"")) { Open(port); return 0; }
+                var staticJson = hc.GetStringAsync($"http://localhost:{port}/api/static").Result;
+                if (staticJson.Contains("\"Lon0\"")) { Open(port); return 0; }
+                if (staticJson.Contains("\"Speeds\""))
+                {
+                    Console.WriteLine($"An older Warclock instance is still running on port {port} and would serve an outdated UI. Close its console window and start Warclock again.");
+                    Console.ReadLine();
+                    return 1;
+                }
             }
             catch { }
             Console.WriteLine($"Port {port} is in use by another program – Warclock cannot start. Press Enter to close.");
@@ -130,13 +137,20 @@ static class Web
                 lock (L) json = World.J(Api(path[5..], j, c.Request.QueryString, you) ?? new { ok = true });
                 Send(res, "application/json", Encoding.UTF8.GetBytes(json));
             }
-            else if (path == "/bg/relief.png") Send(res, "image/png", W?.Th.Relief ?? Blank);
-            else if (path == "/bg/sat.png") Send(res, "image/png", W?.Th.Satellite ?? Blank);
+            else if (path == "/bg/sea.png") Send(res, "image/png", W?.Th.SeaMask() ?? Blank);
+            else if (path.StartsWith("/tiles/"))
+            {
+                var p = path["/tiles/".Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+                if (W != null && p.Length == 4 && int.TryParse(p[1], out var z) && int.TryParse(p[2], out var tx)
+                    && int.TryParse(Path.GetFileNameWithoutExtension(p[3]), out var ty) && Tiles.Tile(W.Th, p[0], z, tx, ty) is { } png)
+                    Send(res, "image/png", png, "public, max-age=86400");          // Kacheln sind unveränderlich, solange sich die Karte nicht ändert
+                else { res.StatusCode = 404; res.Close(); }
+            }
             else
             {
                 var f = Path.GetFullPath(Path.Combine(WebDir, path == "/" ? "index.html" : path.TrimStart('/')));
                 if (!f.StartsWith(WebDir) || !File.Exists(f)) { res.StatusCode = 404; res.Close(); return; }
-                var type = Path.GetExtension(f) switch { ".html" => "text/html; charset=utf-8", ".js" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", ".png" => "image/png", ".svg" => "image/svg+xml", _ => "application/octet-stream" };
+                var type = Path.GetExtension(f) switch { ".html" => "text/html; charset=utf-8", ".js" or ".mjs" => "text/javascript; charset=utf-8", ".css" => "text/css; charset=utf-8", ".png" => "image/png", ".svg" => "image/svg+xml", ".geojson" => "application/geo+json", _ => "application/octet-stream" };
                 Send(res, type, File.ReadAllBytes(f));
             }
         }
@@ -146,10 +160,10 @@ static class Web
         }
     }
 
-    static void Send(HttpListenerResponse r, string type, byte[] data)
+    static void Send(HttpListenerResponse r, string type, byte[] data, string cache = "no-store")
     {
         r.ContentType = type;
-        r.Headers["Cache-Control"] = "no-store";
+        r.Headers["Cache-Control"] = cache;
         r.ContentLength64 = data.Length;
         r.OutputStream.Write(data);
         r.Close();
@@ -421,13 +435,13 @@ static class Web
             Play = x.Sqns.Select(q => q.Type).Where(Air.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
         if (W == null) return new   // keine Kampagne: nur Katalog für das Menü, keine Kriegsdaten
         {
-            Map = "", MapName = "", Scen = "", Setup = "",
+            Map = new { Lon0 = 0.0, FE = 0.0, FN = 0.0 }, MapName = "", Scen = "", Setup = "",
             Setups = setups,
             Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Distinct().Select(t => new { Type = t, Fly = Air.Flyable(t) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = Array.Empty<object>(), Edges = Array.Empty<object>(), Axes = Array.Empty<object>(), Bases = Array.Empty<object>(),
-            Relief = new { X0 = 0, Z0 = 0, X1 = 0, Z1 = 0 },
-            Sat = new { X0 = 0, Z0 = 0, X1 = 0, Z1 = 0 },
+            Terrain = new { X0 = 0.0, Z0 = 0.0, X1 = 0.0, Z1 = 0.0 },
+            Tiles = new { dem = new { MinZoom = 0, MaxZoom = 0 }, img = (object?)null }, MapId = "", Tile = Tiles.Size,
             Speeds, Air.Phases,
             Loads = new Dictionary<string, List<object>>(),
             Stations = new Dictionary<string, Dictionary<int, string>>(),
@@ -439,7 +453,8 @@ static class Web
         };
         return new
         {
-            W.Map, MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
+            Map = new { W.Th.Map.Lon0, W.Th.Map.FE, W.Th.Map.FN },   // TM-Parameter der Karte (web/geo.js) – theater-agnostisch (auch Auto-Karten)
+            MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
             Setups = setups,
             Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // wählbar: mit Beladungen in DCS (oder ohne Waffen)
                 .Select(kv => new { Type = kv.Key, Fly = Air.Flyable(kv.Key) }),
@@ -448,18 +463,33 @@ static class Web
             Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
             Axes = W.Axes.Select(a => new { a.Name, a.Keys }),
             Bases = W.Th.Bases.Select(b => new { b.Id, b.Name, b.X, b.Z, b.RwyHdg, b.Rwy }),
-            Relief = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },
-            Sat = new { W.Th.SatBox.X0, W.Th.SatBox.Z0, W.Th.SatBox.X1, W.Th.SatBox.Z1 },
+            Terrain = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },   // Höhenraster: der Rahmen, den alle Basemaps teilen
+            Tiles = TileMeta(), MapId = W.Th.Map.Id, Tile = Tiles.Size,
             Speeds, Air.Phases,
             Loads = Playable.ToDictionary(t => t, t => W.Th.Payloads.GetValueOrDefault(t, []).Select(p => new { p.Name, Pyl = p.Pylons.ToDictionary(y => y.Num, y => y.Clsid) })),
             Stations = Playable.ToDictionary(t => t, W.Th.Stations),
-            Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, []).SelectMany(p => p.Pylons.Select(y => y.Clsid))))
+            Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, [])).SelectMany(p => p.Pylons.Select(y => y.Clsid)))
                 .Distinct().ToDictionary(id => id, id => new object[] { Theater.Wpn(id).Name, Theater.Wpn(id).N }),
             Tanks = Playable.ToDictionary(t => t, t => { var k = Miz.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
             Cmds = Miz.CmdsProgs,
             Parts = Scenario.Parts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(p => p.Name)),
             Variants = Playable.ToDictionary(t => t, t => Air.Variants(W.Th, t)),
         };
+    }
+    static object TileMeta()
+    {
+        var (img, dem) = Tiles.Meta(W.Th);
+        return new { dem = new { dem.MinZoom, dem.MaxZoom }, img = img is { } i ? new { i.MinZoom, i.MaxZoom, Bnd = PicBnd() } : null };
+    }
+    /// The picture's frame in lon/lat as its four corners counter-clockwise (SW, SE, NE, NW). The DCS picture
+    /// is axis-aligned in map metres, so in lon/lat it is a skewed quadrilateral, not a box: client overlays
+    /// (country names) clip to this exact shape and never sit over sea outside the painted edges.
+    static object PicBnd()
+    {
+        var (x0, z0, x1, z1) = W.Th.PicBox!.Value;
+        var (la0, lo0) = Geo.ToLL(x0, z0); var (la1, lo1) = Geo.ToLL(x0, z1);
+        var (la2, lo2) = Geo.ToLL(x1, z1); var (la3, lo3) = Geo.ToLL(x1, z0);
+        return new[] { new[] { lo0, la0 }, new[] { lo1, la1 }, new[] { lo2, la2 }, new[] { lo3, la3 } };
     }
     static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Air.Flyable).SelectMany(t => Air.Variants(W.Th, t)).Distinct();   // alle Muster mit Cockpit in dieser Kampagne (Neu/Laden lädt die Seite neu)
 
