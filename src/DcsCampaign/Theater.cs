@@ -159,11 +159,25 @@ public sealed class Theater
         return list;
     }
 
-    /// Was je Station geht: alles, was eine Beladung des Musters dort trägt.
-    // ponytail: Stationsauswahl nur aus den Beladungen (die Musterdateien sind teils verschlüsselt); eigene Beladungen im DCS-Missionseditor erweitern sie.
+    /// Was je Station geht: DCS-Standardtabelle (pylons.txt, aus pydcs erzeugt) + alle geladenen Beladungen (eigene aus dem Missionseditor, neue CLSIDs).
+    static readonly Dictionary<string, SortedDictionary<int, List<string>>> PylonTable = ReadPylons();
+    static Dictionary<string, SortedDictionary<int, List<string>>> ReadPylons()
+    {
+        using var s = new StreamReader(typeof(Theater).Assembly.GetManifestResourceStream("pylons.txt")!);
+        var r = new Dictionary<string, SortedDictionary<int, List<string>>>();
+        foreach (var l in s.ReadToEnd().Split('\n'))
+        {
+            if (l.Length == 0 || l[0] == '#') continue;
+            var f = l.TrimEnd('\r').Split(';');
+            if (!r.TryGetValue(f[0], out var d)) d = r[f[0]] = new();
+            var st = int.Parse(f[1]);
+            (d.TryGetValue(st, out var list) ? list : d[st] = new()).Add(f[2]);
+        }
+        return r;
+    }
     public SortedDictionary<int, List<string>> Stations(string type)
     {
-        var r = new SortedDictionary<int, List<string>>();
+        var r = PylonTable.TryGetValue(type, out var p) ? new SortedDictionary<int, List<string>>(p.ToDictionary(kv => kv.Key, kv => kv.Value.ToList())) : new();
         foreach (var (num, id) in Payloads.GetValueOrDefault(type)?.SelectMany(p => p.Pylons) ?? [])
             if (num > 0 && Wpn(id).N > 0 && !(r.TryGetValue(num, out var l) ? l : r[num] = []).Any(x => Wpn(x) == Wpn(id))) r[num].Add(id);   // gleicher Name = gleiche Waffe (Mk-83 mit/ohne BRU-32)
         foreach (var l in r.Values) l.Sort((a, b) => string.CompareOrdinal(Wpn(a).Name, Wpn(b).Name));
