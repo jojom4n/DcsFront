@@ -1,21 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs><clipPath id="c"><circle cx="128" cy="128" r="84"/></clipPath></defs>
-  <rect x="8" y="8" width="240" height="240" rx="44" fill="#191d21"/>
-  <g clip-path="url(#c)">
-    <rect width="256" height="256" fill="#0b0d0f"/>
-    <polygon points="24,64 78,52 108,74 150,58 188,76 232,64 232,0 24,0" fill="#6cb4ff" opacity=".34"/>
-    <polygon points="24,64 78,52 108,74 150,58 188,76 232,64 232,256 24,256" fill="#ff6a5c" opacity=".30"/>
-    <g stroke="#e2e5e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".9">
-      <path d="M24 64 L78 52 L108 74 L150 58 L188 76 L232 64"/>
-    </g>
-    <g stroke="#e2e5e8" stroke-width="6" stroke-linecap="round" fill="none" opacity=".75">
-      <path d="M62 96 L74 84 M92 40 L102 52 M176 96 L166 84 M198 40 L188 52"/>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14222e"/><stop offset="1" stop-color="#080f15"/>
+    </linearGradient>
+    <clipPath id="r"><rect x="8" y="8" width="240" height="240" rx="48"/></clipPath>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="3" dy="5" stdDeviation="2.5" flood-color="#000" flood-opacity=".43"/>
+    </filter>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#g)"/>
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="2"/>
+  <g clip-path="url(#r)">
+    <line x1="106" y1="130" x2="54" y2="70" stroke="#345264" stroke-width="12"/>
+    <line x1="54" y1="70" x2="166" y2="62" stroke="#345264" stroke-width="12"/>
+    <line x1="106" y1="130" x2="206" y2="146" stroke="#345264" stroke-width="12"/>
+    <line x1="166" y1="62" x2="206" y2="146" stroke="#345264" stroke-width="12"/>
+    <g filter="url(#s)">
+      <path d="M58 196 L106 130 L166 62" fill="none" stroke="#2ecc8f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+      <polygon points="143.50,87.49 139.01,128.87 103.01,97.11" fill="#2ecc8f"/>
+      <rect x="36" y="174" width="44" height="44" rx="13" fill="#eaf0f4" stroke="#96a0a8" stroke-width="6"/>
+      <rect x="85" y="109" width="42" height="42" rx="13" fill="#2ecc8f" stroke="#188a60" stroke-width="6"/>
+      <rect x="33" y="49" width="42" height="42" rx="13" fill="#f0b03e" stroke="#b07822" stroke-width="6"/>
+      <rect x="142" y="38" width="48" height="48" rx="13" fill="#e84a38" stroke="#a82e22" stroke-width="6"/>
+      <rect x="185" y="125" width="42" height="42" rx="13" fill="#2c4656" stroke="#345264" stroke-width="6"/>
+      <rect x="157" y="53" width="18" height="18" rx="4" fill="#14222e"/>
+      <polygon points="54,58 66,70 54,82 42,70" fill="#b07822"/>
+      <circle cx="58" cy="196" r="9" fill="#14222e"/>
     </g>
   </g>
-  <circle cx="128" cy="128" r="84" fill="none" stroke="#e3a83b" stroke-width="12"/>
-  <g stroke="#e3a83b" stroke-width="12" stroke-linecap="square">
-    <line x1="128" y1="22" x2="128" y2="56"/><line x1="128" y1="200" x2="128" y2="234"/>
-    <line x1="22" y1="128" x2="56" y2="128"/><line x1="200" y1="128" x2="234" y2="128"/>
-  </g>
-  <path transform="translate(128 152) rotate(45) scale(.62) translate(-128 -126)" fill="#e2e5e8" d="M128 40 L133 60 L135 84 L190 152 L190 162 L136 160 L138 176 L160 194 L160 204 L132 200 L128 212 L124 200 L96 204 L96 194 L118 176 L120 160 L66 162 L66 152 L121 84 L123 60 Z"/>
 </svg>
