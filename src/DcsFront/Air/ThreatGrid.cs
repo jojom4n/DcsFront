@@ -11,6 +11,8 @@ internal sealed class ThreatGrid
     /// The grid box spans the endpoints of the segment plus this margin: covers CAS hold points (46 km), circle and
     /// breakout distances (25-30 km) and detours around SAM belts. What lies further from the segment line is not part of the planning.
     public const double Margin = 150_000;
+    /// Grid cell edge: the A* lattice step, also the tie-break distance in the cost model.
+    public const double GC = 8000;
     public readonly double X0, Z0;
     public readonly int GW, GH;
     public readonly double[] Alts;
@@ -26,8 +28,8 @@ internal sealed class ThreatGrid
         Alts = alts.OrderBy(x => x).Distinct().ToArray();
         if (Alts.Length == 0) Alts = [3000];
         X0 = Math.Min(a.X, b.X) - Margin; Z0 = Math.Min(a.Z, b.Z) - Margin;
-        GH = Math.Max(1, (int)Math.Ceiling((Math.Max(a.X, b.X) + Margin - X0) / Air.GC));
-        GW = Math.Max(1, (int)Math.Ceiling((Math.Max(a.Z, b.Z) + Margin - Z0) / Air.GC));
+        GH = Math.Max(1, (int)Math.Ceiling((Math.Max(a.X, b.X) + Margin - X0) / GC));
+        GW = Math.Max(1, (int)Math.Ceiling((Math.Max(a.Z, b.Z) + Margin - Z0) / GC));
         C = Alts.Select(_ => new double[GW * GH]).ToArray();
         HS = th.Select(t => ter?.Height(t.X, t.Z) ?? 0).ToArray();
         Mtr = ter != null;
@@ -67,7 +69,7 @@ internal sealed class ThreatGrid
                 // low-level row: rated at the local MTR height of this cell (valleys 300 m, not the global candidate)
                     double r = Reach(t, ai == 0 && Mtr ? mtrC![i] : Alts[ai], ks, d);
                     if (r <= 0) continue;
-                    if (d < r + Air.GC) cost += th[t].Leth * 8 * (1.2 - Math.Min(1, d / (r + Air.GC)) * 0.6);   // flying through a ring is far dearer than a sensible detour
+                    if (d < r + GC) cost += th[t].Leth * 8 * (1.2 - Math.Min(1, d / (r + GC)) * 0.6);   // flying through a ring is far dearer than a sensible detour
                 }
                 if (l2 > 0)   // tiny axis deduction: A* picks the direct line on a tie (same cost, staircases), stays far below any threat (40 km off the axis = 0.4 < 9.6)
                 {
@@ -78,8 +80,8 @@ internal sealed class ThreatGrid
                 C[ai][i] = cost;
             }
     }
-    public P Cell(int i) => new(X0 + (i / GW + 0.5) * Air.GC, Z0 + (i % GW + 0.5) * Air.GC);
-    public int Idx(P p) => Math.Clamp((int)((p.X - X0) / Air.GC), 0, GH - 1) * GW + Math.Clamp((int)((p.Z - Z0) / Air.GC), 0, GW - 1);
+    public P Cell(int i) => new(X0 + (i / GW + 0.5) * GC, Z0 + (i % GW + 0.5) * GC);
+    public int Idx(P p) => Math.Clamp((int)((p.X - X0) / GC), 0, GH - 1) * GW + Math.Clamp((int)((p.Z - Z0) / GC), 0, GW - 1);
     int Ai(double alt) { int k = 0; double bd = double.MaxValue; for (int i = 0; i < Alts.Length; i++) { double d = Math.Abs(Alts[i] - alt); if (d < bd) { bd = d; k = i; } } return k; }
     public double CostAt(P p, double alt) => C[Ai(alt)][Idx(p)];
     // Range of site t in sector k for a flight at alt, seen from a point d metres away: altitude band,
@@ -144,7 +146,7 @@ internal sealed class ThreatGrid
         var prev = new Dictionary<int, int>();
         var pq = new PriorityQueue<int, double>();
         pq.Enqueue(s, 0);
-        double H(int i) { var c = Cell(i); return Geo.Dist(c.X, c.Z, b.X, b.Z) / Air.GC; }
+        double H(int i) { var c = Cell(i); return Geo.Dist(c.X, c.Z, b.X, b.Z) / GC; }
         while (pq.TryDequeue(out var n, out _))
         {
             if (n == t) break;
@@ -168,7 +170,20 @@ internal sealed class ThreatGrid
         var pts = new List<P> { a };
         pts.AddRange(cells.Take(Math.Max(0, cells.Count - 1)));
         pts.Add(b);
-        var keep = Air.Simplify(pts, 7000);
+        var keep = Simplify(pts, 7000);
         return keep.Skip(1).Take(keep.Count - 2).ToList();
     }
+
+    /// Waypoints within `tol` of the line between their neighbours fall away (recursive, farthest first).
+    internal static List<P> Simplify(List<P> p, double tol)
+    {
+        if (p.Count < 3) return p;
+        double md = 0; int mi = 0;
+        for (int i = 1; i < p.Count - 1; i++) { double d = Geo.SegDist(p[i], p[0], p[^1]); if (d > md) { md = d; mi = i; } }
+        if (md < tol) return [p[0], p[^1]];
+        var l = Simplify(p.Take(mi + 1).ToList(), tol);
+        var r = Simplify(p.Skip(mi).ToList(), tol);
+        return l.Take(l.Count - 1).Concat(r).ToList();
+    }
+
 }

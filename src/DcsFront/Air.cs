@@ -167,7 +167,6 @@ static class Air
 
     // ---------- threat map and routes ----------
 
-    public const double GC = 8000;
 
     public record Threat(string Name, double X, double Z, double R, double Leth, double MinR = 0, bool IR = false, double MinAlt = 0, double MaxAlt = 0, double Gnd = 0)
     {
@@ -248,17 +247,6 @@ static class Air
         return l;
     }
 
-
-    internal static List<P> Simplify(List<P> p, double tol)
-    {
-        if (p.Count < 3) return p;
-        double md = 0; int mi = 0;
-        for (int i = 1; i < p.Count - 1; i++) { double d = Geo.SegDist(p[i], p[0], p[^1]); if (d > md) { md = d; mi = i; } }
-        if (md < tol) return [p[0], p[^1]];
-        var l = Simplify(p.Take(mi + 1).ToList(), tol);
-        var r = Simplify(p.Skip(mi).ToList(), tol);
-        return l.Take(l.Count - 1).Concat(r).ToList();
-    }
 
     /// Altitude plans for a segment: low = terrain + 300 m (MTR), medium = max(3,000, terrain + 300), cruise altitude = max(package, terrain + 700).
     /// Low level is only a candidate where it beats the others; never the preset.

@@ -54,7 +54,7 @@ static class BaseTest
         // Route shape: the planner only sees the segment's bounding box grown by ThreatGrid.Margin (ThreatGrid), a
         // waypoint outside that box (plus one cell) left the planning - that is the detour around the map this checks. Flights whose
         // mission target was removed (Abort truncates the route) never had a segment planned; orders from the player window are a direct segment.
-        double box = ThreatGrid.Margin + Air.GC;
+        double box = ThreatGrid.Margin + ThreatGrid.GC;
         var wandering = w.Flights.Where(f => !f.Route.Any(r => r.Name == "Divert")).Select(f =>
         {
             var tgt = f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit");
