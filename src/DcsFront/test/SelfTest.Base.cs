@@ -90,13 +90,13 @@ static class BaseTest
         check(w.Events.Count(e => e.Kind == "air") > 20, $"air combat happens ({w.Events.Count(e => e.Kind == "air")} air events)");
         check(w.Events.Any(e => e.Text.StartsWith("QRA ")), $"QRA pairs launch ({w.Events.Count(e => e.Text.StartsWith("QRA "))} QRA){(w.Over == "" ? "" : " - " + w.Over)}");
         var hb = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Blue); var ht = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Red);
-        var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Air.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
+        var lr = Routing.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Routing.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
         for (int h = 0; h < 12 && !w.Flights.Any(f => !f.Done && f.Side == Side.Blue && Loadout.Attack.Contains(f.Task)); h++) Sim.Advance(w, w.Time.AddHours(1));   // at night no attack may be planned
-        var asx = w.Flights.Where(f => !f.Done).Select(f => Air.Assess(w, f)).ToList();
+        var asx = w.Flights.Where(f => !f.Done).Select(f => Routing.Assess(w, f)).ToList();
         var k0 = w.Flights.First(f => !f.Done && f.Side == Side.Blue && Loadout.Attack.Contains(f.Task));
         Airframe.Perfs["ShortRange"] = new(220, 5, 9000);
         var kl = new Flight { Id = -1, Pkg = -1, Side = Side.Blue, Type = "ShortRange", Task = k0.Task, Callsign = "Clone 1", Route = k0.Route };
-        w.Flights.Add(kl); var ka = Air.Assess(w, kl); w.Flights.Remove(kl);
+        w.Flights.Add(kl); var ka = Routing.Assess(w, kl); w.Flights.Remove(kl);
         check(ka.Any(s => s.StartsWith("⚠ Conflict") && s.Contains(k0.Callsign)) && ka[0].StartsWith("⚠ Fuel"), $"route check: {ka[0]} · {ka[1]}");
         var runs = new[] { lr }.Concat(w.Flights.Where(f => f.Route.Any(r => r.Kind == "ip") && f.Route.Any(r => r.Kind == "target")).Select(f => f.Route))
             .Select(r => r.Where(x => x.Kind is "push" or "ip" or "target" or "egress").ToList()).Where(a => a.Count > 1).ToList();
@@ -180,7 +180,7 @@ static class BaseTest
         var cap = m.Flights.First(f => f.Status == "planned" && f.Route.Any(r => r.Kind == "orbit2"));
         TimeSpan Station(Flight f) { int i = f.Route.FindIndex(r => r.Kind == "orbit2"); return f.Route[i].T - f.Route[i - 1].T; }
         var st0 = Station(cap);
-        Air.SetRoute(cap, cap.Route.Skip(1).SkipLast(1).Select(r => new Wp { Name = r.Name, Kind = r.Kind, X = r.X + 3000, Z = r.Z, Alt = r.Alt, Spd = r.Spd }).ToList());   // as from the UI: without times
+        Routing.SetRoute(cap, cap.Route.Skip(1).SkipLast(1).Select(r => new Wp { Name = r.Name, Kind = r.Kind, X = r.X + 3000, Z = r.Z, Alt = r.Alt, Spd = r.Spd }).ToList());   // as from the UI: without times
         check(Station(cap) == st0 && cap.Tot == cap.Route.First(r => r.Kind == "orbit").T, $"changing the route: station time stays ({st0.TotalMinutes:0} min)");
         if (pf != null) MizTest.Run(m, pf, check);
         SamTest.Run(check);

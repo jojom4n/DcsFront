@@ -120,7 +120,7 @@ static class Miz
         {
             double m = double.MaxValue;
             for (var t = t0; t <= end; t = t.AddMinutes(3))
-                if (t >= c.Takeoff && t <= c.Land) { var a = Air.PosAt(c, t); foreach (var o in mine) { var b = Air.PosAt(o, t); m = Math.Min(m, Geo.Dist(a.X, a.Z, b.X, b.Z)); } }
+                if (t >= c.Takeoff && t <= c.Land) { var a = Routing.PosAt(c, t); foreach (var o in mine) { var b = Routing.PosAt(o, t); m = Math.Min(m, Geo.Dist(a.X, a.Z, b.X, b.Z)); } }
             return m;
         }
         var ai = w.Flights.Where(c => !mine.Contains(c) && !c.Done && c.Status != "cancelled" && c.Land > t0.AddMinutes(10) && c.Takeoff < end)
@@ -359,7 +359,7 @@ static class Miz
         var ts = start != "air start" && StartAt(f, start, x.T0) > x.T0.AddMinutes(10) ? StartAt(f, start, x.T0) : x.T0;   // multiplayer: a flight starting later appears only at its time
         if (start == "air start")
         {
-            var pos = Air.PosAt(f, x.T0);
+            var pos = Routing.PosAt(f, x.T0);
             rest = f.Route.Where(r => r.T > x.T0 && r.Kind != "start").ToList();
             if (rest.Count == 0) throw new ArgumentException("Flight is almost back already");
             lead = new P(pos.X, pos.Z);
@@ -401,7 +401,7 @@ static class Miz
         var sp = c.Takeoff.AddMinutes(6) > x.T0 ? c.Takeoff.AddMinutes(6) : x.T0;   // flights starting later appear in the air shortly after takeoff
         var rest = c.Route.Where(r => r.T > sp && r.Kind != "start").ToList();
         if (rest.Count == 0) return;
-        var pos = Air.PosAt(c, sp);
+        var pos = Routing.PosAt(c, sp);
         var at = new P(pos.X, pos.Z);
         double alt = Math.Max(pos.Alt, w.Th.Peak(pos.X, pos.Z, 2000) + Above(c.Type)), spd = Airframe.PerfOf(c.Type).Spd, hdg = Geo.Brg(at, new P(rest[0].X, rest[0].Z));
         var units = new List<object?>();

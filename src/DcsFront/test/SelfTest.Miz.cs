@@ -266,7 +266,7 @@ static class MizTest
         check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => ThreatModel.Stars(mp, p) is >= 1 and <= 4), $"difficulty: {mp.Pkgs.Count} packages -> {string.Join(", ", mp.Pkgs.Select(p => ThreatModel.Stars(mp, p)))} stars");
         mp.Mp = true; mf.N = mf.Alive = 2; mf.Crew = "KP";
         var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // second flight taking off later
-        if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Air.Retime(mf2); }   // takes off 1 h later: seat only then
+        if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Routing.Retime(mf2); }   // takes off 1 h later: seat only then
         Miz.Fly(mp, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         string Entry(string n) { using var r = new StreamReader(z.GetEntry(n)!.Open()); return r.ReadToEnd(); }

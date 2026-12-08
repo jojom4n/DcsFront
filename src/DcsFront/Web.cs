@@ -303,12 +303,12 @@ static class Web
                     f.Load = Theater.LoadName(pyl.OrderBy(x => x.Key).Select(x => x.Value).Where(x => x != ""));
                 }
                 if (j["Load"] != null || j["Pyl"] != null || j["N"] != null) { f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N; }
-                if (j["Tot"] is { } tt) { f.Tot = DateTime.Parse((string)tt!); Air.Retime(f); }
+                if (j["Tot"] is { } tt) { f.Tot = DateTime.Parse((string)tt!); Routing.Retime(f); }
                 if (j["Wps"] is JsonArray wps)
-                    Air.SetRoute(f, wps.Select(x => new Wp { Name = (string?)x!["Name"] ?? "", Kind = (string?)x["Kind"] ?? "nav", X = (double)x["X"]!, Z = (double)x["Z"]!, Alt = (double)x["Alt"]!, Spd = (double)x["Spd"]! }).ToList());
-                return Air.Assess(W, f);
+                    Routing.SetRoute(f, wps.Select(x => new Wp { Name = (string?)x!["Name"] ?? "", Kind = (string?)x["Kind"] ?? "nav", X = (double)x["X"]!, Z = (double)x["Z"]!, Alt = (double)x["Alt"]!, Spd = (double)x["Spd"]! }).ToList());
+                return Routing.Assess(W, f);
             }
-            case "assess": return Air.Assess(W, W.Flights.First(f => f.Id == int.Parse(q["id"]!)));
+            case "assess": return Routing.Assess(W, W.Flights.First(f => f.Id == int.Parse(q["id"]!)));
             case "kit":                                                 // player equipment per type
             {
                 var type = (string)j["Type"]!;
