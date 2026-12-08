@@ -134,7 +134,7 @@ static class Gulf
         Cargo = port => port.Name.Contains("Jebel Ali") || port.Name.Contains("Fujairah") ? (300, 600) : (400, 400),   // oil ports
         Rockets = [(Side.Red, "Missile Brigade Bastak", 6), (Side.Red, "Drone Base Bandar Khamir", 8)],
         Tels = [(Side.Red, "Bastak", 3, "Scud")],
-        RedNames = IranNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = EmiratiNames, Temp = 29,
+        RedNames = IranNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = EmiratiNames, Temp = 29,
     };
 
     // ---------- 1: landing in the northern Emirates ----------

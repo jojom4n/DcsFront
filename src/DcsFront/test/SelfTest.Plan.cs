@@ -13,7 +13,7 @@ static class PlanTest
         var dead = new List<string>(); int deep = 0, sweeps = 0, cas = 0, front = 0, seadOn = 0, seadShort = 0;
         foreach (var seed in new[] { 1, 2, 3 })
         {
-            var w = Scenario.Create(th, seed); var seen = new HashSet<int>();
+            var w = OrbatBuild.Create(th, seed); var seen = new HashSet<int>();
             for (int h = 0; h < 16; h++) { Sim.Advance(w, w.Time.AddMinutes(30)); front += SelfTest.Over(w, seen, f => f.Task == "CAS"); }
             var blue = w.Nodes.Where(n => n.Owner == Side.Blue).ToList();
             foreach (var p in w.Pkgs.Where(p => p.Side == Side.Blue && p.Task == "DEAD").OrderBy(p => p.Id).Take(2))
@@ -34,8 +34,8 @@ static class PlanTest
         }
         check(dead.Count > 0 && deep == 0, $"roll-back: first DEAD targets near the front ({string.Join(", ", dead)}); fighter sweeps ahead of packages {sweeps}, CAS flights Blue {cas}");
         // commander priorities: DEAD off, CAS high, axis 0 as effort -> no new DEAD packages, attacks closer to the effort's front
-        var pw = Scenario.Create(th, 2); var bc = pw.CmdOf(Side.Blue);
-        var basew = Scenario.Create(th, 2);
+        var pw = OrbatBuild.Create(th, 2); var bc = pw.CmdOf(Side.Blue);
+        var basew = OrbatBuild.Create(th, 2);
         bc.Prio["DEAD"] = 0; bc.Prio["CAS"] = 2; bc.Focus = 0;
         int ids0 = pw.Pkgs.Count == 0 ? 0 : pw.Pkgs.Max(x => x.Id);
         Sim.Advance(pw, pw.Time.AddHours(8)); Sim.Advance(basew, basew.Time.AddHours(8));

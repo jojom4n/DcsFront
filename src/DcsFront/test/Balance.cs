@@ -12,7 +12,7 @@ static class Balance
         var over = new List<string>();
         foreach (var seed in seeds)
         {
-            var w = Scenario.Create(th, seed, id);
+            var w = OrbatBuild.Create(th, seed, id);
             var prev = new Dictionary<Side, (double Sorties, double Lost)>();
             for (int d = 1; d <= days; d++)
             {

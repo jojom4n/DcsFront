@@ -10,7 +10,7 @@ static class EwTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 7); Sim.Advance(w, w.Time.AddMinutes(30));
+        var w = OrbatBuild.Create(th, 7); Sim.Advance(w, w.Time.AddMinutes(30));
         var o = w.Objs.Where(o => o.Kind == OK.Sam && o.Side == Side.Red && o.Range > 30000).MaxBy(o => o.Range);
         var bl = w.Flights.Where(f => f.Side == Side.Blue && f.Sqn >= 0).Take(2).ToList();
         if (o == null || bl.Count < 2) { check(false, "EW: no SAMs or flights"); return; }
@@ -31,7 +31,7 @@ static class EwTest
             return n;
         }
         int free = Shots(false), jammed = Shots(true);
-        var w2 = Scenario.Create(th, 7);
+        var w2 = OrbatBuild.Create(th, 7);
         Sim.Advance(w2, w2.Time.AddHours(8));
         var js = w2.Flights.Where(f => f.Task == "Jammer").ToList();
         check(free > 0 && jammed == 0 && js.Count > 0 && js.All(f => f.Load != "" && f.Route.Any(r => r.Kind == "orbit")),

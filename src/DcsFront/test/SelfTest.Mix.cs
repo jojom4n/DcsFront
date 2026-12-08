@@ -10,7 +10,7 @@ static class MixTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 7, at: SelfTest.Dawn);
+        var w = OrbatBuild.Create(th, 7, at: SelfTest.Dawn);
         var seen = new Dictionary<int, string>();
         for (int h = 0; h < 72; h++)
         {
@@ -31,8 +31,8 @@ static class MixTest
             $"curve {string.Join(" -> ", w.History.Select(h => $"{h.BlueG:0}:{h.RedG:0} ground / {h.BlueA}:{h.RedA} air / {h.BlueS}:{h.RedS} SAM"))}; new squadrons {Ev("joins the air war")}, " +
             $"promotions {Ev("gains experience")}, aces {Ev("is now an ace")} ({w.Events.Last(e => e.Text.Contains("is now an ace")).Text})");
         // difficulty: enemy (Red) half the air force and air defence, ground 150 % (own side weaker), recruits, half the supply
-        var n = Scenario.Create(th, 7); var d = Scenario.Create(th, 7);
-        Scenario.Difficulty(d, 50, 150, 50, -1, 50);
+        var n = OrbatBuild.Create(th, 7); var d = OrbatBuild.Create(th, 7);
+        OrbatBuild.Difficulty(d, 50, 150, 50, -1, 50);
         int Ac(World x, Side s) => x.Sqns.Where(s2 => s2.Side == s && s2.Roles.Contains("CAP")).Sum(s2 => s2.Ac);
         double G(World x, Side s) => x.Units.Where(u => u.Side == s).Sum(u => u.Str);
         double Sk(World x) => x.Sqns.Where(s2 => s2.Side == Side.Red).SelectMany(s2 => s2.Pilots).Average(p => p.Skill);

@@ -16,7 +16,7 @@ static class OobTest
         for (int i = 0; i < set.Sqns.Length; i++)
             if (i != rm) js.Add(new System.Text.Json.Nodes.JsonObject { ["Side"] = set.Sqns[i].S.ToString(), ["Type"] = i == sw ? "AV8BNA" : set.Sqns[i].Type, ["Name"] = set.Sqns[i].Name, ["N"] = set.Sqns[i].N, ["I"] = i });
         js.Add(new System.Text.Json.Nodes.JsonObject { ["Side"] = "Blue", ["Type"] = "Ka-50_3", ["Name"] = "", ["N"] = 30, ["I"] = -1 });
-        var w = Scenario.Create(th, 1, set.Id, "", set with { Sqns = [.. js.Select(x => Scenario.Sqn(set, x!))] });
+        var w = OrbatBuild.Create(th, 1, set.Id, "", set with { Sqns = [.. js.Select(x => Scenario.Sqn(set, x!))] });
         var (av, ka) = (w.Sqns.First(q => q.Type == "AV8BNA"), w.Sqns.First(q => q.Type == "Ka-50_3"));
         var kb = w.Objs.First(o => o.Id == ka.Base);
         Sim.Advance(w, w.Time.AddHours(6));

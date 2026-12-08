@@ -11,15 +11,15 @@ static class HeloTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 1);
+        var w = OrbatBuild.Create(th, 1);
         var hs = w.Sqns.Where(q => Air.Helo(q.Type)).ToList();
-        var old = World.FromJson(w.ToJson(), th); old.Sqns.RemoveAll(q => Air.Helo(q.Type)); old.Version = 4; Scenario.Upgrade(old);
+        var old = World.FromJson(w.ToJson(), th); old.Sqns.RemoveAll(q => Air.Helo(q.Type)); old.Version = 4; OrbatBuild.Upgrade(old);
         check(hs.Count >= 5 && old.Sqns.Count(q => Air.Helo(q.Type)) == hs.Count && th.Payloads["AH-64D_BLK_II"].Count > 0,
             $"helicopter squadrons: {string.Join(", ", hs.Select(q => q.Type).Distinct())}; old save retrofitted");
         List<Flight> hc = []; int over = 0; var seen = new HashSet<int>();
         foreach (var seed in new[] { 1, 2, 3 })
         {
-            var x = seed == 1 ? w : Scenario.Create(th, seed);
+            var x = seed == 1 ? w : OrbatBuild.Create(th, seed);
             for (int h = 0; h < 16; h++) { Sim.Advance(x, x.Time.AddMinutes(30)); over += SelfTest.Over(x, seen, f => Air.Helo(f.Type) && f.Task == "CAS"); }
             hc = x.Flights.Where(f => Air.Helo(f.Type) && f.Task == "CAS" && f.Route.Any(r => r.Kind == "orbit")).ToList();
             w = x;
@@ -39,7 +39,7 @@ static class HeloTest
             using var rd = new StreamReader(z.GetEntry("mission")!.Open()); var ms = rd.ReadToEnd();
             check(ms.Contains("[\"helicopter\"]") && ms.Contains(pf.Type), $"mission with a playable helicopter {pf.Callsign} ({pf.Type}) as group \"helicopter\"");
         }
-        var c = Scenario.Create(th, 2);
+        var c = OrbatBuild.Create(th, 2);
         var en = c.Nodes[Sim.Front(c, c.Axes[0])!.Value.R];
         var dq = c.Sqns.First(q => q.Side == Side.Blue && q.Type == "F-16C_50");
         var dn = new Downed { Id = c.NewId(), Side = Side.Blue, Sqn = dq.Id, Pilot = 0, X = en.X, Z = en.Z, T = c.Time };

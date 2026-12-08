@@ -427,7 +427,7 @@ static class Sim
         if (hour >= 96) Escalate(w, 2, "Four days of war"); else if (hour >= 36) Escalate(w, 1, "The war drags on");
         Join(w, hour);
         for (int i = 0; i < w.S.Reinf.Length; i++) if (Due(w, w.S.Reinf[i].H, w.S.Reinf[i].S) == hour) Reinforce(w, i);
-        foreach (var a in w.S.AirReinf.Where(a => Due(w, a.H, a.S) == hour)) Scenario.Arrive(w, a);
+        foreach (var a in w.S.AirReinf.Where(a => Due(w, a.H, a.S) == hour)) OrbatBuild.Arrive(w, a);
         Rockets(w);
         Launchers(w);
         Truce(w, hour);

@@ -23,7 +23,7 @@ static class BaseTest
         }
 
         var sw = Stopwatch.StartNew();
-        var w = Scenario.Create(th, 1);
+        var w = OrbatBuild.Create(th, 1);
         Console.WriteLine($"       setup {sw.ElapsedMilliseconds} ms: {w.Nodes.Count} places, {w.Edges.Count(e => !e.Rail)} roads, {w.Edges.Count(e => e.Rail)} rail lines, {w.Objs.Count} objects, {w.Units.Count} units, {w.Sqns.Count} squadrons");
         check(w.Axes.All(a => a.Keys.Count >= 4 && Sim.Front(w, a) != null), "axes with a front");
         var seaObjs = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && th.Sea(o.X, o.Z)).Select(o => o.Name).ToList();
@@ -83,8 +83,8 @@ static class BaseTest
         check(wk.Wrecks.Count == (int)(0.5 * wu.Veh) && wk.Wrecks.Count > 0 && wk.Wrecks.All(r => Geo.Dist(r.X, r.Z, wu.X, wu.Z) < 1500), $"wrecks stay in place ({wk.Wrecks.Count} of {wu.Veh} vehicles after 50 % loss, {w.Wrecks.Count} in the test war)");
         check(w.Events.Any(e => e.Text.StartsWith("CSAR:") || e.Text.Contains("taken prisoner")),
             $"CSAR: {w.Events.Count(e => e.Text.StartsWith("CSAR:"))} rescued, {w.Events.Count(e => e.Text.Contains("taken prisoner"))} captured, {w.Downed.Count} still missing");
-        var up = Scenario.Create(th, 3);
-        up.Objs.RemoveAll(o => o.Decoy); up.Version = 2; Scenario.Upgrade(up);
+        var up = OrbatBuild.Create(th, 3);
+        up.Objs.RemoveAll(o => o.Decoy); up.Version = 2; OrbatBuild.Upgrade(up);
         check(w.Objs.Count(o => o.Decoy) == 4 && up.Objs.Count(o => o.Decoy) == 4 && up.Version == new World().Version,
             $"decoys (also in old saves): {w.Events.Count(e => e.Text.Contains("decoy"))} reports, {w.Objs.Count(o => o.Exposed)} exposed");
         check(w.Events.Count(e => e.Kind == "air") > 20, $"air combat happens ({w.Events.Count(e => e.Kind == "air")} air events)");
@@ -106,7 +106,7 @@ static class BaseTest
         int Ev(string s) => w.Events.Count(e => e.Text.Contains(s));
         check(Ev("Weather front") > 0, $"weather fronts move through ({Ev("Weather front")}x, now {w.Wx.FrontKm:0} km west, {w.Wx.FrontKmh:0} km/h)");
         check(Ev("Commander") > 0 && Ev("relocates") > 0 && Ev("goes dark") + Ev("reported position") > 0, $"the picture reacts: {Ev("Commander")} phase changes, {Ev("relocates")} SAM relocations, {Ev("reported position")} attacks on empty ground, {Ev("goes dark")}x SAM dark before SEAD");
-        var r6 = Scenario.Create(th, 6, at: SelfTest.Dawn); int trains = 0, ships = 0; bool onRail = true; var fromPort = new HashSet<int>();
+        var r6 = OrbatBuild.Create(th, 6, at: SelfTest.Dawn); int trains = 0, ships = 0; bool onRail = true; var fromPort = new HashSet<int>();
         bool RailPath(World x, int a, List<int> p) => p.All(n => { var e = Sim.EdgeOf(x, a, n, true); a = n; return e != null; });
         check(Sim.Path(r6, Scenario.Town(r6, "Batumi").Id, Scenario.Town(r6, "Tbilisi").Id, Side.Blue, true, rail: true) != null
             && Sim.Path(r6, Scenario.Town(r6, "Nal'chik").Id, Scenario.Town(r6, "Vladikavkaz").Id, Side.Red, true, rail: true) != null,
@@ -121,7 +121,7 @@ static class BaseTest
         check(trains > 0 && onRail, $"factories and ports send goods trains only over rails (up to {trains} at a time)");
         check(ships >= 3 && !r6.Convoys.Any(c => c.Ship && !c.Navy) && fromPort.Count > 0 && r6.Objs.Where(o => o.Kind == OK.Port && o.Name != "Port Sochi" && !r6.Events.Any(e => e.Text.Contains("bound for " + o.Name))).All(o => fromPort.Contains(o.Id)),   // sunk freighter: nothing left to send
             $"freighters call at Poti, Batumi and Sochi ({ships} underway, {r6.Convoys.Count(c => c.Ship && !c.Navy)} still at sea; on by rail: {string.Join(", ", r6.Objs.Where(o => fromPort.Contains(o.Id)).Select(o => $"{o.Name} {o.Health:0.00}"))}; without: {string.Join(", ", r6.Objs.Where(o => o.Kind == OK.Port && !fromPort.Contains(o.Id)).Select(o => $"{o.Name} {o.Health:0.00} {o.Stock:0}/{o.Fuel:0}"))})");
-        var r10 = Scenario.Create(th, 6); var r14 = Scenario.Create(th, 6, at: new(14, 30, 0)); Sim.Advance(r10, r10.Time.AddHours(1));
+        var r10 = OrbatBuild.Create(th, 6); var r14 = OrbatBuild.Create(th, 6, at: new(14, 30, 0)); Sim.Advance(r10, r10.Time.AddHours(1));
         int s10 = r10.Convoys.Count(c => c.Ship && !c.Navy);
         check(r10.Start.Hour == 10 && r14.Start.TimeOfDay == new TimeSpan(14, 30, 0) && r14.Time == r14.Start && s10 >= 3,
             $"war start {r10.Start:HH:mm} (adjustable, e.g. {r14.Start:HH:mm}): {s10} freighters already underway (otherwise only from 06:00)");
@@ -130,30 +130,30 @@ static class BaseTest
             return Scenario.SeaGate(r6, p) is not var (gx, gz, _) || Scenario.Lane(th, gx, gz, p.X, p.Z, 8000);
         });
         check(sea, "the freighters' sea lanes lie on the water");
-        var cutR = Scenario.Create(th, 6); var bz = cutR.Objs.First(o => o.Kind == OK.Bridge); bz.Health = 0;
+        var cutR = OrbatBuild.Create(th, 6); var bz = cutR.Objs.First(o => o.Kind == OK.Bridge); bz.Health = 0;
         foreach (var e in cutR.Edges.Where(e => e.Rail)) e.Bridge = bz.Id;                     // whole rail net blocked
         for (int h = 0; h < 20; h++) { bz.Health = 0; Sim.Advance(cutR, cutR.Time.AddHours(1)); }   // the factory has ~200 t after ~17 h
         check(cutR.Convoys.Any(c => c.From >= 0 && cutR.Objs.First(o => o.Id == c.From).Kind == OK.Factory && !c.Rail) && !cutR.Convoys.Any(c => c.Rail && c.Path.Count > 0),
             "rail blocked: factories send truck convoys over the road");
-        var g = Scenario.Create(th, 4);
+        var g = OrbatBuild.Create(th, 4);
         Sim.Advance(g, g.Time.AddHours(3));
         var mf = g.Flights.FirstOrDefault(f => f.Status == "planned" && !f.Player && f.TargetKind == "obj" && f.Takeoff > g.Time.AddMinutes(2));
         if (mf != null) { g.Objs.First(o => o.Id == mf.Target).Health = 0; Sim.Advance(g, g.Time.AddMinutes(1)); }
         check(mf?.Status == "cancelled", $"ATO cancels the attack on a destroyed target ({mf?.Callsign}: {mf?.Result})");
 
-        var v = Scenario.Create(th, 2);
+        var v = OrbatBuild.Create(th, 2);
         foreach (var k in v.Axes.SelectMany(x => x.Keys)) v.Nodes[k].Owner = Side.Blue;
         Sim.Advance(v, v.Time.AddHours(1));
         check(v.Over.Contains("Blue") && v.Events.Any(e => e.Kind == "war end"), $"victory condition: {v.Over}");
 
-        var a = Scenario.Create(th, 7); var b = Scenario.Create(th, 7);
+        var a = OrbatBuild.Create(th, 7); var b = OrbatBuild.Create(th, 7);
         Sim.Advance(a, a.Time.AddHours(14)); Sim.Advance(b, b.Time.AddHours(14));
         check(a.ToJson() == b.ToJson(), "deterministic (same seed = same course)");
         var c = World.FromJson(a.ToJson(), th);
         Sim.Advance(a, a.Time.AddHours(8)); Sim.Advance(c, c.Time.AddHours(8));
         check(a.ToJson() == c.ToJson(), "advancing after load identical");
 
-        var t = Scenario.Create(th, 3);
+        var t = OrbatBuild.Create(th, 3);
         foreach (var o in t.Objs.Where(o => o.Kind == OK.Bridge)) o.Health = 0;
         foreach (var o in t.Objs.Where(o => o.Kind == OK.Depot && !o.Name.StartsWith("Army"))) o.Stock = 100;
         Sim.Advance(t, t.Time.AddHours(2));
@@ -172,7 +172,7 @@ static class BaseTest
         Sim.Advance(t, t.Time.AddHours(12));
         check(t.Events.Any(e => e.Text.Contains("by engineers")), $"engineers repair bridges ({t.Events.Count(e => e.Text.Contains("by engineers"))} of {t.Objs.Count(o => o.Kind == OK.Bridge)} passable again after 14 h)");
 
-        var m = Scenario.Create(th, 5, at: SelfTest.Dawn);
+        var m = OrbatBuild.Create(th, 5, at: SelfTest.Dawn);
         Sim.Advance(m, m.Time.AddHours(3));
         var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target"))
             .OrderBy(f => f.Type == "FA-18C_hornet" ? 0 : 1).ThenBy(f => f.Takeoff).FirstOrDefault();      // prefer the Hornet: test the cartridge with it

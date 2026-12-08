@@ -15,7 +15,7 @@ static class CarrierTest
             foreach (var type in new[] { "CVN_75", "Stennis" })
             {
                 var th = Theater.Get(set.Map);
-                var w = Scenario.Create(th, 3, set.Id, type);
+                var w = OrbatBuild.Create(th, 3, set.Id, type);
                 var cv = w.Objs.First(o => o.Kind == OK.Airbase && o.BaseId < 0);
                 double sam = w.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Sam).Min(o => Geo.Dist(o.X, o.Z, cv.X, cv.Z) - o.Range) / 1000;
                 var navy = w.Sqns.Where(q => q.Base == cv.Id).Select(q => q.Type).ToList();

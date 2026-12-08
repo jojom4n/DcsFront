@@ -10,7 +10,7 @@ static class NavyTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 7);
+        var w = OrbatBuild.Create(th, 7);
         var fl = w.Convoys.Where(c => c.Navy).ToList();
         var red = fl.FirstOrDefault(c => c.Side == Side.Red);
         check(fl.Count == 2 && red != null && fl.All(c => th.Water(c.X, c.Z)), $"sea: {string.Join(", ", fl.Select(c => $"{c.Name} ({string.Join("/", c.Types)}, air defence {Sim.NavyRange(c) / 1000:0} km, {c.Missiles} AShM)"))}");
@@ -52,7 +52,7 @@ static class NavyTest
             Air.Engage(w); lost += 2 - bl.Alive;
         }
         check(lost > 0, $"ship air defence {red.Name}: {lost} kills in 200 minutes");
-        var w2 = Scenario.Create(th, 7);
+        var w2 = OrbatBuild.Create(th, 7);
         Sim.Advance(w2, w2.Time.AddDays(2));
         var see = w2.Events.Where(e => e.Kind == "sea").ToList();
         int ash = w2.Events.Count(e => e.Kind == "air" && e.Text.Contains(" attacks ") && e.Text.Contains(" anti-ship missiles"));

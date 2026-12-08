@@ -11,7 +11,7 @@ static class JtacTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 1, "caucasus");
+        var w = OrbatBuild.Create(th, 1, "caucasus");
         if (Air.Offers(w).FirstOrDefault(o => o.Task == "CAS") is not { } of) { check(false, "JTAC: no CAS offer"); return; }
         var pf = Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn);
         pf.Player = true; pf.Start = "cold";

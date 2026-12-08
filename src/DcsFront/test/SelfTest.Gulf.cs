@@ -16,7 +16,7 @@ static class GulfTest
         var th = Theater.Get("PersianGulf");
         foreach (var set in Scenario.All.Where(s => s.Map == "PersianGulf"))
         {
-            var w = Scenario.Create(th, 1, set.Id);
+            var w = OrbatBuild.Create(th, 1, set.Id);
             string Side0(string n) => w.Objs.First(o => o.Name == n).Side.Label();
             check(Side0("Bandar Abbas Intl") == "Red" && Side0("Al Dhafra AFB") == "Blue" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null),
                 $"{set.Name}: {w.Nodes.Count} places, {w.Objs.Count} objects ({w.Objs.Count(o => o.Node < 0)} in the rear), {w.Units.Count} units, {w.Sqns.Count} squadrons, {w.Axes.Count} axes with a front");
@@ -30,7 +30,7 @@ static class GulfTest
             check(nv0 == 2 && w.Convoys.Where(c => c.Navy).All(c => th.Water(c.X, c.Z)),
                 $"{set.Name}: {nv0} fleet units, after 2 days: {string.Join(", ", w.Convoys.Where(c => c.Navy).Select(c => $"{c.Name} {c.Trucks} ships/{c.Missiles} FK"))}, {w.Events.Count(e => e.Kind == "sea")} sea events");
             if (set != Gulf.Landing) continue;
-            var m = Scenario.Create(th, 5, set.Id); Sim.Advance(m, m.Time.AddHours(3));
+            var m = OrbatBuild.Create(th, 5, set.Id); Sim.Advance(m, m.Time.AddHours(3));
             var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
                 ?? (Air.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // the AI happened not to plan one: take it from the task list
             if (pf == null) { check(false, "Gulf: a playable strike flight"); continue; }

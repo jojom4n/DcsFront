@@ -10,7 +10,7 @@ static class WarTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 1, "caucasus-counter");
+        var w = OrbatBuild.Create(th, 1, "caucasus-counter");
         string Own(string t) => Scenario.Town(w, t).Owner.Label();
         check(Own("Zugdidi") == "Red" && Own("Gori") == "Red" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null) && w.Objs.Count(o => o.Kind == OK.Tel) >= 4,
             $"start layout {w.S.Name}: Zugdidi {Own("Zugdidi")}, Gori {Own("Gori")}, {w.Objs.Count(o => o.Kind == OK.Tel)} launchers");

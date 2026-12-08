@@ -12,7 +12,7 @@ static class SamTest
     {
         foreach (var set in Scenario.All.Where(s => Theater.Installed(s.Map)))
         {
-            var w = Scenario.Create(Theater.Get(set.Map), 1, set.Id);
+            var w = OrbatBuild.Create(Theater.Get(set.Map), 1, set.Id);
             var near = w.Objs.Where(o => o.Kind == OK.Sam && o.Ring <= 40000)
                 .Select(o => (o.Name, Over: o.Ring - w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Select(n => Geo.Dist(n.X, n.Z, o.X, o.Z)).DefaultIfEmpty(1e9).Min()))
                 .Where(t => t.Over > 0).Select(t => $"{t.Name} +{t.Over / 1000:0} km").ToList();

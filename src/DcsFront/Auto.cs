@@ -346,7 +346,7 @@ static class Auto
             Caps = axes.Count >= 2 ? [("Front A", 0, true, Side.None, 0, 0), ("Front B", axes.Count - 1, false, Side.None, 0, 0)]
                  : axes.Count == 1 ? [("Front", 0, true, Side.None, 0, 0)]
                  : [("Front", -1, true, Side.Blue, Pt(-50000, lc).X, Pt(-50000, lc).Z), ("Front", -1, true, Side.Red, Pt(50000, lc).X, Pt(50000, lc).Z)],
-            RedNames = Scenario.RedNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = Scenario.UsNames,
+            RedNames = Callsigns.RedNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = Callsigns.UsNames,
             Temp = Math.Round(Math.Clamp(40 - 0.6 * la0, -10, 32)),
         };
         lock (Sets) Sets[th.Map.Id] = set;

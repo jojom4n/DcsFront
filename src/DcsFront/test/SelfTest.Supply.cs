@@ -14,7 +14,7 @@ static class SupplyTest
         // with the Gumista and Kodori bridges destroyed and the Ochamchira/Sukhumi depots nearly empty only the slow mountain detour gets through. Front frozen.
         double Run(bool cut)
         {
-            var w = Scenario.Create(th, 8);
+            var w = OrbatBuild.Create(th, 8);
             foreach (var a in w.Axes) a.Pause = w.Time.AddDays(9);
             w.CmdRed.NextOp = w.CmdBlue.NextOp = w.Time.AddDays(9);
             var br = w.Objs.Where(o => o.Name.StartsWith("Gumista") || o.Name.StartsWith("Kodori")).ToList();
@@ -28,7 +28,7 @@ static class SupplyTest
         double cm = Run(true), nm = Run(false);
         check(cm < nm - 0.3 && nm > 0.8, $"Western blockade: Red at Gali after 24 h ammunition {cm:P0} (bridges destroyed, only the mountain detour), without blockade {nm:P0}");
 
-        var k = Scenario.Create(th, 9);
+        var k = OrbatBuild.Create(th, 9);
         var u0 = k.Units.First(u => u.Side == Side.Red && u.Role == "reserve");
         var dest = k.Nodes.Where(n => n.Owner == Side.Red && Geo.Dist(n.X, n.Z, u0.X, u0.Z) > 30000).MinBy(n => Geo.Dist(n.X, n.Z, u0.X, u0.Z))!;
         u0.Fuel = 0; var (x0, z0) = (u0.X, u0.Z);
@@ -38,7 +38,7 @@ static class SupplyTest
         check(red.All(u => u.Line == 0) && red.Average(u => u.Supply) < 0.95 && Geo.Dist(u0.X, u0.Z, x0, z0) < 3000 && u0.Fuel == 0 && u0.Why.Contains("fuel 0 %"),
             $"Without a depot: Red cut off (ammunition avg {red.Average(u => u.Supply):P0}), a unit without fuel stays put: {u0.Why}");
 
-        var g = Scenario.Create(th, 10);
+        var g = OrbatBuild.Create(th, 10);
         Scenario.Town(g, "Golovinka").Owner = Side.Blue;
         Sim.Advance(g, g.Time.Date.AddHours(17).AddMinutes(10));             // trains depart at 17:00
         bool mv = g.Convoys.Any(c => c.Origin == Scenario.Town(g, "Mineral'nye Vody").Id), ru = g.Convoys.Any(c => c.Rail && c.Origin == Scenario.Town(g, "Rustavi").Id && c.From < 0),
@@ -50,7 +50,7 @@ static class SupplyTest
         g.Wx.Snow = false;
         check(closed && Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is [_], "snow closes the cross pass, open again afterwards");
 
-        var ow = Scenario.Create(th, 11); Sim.Advance(ow, ow.Time.AddHours(3));
+        var ow = OrbatBuild.Create(th, 11); Sim.Advance(ow, ow.Time.AddHours(3));
         var offers = Air.Offers(ow);
         var of = offers.FirstOrDefault(o => o.Kind != "station");
         var tf = of == null ? null : Air.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn);

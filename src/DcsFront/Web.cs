@@ -78,7 +78,7 @@ static class Web
     {
         file ??= SaveFile;
         foreach (var f in new[] { file, file + ".bak" })
-            try { if (File.Exists(f)) { var w = World.FromJson(File.ReadAllText(f)); Scenario.Upgrade(w); if (f != file && File.Exists(file)) File.Move(file, file + ".broken", true); return w; } }
+            try { if (File.Exists(f)) { var w = World.FromJson(File.ReadAllText(f)); OrbatBuild.Upgrade(w); if (f != file && File.Exists(file)) File.Move(file, file + ".broken", true); return w; } }
             catch (Exception e) { Console.WriteLine($"Save {Path.GetFileName(f)} is unreadable ({e.Message})."); }
         return null;
     }
@@ -241,10 +241,10 @@ static class Web
                 Archive();
                 if (j["Sqns"] is JsonArray qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog
                 TimeSpan? at = TimeSpan.TryParse((string?)j["Start"], out var tt) && tt >= TimeSpan.Zero && tt < TimeSpan.FromDays(1) ? tt : null;
-                W = Scenario.Create(th, (int?)j["Seed"] ?? Environment.TickCount & 0xffff, set.Id, (string?)j["Carrier"] ?? "", set, at);
+                W = OrbatBuild.Create(th, (int?)j["Seed"] ?? Environment.TickCount & 0xffff, set.Id, (string?)j["Carrier"] ?? "", set, at);
                 if (j["Side"] is { } sd) W.Player = (string)sd! == "Red" ? Side.Red : Side.Blue;
                 W.Fog = (bool?)j["Fog"] ?? true;
-                Scenario.Difficulty(W, (int?)j["Air"] ?? 100, (int?)j["Ground"] ?? 100, (int?)j["Sam"] ?? 100, (int?)j["Skill"] ?? 0, (int?)j["Supply"] ?? 100);
+                OrbatBuild.Difficulty(W, (int?)j["Air"] ?? 100, (int?)j["Ground"] ?? 100, (int?)j["Sam"] ?? 100, (int?)j["Skill"] ?? 0, (int?)j["Supply"] ?? 100);
                 foreach (var (t, ps) in Profiles.All) if (ps.TryGetValue("Default", out var dk)) W.Kits[t] = Profiles.Copy(dk);   // the "Default" profile applies from the start
                 Save(); return null;
             }

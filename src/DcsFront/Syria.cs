@@ -241,8 +241,8 @@ static class Syria
                    (Side.Blue, "Texaco", XZ(32.20, 36.60).X, XZ(32.20, 36.60).Z, 7000, "Tanker"), (Side.Blue, "Shell", XZ(37.25, 36.70).X, XZ(37.25, 36.70).Z, 7600, "Tanker"),
                    (Side.Red, "A-50", XZ(34.70, 36.30).X, XZ(34.70, 36.30).Z, 9000, "AWACS")],
         Caps = [("Golan", 0, true, Side.None, 0, 0), ("Yarmouk", 1, false, Side.None, 0, 0), ("Aleppo", 2, true, Side.None, 0, 0), ("Hatay", 3, false, Side.None, 0, 0)],
-        RedNames = SyrianNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = IsraeliNames,
-        Names = new() { ["Russia"] = Scenario.RedNames, ["Turkey"] = TurkishNames, ["Jordan"] = JordanianNames, ["Iran"] = Gulf.IranNames },
+        RedNames = SyrianNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = IsraeliNames,
+        Names = new() { ["Russia"] = Callsigns.RedNames, ["Turkey"] = TurkishNames, ["Jordan"] = JordanianNames, ["Iran"] = Gulf.IranNames },
         Temp = 22,
     };
 }

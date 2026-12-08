@@ -10,7 +10,7 @@ static class BdaTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 4);
+        var w = OrbatBuild.Create(th, 4);
         Sim.Advance(w, w.Time.AddHours(24));
         var claims = w.Intel(Side.Blue).Count(k => k.Value.Claim);
         var recon = w.Flights.Where(f => f.Task == "Recon").ToList();
@@ -20,7 +20,7 @@ static class BdaTest
             $"BDA: {claims} unconfirmed reports open, {recon.Count} recon flights, {photos.Count} confirmed - e.g. {photos.FirstOrDefault()?.Text}");
 
         // parts (features): the runway closes the ramp, shelter hits cost aircraft, runway repaired first, DCS buildings -> part
-        var p = Scenario.Create(th, 5);
+        var p = OrbatBuild.Create(th, 5);
         var ab = p.Objs.First(o => o.Kind == OK.Airbase && o.BaseId > 0 && p.Sqns.Any(q => q.Base == o.Id && q.Ac > 4));
         int ac = p.Sqns.Where(q => q.Base == ab.Id).Sum(q => q.Ac);
         var rwy = Air.HitPart(p, ab, 0, 0.8);
@@ -41,7 +41,7 @@ static class BdaTest
             $"parts: {ab.Name} {rwy} -> closed, {shl}; fuel farm burning, runway repaired first (open after 3 h, shelters {ab.P("Shelters"):P0}); DCS building 1 -> warehouses {dp.P("Warehouses"):P0}");
 
         // weapon stores: without guided weapons the AI flies free-fall bombs, the player has to reconfigure; landing brings missiles back, resupply every hour
-        var a = Scenario.Create(th, 6, at: SelfTest.Dawn);
+        var a = OrbatBuild.Create(th, 6, at: SelfTest.Dawn);
         string Ag(Flight f) => Air.Need(f.Load).Keys.FirstOrDefault(k => !k.StartsWith("AAM")) ?? "";   // air-to-ground class of the loadout
         List<Flight> Cands() => a.Flights.Where(f => f.Status == "planned" && Ag(f) != "" && f.Takeoff > a.Time.AddMinutes(20)).ToList();
         Sim.Advance(a, a.Time.AddHours(4));

@@ -11,7 +11,7 @@ static class LiftTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var w = Scenario.Create(th, 3);
+        var w = OrbatBuild.Create(th, 3);
         var dst = w.Objs.First(o => o.Kind == OK.Airbase && o.BaseId == 23);   // Senaki: front ramp with squadrons
         dst.Stock = dst.Fuel = 40;
         Sim.Advance(w, w.Time.AddHours(1));
@@ -21,7 +21,7 @@ static class LiftTest
         var ev = w.Events.FirstOrDefault(e => e.Text.StartsWith("Airlift") && e.Text.Contains(dst.Name));
         check(lf != null && land != null && Geo.Dist(land.X, land.Z, dst.X, dst.Z) < 1 && lf.Route.Any(x => x.Kind == "target") && ev != null,
             $"airlift: {lf?.Callsign} ({lf?.Type}) from {lf?.Route[0].Name} to {dst.Name}, lands there - {ev?.Text ?? lf?.Result}");
-        var c = Scenario.Create(th, 3);
+        var c = OrbatBuild.Create(th, 3);
         var cd = c.Objs.First(o => o.Kind == OK.Airbase && o.BaseId == 23); cd.Stock = cd.Fuel = 40;
         Sim.Advance(c, c.Time.AddMinutes(30));
         if (c.Flights.FirstOrDefault(f => f.Task == "Transport" && f.Type == "C-130J-30" && !f.Done) is not { } pf) { check(false, "airlift: no C-130J flight planned"); return; }

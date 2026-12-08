@@ -14,7 +14,7 @@ static class SyriaTest
     {
         if (!Theater.Installed("Syria")) { Console.WriteLine("       (Syria map not installed - skipped)"); return; }
         var set = Scenario.All.First(s => s.Map == "Syria");
-        var w = Scenario.Create(Theater.Get("Syria"), 1, set.Id);
+        var w = OrbatBuild.Create(Theater.Get("Syria"), 1, set.Id);
         string Side0(int id) => w.Base(id)?.Side.Label() ?? "neutral";
         check(Side0(7) == "Red" && Side0(21) == "Red" && Side0(30) == "Blue" && Side0(16) == "Blue" && Side0(6) == "neutral" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null)
               && !Scenario.All.Any(s => s.Id == "auto-Syria"),
