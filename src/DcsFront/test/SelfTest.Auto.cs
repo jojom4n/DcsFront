@@ -37,7 +37,7 @@ static class AutoTest
             Sim.Advance(w, w.Time.AddDays(2));
             check(w.Over == "" && w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z)) && w.Events.Count(e => e.Kind == "air") > 10,
                 $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports{(w.Over == "" ? "" : " - " + w.Over)}");
-            var pf = w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(w, f).Player && f.Task is not ("Antiship" or "CAS") && Air.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
+            var pf = w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(w, f).Player && f.Task is not ("Antiship" or "CAS") && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
                 ?? (Air.Offers(w).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn) : null);
             if (pf == null) { check(false, $"{set.Name}: no playable strike flight"); continue; }
             pf.Player = true; pf.Start = "cold";

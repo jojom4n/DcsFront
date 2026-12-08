@@ -42,7 +42,7 @@ static class BdaTest
 
         // weapon stores: without guided weapons the AI flies free-fall bombs, the player has to reconfigure; landing brings missiles back, resupply every hour
         var a = OrbatBuild.Create(th, 6, at: SelfTest.Dawn);
-        string Ag(Flight f) => Air.Need(f.Load).Keys.FirstOrDefault(k => !k.StartsWith("AAM")) ?? "";   // air-to-ground class of the loadout
+        string Ag(Flight f) => Loadout.Need(f.Load).Keys.FirstOrDefault(k => !k.StartsWith("AAM")) ?? "";   // air-to-ground class of the loadout
         List<Flight> Cands() => a.Flights.Where(f => f.Status == "planned" && Ag(f) != "" && f.Takeoff > a.Time.AddMinutes(20)).ToList();
         Sim.Advance(a, a.Time.AddHours(4));
         for (int i = 0; i < 16 && Cands().Count < 2; i++) Sim.Advance(a, a.Time.AddMinutes(30));
@@ -52,22 +52,22 @@ static class BdaTest
         var (ai, pl) = (sf[0], sf[1]);
         string c1 = Ag(ai), c2 = Ag(pl);
         var ib = a.Objs.First(o => o.Id == Air.SqnOf(a, ai).Base);
-        Air.Stores(a, ib)[c1] = 0; Air.Stores(a, a.Objs.First(o => o.Id == Air.SqnOf(a, pl).Base))[c2] = 0;
+        Loadout.Stores(a, ib)[c1] = 0; Loadout.Stores(a, a.Objs.First(o => o.Id == Air.SqnOf(a, pl).Base))[c2] = 0;
         pl.Player = true;
         string l0 = ai.Load;
         bool aiOk = Air.Launch(a, ai), plOk = Air.Launch(a, pl);
-        var cap = a.Flights.First(f => f.Status == "planned" && f.Task == "CAP" && Air.A2aCount(f.Load) > 0);   // unfired missiles come back
+        var cap = a.Flights.First(f => f.Status == "planned" && f.Task == "CAP" && Loadout.A2aCount(f.Load) > 0);   // unfired missiles come back
         var cb = a.Objs.First(o => o.Id == Air.SqnOf(a, cap).Base);
-        int aam = Air.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
-        Air.Launch(a, cap); int out_ = aam - Air.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
+        int aam = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
+        Air.Launch(a, cap); int out_ = aam - Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
         cap.Missiles -= 2; Air.LandFlight(a, cap);
-        int back = Air.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value) - (aam - out_);
+        int back = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value) - (aam - out_);
         bool kept = !plOk && pl.Status == "planned" && pl.Result.Contains($"{c2} 0/");
         string pr = pl.Result;
         Sim.Advance(a, a.Time.AddMinutes(61));
-        check((aiOk ? !Air.Need(ai.Load).ContainsKey(c1) : ai.Status == "cancelled" && ai.Result.Contains(c1)) && kept
-              && out_ > 2 && back == out_ - 2 && Air.Stores(a, ib)[c1] > 0,
-            $"weapons: AI without {c1}: {(aiOk ? $"{l0} -> {ai.Load}" : ai.Result)}; player without {c2}: \"{pr}\", flight stays planned; CAP launches with {out_} air-to-air, 2 fired, {back} back; resupply {c1} {Air.Stores(a, ib)[c1]}");
+        check((aiOk ? !Loadout.Need(ai.Load).ContainsKey(c1) : ai.Status == "cancelled" && ai.Result.Contains(c1)) && kept
+              && out_ > 2 && back == out_ - 2 && Loadout.Stores(a, ib)[c1] > 0,
+            $"weapons: AI without {c1}: {(aiOk ? $"{l0} -> {ai.Load}" : ai.Result)}; player without {c2}: \"{pr}\", flight stays planned; CAP launches with {out_} air-to-air, 2 fired, {back} back; resupply {c1} {Loadout.Stores(a, ib)[c1]}");
     }
 
 }

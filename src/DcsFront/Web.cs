@@ -273,7 +273,7 @@ static class Web
                 var f = Fl(j);
                 if (f.Side != W.Player || f.Status != "planned" || you != null && (!f.Player || f.Owner != you)) throw new ArgumentException("Only your own planned flights can be changed");
                 if (j["Sqn"] is { } sq) Air.Swap(W, f, (int)sq!);
-                if (j["Type"] is { } ty) Air.Retype(W, f, (string)ty!);
+                if (j["Type"] is { } ty) Airframe.Retype(W, f, (string)ty!);
                 if (j["Start"] is { } st) f.Start = (string)st!;
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
                 if (j["N"] is { } nn)                                   // make the formation smaller/bigger: empty seats stay in the squadron
@@ -302,7 +302,7 @@ static class Web
                     f.Pyl = pyl;
                     f.Load = Theater.LoadName(pyl.OrderBy(x => x.Key).Select(x => x.Value).Where(x => x != ""));
                 }
-                if (j["Load"] != null || j["Pyl"] != null || j["N"] != null) { f.Missiles = Air.A2aCount(f.Load) * f.N; f.Arm = Air.ArmCount(f.Load) * f.N; }
+                if (j["Load"] != null || j["Pyl"] != null || j["N"] != null) { f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N; }
                 if (j["Tot"] is { } tt) { f.Tot = DateTime.Parse((string)tt!); Air.Retime(f); }
                 if (j["Wps"] is JsonArray wps)
                     Air.SetRoute(f, wps.Select(x => new Wp { Name = (string?)x!["Name"] ?? "", Kind = (string?)x["Kind"] ?? "nav", X = (double)x["X"]!, Z = (double)x["Z"]!, Alt = (double)x["Alt"]!, Spd = (double)x["Spd"]! }).ToList());
@@ -365,10 +365,10 @@ static class Web
             case "package":
             {
                 var kind = (string)j["Kind"]!; int id = (int)j["Target"]!; var task = (string)j["Task"]!;
-                if (!Air.Attack.Contains(task)) throw new ArgumentException("Unknown mission type");
+                if (!Loadout.Attack.Contains(task)) throw new ArgumentException("Unknown mission type");
                 var pos = kind switch
                 {
-                    "obj" => W.Objs.Where(o => o.Id == id).Select(o => Air.Seen(W, W.Player, o)).First(),
+                    "obj" => W.Objs.Where(o => o.Id == id).Select(o => ThreatModel.Seen(W, W.Player, o)).First(),
                     "unit" => W.Intel(W.Player).TryGetValue($"U{id}", out var s) ? new P(s.X, s.Z) : throw new ArgumentException("Unit not spotted"),
                     _ => throw new ArgumentException("Unknown target type"),
                 };
@@ -425,9 +425,9 @@ static class Web
             case "prio":
             {
                 var c = W.CmdOf(W.Player);
-                if (j["Task"] is { } tk) { var t = (string)tk!; if (!Air.Attack.Contains(t)) throw new ArgumentException("Unknown mission type"); c.Prio[t] = Math.Clamp((int)j["V"]!, 0, 2); }
+                if (j["Task"] is { } tk) { var t = (string)tk!; if (!Loadout.Attack.Contains(t)) throw new ArgumentException("Unknown mission type"); c.Prio[t] = Math.Clamp((int)j["V"]!, 0, 2); }
                 if (j["Focus"] is { } fc) c.Focus = Math.Clamp((int)fc!, -1, W.Axes.Count - 1);
-                W.Log(W.Player, "ato", "Commander: priorities " + string.Join(", ", Air.Attack.Select(a => $"{a} {new[] { "off", "normal", "high" }[c.Prio.GetValueOrDefault(a, 1)]}")) + (c.Focus >= 0 ? $", main effort {W.Axes[c.Focus].Name}" : "") + ".");
+                W.Log(W.Player, "ato", "Commander: priorities " + string.Join(", ", Loadout.Attack.Select(a => $"{a} {new[] { "off", "normal", "high" }[c.Prio.GetValueOrDefault(a, 1)]}")) + (c.Focus >= 0 ? $", main effort {W.Axes[c.Focus].Name}" : "") + ".");
                 return null;
             }
             case "fly": return Miz.Fly(W);
@@ -441,12 +441,12 @@ static class Web
     static object Static()
     {
         var setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
-            Play = x.Sqns.Select(q => q.Type).Where(Air.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
+            Play = x.Sqns.Select(q => q.Type).Where(Airframe.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
         if (W == null) return new   // no campaign: catalogue for the menu only, no war data
         {
             Map = new { Lon0 = 0.0, FE = 0.0, FN = 0.0 }, MapName = "", Scen = "", Setup = "",
             Setups = setups,
-            Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Distinct().Select(t => new { Type = t, Fly = Air.Flyable(t) }),
+            Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Distinct().Select(t => new { Type = t, Fly = Airframe.Flyable(t) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = Array.Empty<object>(), Edges = Array.Empty<object>(), Axes = Array.Empty<object>(), Bases = Array.Empty<object>(),
             Terrain = new { X0 = 0.0, Z0 = 0.0, X1 = 0.0, Z1 = 0.0 },
@@ -465,8 +465,8 @@ static class Web
             Map = new { W.Th.Map.Lon0, W.Th.Map.FE, W.Th.Map.FN },   // TM parameters of the map (web/geo.js) – theatre-agnostic (auto maps too)
             MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
             Setups = setups,
-            Types = Air.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Air.Cabin(kv.Key))   // selectable: has loadouts in DCS (or no weapons)
-                .Select(kv => new { Type = kv.Key, Fly = Air.Flyable(kv.Key) }),
+            Types = Airframe.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Airframe.Cabin(kv.Key))   // selectable: has loadouts in DCS (or no weapons)
+                .Select(kv => new { Type = kv.Key, Fly = Airframe.Flyable(kv.Key) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = W.Nodes.Select(n => new { n.Id, n.Name, n.X, n.Z, n.Size, n.Key }),
             Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
@@ -482,7 +482,7 @@ static class Web
             Tanks = Playable.ToDictionary(t => t, t => { var k = Miz.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
             Cmds = Miz.CmdsProgs,
             Parts = Scenario.Parts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(p => p.Name)),
-            Variants = Playable.ToDictionary(t => t, t => Air.Variants(W.Th, t)),
+            Variants = Playable.ToDictionary(t => t, t => Airframe.Variants(W.Th, t)),
         };
     }
     static object TileMeta()
@@ -500,7 +500,7 @@ static class Web
         var (la2, lo2) = Geo.ToLL(x1, z1); var (la3, lo3) = Geo.ToLL(x1, z0);
         return new[] { new[] { lo0, la0 }, new[] { lo1, la1 }, new[] { lo2, la2 }, new[] { lo3, la3 } };
     }
-    static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Air.Flyable).SelectMany(t => Air.Variants(W.Th, t)).Distinct();   // every type with a cockpit in this campaign (New/Load reloads the page)
+    static IEnumerable<string> Playable => W.Sqns.Select(q => q.Type).Where(Airframe.Flyable).SelectMany(t => Airframe.Variants(W.Th, t)).Distinct();   // every type with a cockpit in this campaign (New/Load reloads the page)
 
     /// Picture of the player's side: own forces complete, enemy only as far as recon shows.
     /// Inviting players: forward from the network to the local server (HttpListener on the network would need admin rights)
@@ -584,7 +584,7 @@ static class Web
                     o.Id, o.Name, o.Kind, o.Side, X = s?.X ?? o.X, Z = s?.Z ?? o.Z, o.Sys, o.BaseId, o.Value,
                     Health = s?.Str ?? o.Health, Stock = s == null ? o.Stock : -1, Fuel = s == null ? o.Fuel : -1, Flow = s == null ? o.Flow : -1, o.Cap, Range = o.Range, o.MinRange, o.MaxAlt, o.MinAlt, o.IsIR,
                     Missiles = s == null ? o.Missiles : -1, Seen = s?.T, Src = s?.Src ?? "", Claim = s?.Claim ?? false, Parts = s == null ? o.Parts : s.Parts,
-                    Arms = s == null && o.Kind == OK.Airbase ? Air.Stores(w, o) : null, ArmsFull = s == null && o.Kind == OK.Airbase ? Air.Full(w, o) : null, Quiet = s == null && o.QuietUntil > w.Time, Decoy = s == null && o.Decoy,
+                    Arms = s == null && o.Kind == OK.Airbase ? Loadout.Stores(w, o) : null, ArmsFull = s == null && o.Kind == OK.Airbase ? Loadout.Full(w, o) : null, Quiet = s == null && o.QuietUntil > w.Time, Decoy = s == null && o.Decoy,
                 };
             }).Where(x => x != null),
             Sqns = w.Sqns.Select(q => Mine(q.Side)
@@ -598,7 +598,7 @@ static class Web
                     ? new { f.Id, f.Pkg, f.Side, f.Type, f.Callsign, f.Task, f.N, f.Alive, f.Status, f.Load, f.Pyl, f.Crew, f.Start, f.Why, f.Result, f.Takeoff, f.Land, f.Tot, f.X, f.Z, f.Alt, f.Freq, f.Tacan, f.Missiles, f.Arm, f.Player, f.InDcs, f.Sqn, f.Target, f.TargetKind, f.Part, f.Owner, Route = (object)f.Route.Select(p => new { p.Name, p.Kind, p.X, p.Z, p.Alt, p.Spd, p.T, Gnd = w.Th.Height(p.X, p.Z) }).ToList(), Src = "" }
                     : new { f.Id, Pkg = -1, f.Side, Type = "?", Callsign = "Contact", Task = "?", N = (int)s.Str, Alive = (int)s.Str, Status = "", Load = "", Pyl = (Dictionary<int, string>?)null, Crew = "", Start = "", Why = "", Result = "", Takeoff = s.T, Land = s.T, Tot = s.T, s.X, s.Z, f.Alt, Freq = 0.0, Tacan = 0, Missiles = -1, Arm = -1, Player = false, InDcs = false, Sqn = -1, Target = -1, TargetKind = "", Part = -1, Owner = "", Route = (object)new List<Wp>(), s.Src };
             }).Where(x => x != null),
-            Pkgs = w.Pkgs.Where(p => p.Side == me).Select(p => new { p.Id, p.Target, p.Side, p.Name, p.Task, p.TargetKind, p.Why, p.Tot, p.Flights, Stars = Air.Stars(w, p) }),
+            Pkgs = w.Pkgs.Where(p => p.Side == me).Select(p => new { p.Id, p.Target, p.Side, p.Name, p.Task, p.TargetKind, p.Why, p.Tot, p.Flights, Stars = ThreatModel.Stars(w, p) }),
             Convoys = w.Convoys.Select(c =>
             {
                 var s = Mine(c.Side) ? null : K($"C{c.Id}");
@@ -609,9 +609,9 @@ static class Web
             Ops = w.Axes.Select(a => new { a.Id, a.Name, Op = a.Op != "" && (a.OpSide == me || !w.Fog || a.Warned || a.Op != "staging") ? a.Op : "", a.OpSide, a.OpSince }),
             Gates = w.S.Gates.Where(g => Mine(g.S)).Select(g => new { g.At, Open = Scenario.Find(w, g.At)?.Owner == g.S, Tons = g.Mun + g.Pol }),
             Events = w.Events.Where(e => e.Side == me || e.Side == Side.None || !w.Fog).TakeLast(400),
-            Threats = Air.Threats(w, me, 3000).Select(t => t.Name),
+            Threats = ThreatModel.Threats(w, me, 3000).Select(t => t.Name),
             w.Report, Downed = w.Downed.Count(d => d.Side == me), w.Logbook, w.Me,
-            w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? Air.Offers(w).Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, Stars = Air.StarsOffer(w, o) }) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
+            w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? Air.Offers(w).Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, Stars = ThreatModel.StarsOffer(w, o) }) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
                 new { Comm = new[] { Miz.Comm(w, pf, 1), Miz.Comm(w, pf, 2) }, Cmds = Miz.Cmds(w), Alt = new[] { Miz.AltWarn(w).Baro, Miz.AltWarn(w).Rdr }, Tacan = Miz.TacanOf(w, pf), Dtc = Miz.DtcName(), Home = Miz.Home(w, pf).Name }),
         };
     }

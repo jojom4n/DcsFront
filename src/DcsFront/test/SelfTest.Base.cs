@@ -14,12 +14,12 @@ static class BaseTest
     {
         check(th.Payloads.GetValueOrDefault("F-14B")?.Count > 0, $"Loadouts F-14B: {th.Payloads.GetValueOrDefault("F-14B")?.Count ?? 0}");
         var hp = th.Payloads["FA-18C_hornet"];
-        int same = hp.Count(p => Air.A2aCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Air.A2aCount(p.Name) && Air.ArmCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Air.ArmCount(p.Name));
+        int same = hp.Count(p => Loadout.A2aCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Loadout.A2aCount(p.Name) && Loadout.ArmCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Loadout.ArmCount(p.Name));
         check(th.Stations("FA-18C_hornet").Count >= 9 && same >= hp.Count * 0.8, $"Loadout per station: F/A-18C {th.Stations("FA-18C_hornet").Count} stations, {same}/{hp.Count} loadouts recomputed equal (air-to-air, HARM)");
         foreach (var (type, task) in new[] { ("FA-18C_hornet", "CAP"), ("FA-18C_hornet", "Strike"), ("FA-18C_hornet", "SEAD"), ("FA-18C_hornet", "CAS"), ("F-14B", "CAP"), ("F-15ESE", "Strike"), ("A-10C_2", "CAS"), ("Su-25T", "CAS"), ("Su-27", "CAP"), ("Su-24M", "Strike"), ("Su-34", "OCA"), ("Su-30", "SEAD") })
         {
-            var l = Air.ChooseLoad(th, type, task);
-            Console.WriteLine($"       {type,-14} {task,-7} {l}  [A2A {Air.A2aCount(l)}, ARM {Air.ArmCount(l)}, effect {Air.Punch(l)}]");
+            var l = Loadout.ChooseLoad(th, type, task);
+            Console.WriteLine($"       {type,-14} {task,-7} {l}  [A2A {Loadout.A2aCount(l)}, ARM {Loadout.ArmCount(l)}, effect {Loadout.Punch(l)}]");
         }
 
         var sw = Stopwatch.StartNew();
@@ -91,10 +91,10 @@ static class BaseTest
         check(w.Events.Any(e => e.Text.StartsWith("QRA ")), $"QRA pairs launch ({w.Events.Count(e => e.Text.StartsWith("QRA "))} QRA){(w.Over == "" ? "" : " - " + w.Over)}");
         var hb = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Blue); var ht = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Red);
         var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Air.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
-        for (int h = 0; h < 12 && !w.Flights.Any(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task)); h++) Sim.Advance(w, w.Time.AddHours(1));   // at night no attack may be planned
+        for (int h = 0; h < 12 && !w.Flights.Any(f => !f.Done && f.Side == Side.Blue && Loadout.Attack.Contains(f.Task)); h++) Sim.Advance(w, w.Time.AddHours(1));   // at night no attack may be planned
         var asx = w.Flights.Where(f => !f.Done).Select(f => Air.Assess(w, f)).ToList();
-        var k0 = w.Flights.First(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task));
-        Air.Perfs["ShortRange"] = new(220, 5, 9000);
+        var k0 = w.Flights.First(f => !f.Done && f.Side == Side.Blue && Loadout.Attack.Contains(f.Task));
+        Airframe.Perfs["ShortRange"] = new(220, 5, 9000);
         var kl = new Flight { Id = -1, Pkg = -1, Side = Side.Blue, Type = "ShortRange", Task = k0.Task, Callsign = "Clone 1", Route = k0.Route };
         w.Flights.Add(kl); var ka = Air.Assess(w, kl); w.Flights.Remove(kl);
         check(ka.Any(s => s.StartsWith("⚠ Conflict") && s.Contains(k0.Callsign)) && ka[0].StartsWith("⚠ Fuel"), $"route check: {ka[0]} · {ka[1]}");

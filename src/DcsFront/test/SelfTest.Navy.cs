@@ -30,7 +30,7 @@ static class NavyTest
         var core = pk == null ? null : w.Flights.FirstOrDefault(f => f.Pkg == pk.Id && f.Task == "Antiship");
         var tp = core?.Route.FirstOrDefault(r => r.Kind == "target");
         double sd = tp == null ? 0 : Geo.Dist(tp.X, tp.Z, red.X, red.Z);
-        check(core != null && tp != null && Air.Need(core.Load).ContainsKey("AShM") && sd > Sim.NavyRange(red), $"anti-ship package: {core?.N}x {core?.Type} \"{core?.Load}\", launch {sd / 1000:0} km before {red.Name}");
+        check(core != null && tp != null && Loadout.Need(core.Load).ContainsKey("AShM") && sd > Sim.NavyRange(red), $"anti-ship package: {core?.N}x {core?.Type} \"{core?.Load}\", launch {sd / 1000:0} km before {red.Name}");
         if (core == null || tp == null) return;
         int n0 = red.Trucks, sunk = 0;
         for (int i = 0; i < 20; i++)

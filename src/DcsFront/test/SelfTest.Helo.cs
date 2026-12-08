@@ -12,16 +12,16 @@ static class HeloTest
     internal static void Run(Theater th, Action<bool, string> check)
     {
         var w = OrbatBuild.Create(th, 1);
-        var hs = w.Sqns.Where(q => Air.Helo(q.Type)).ToList();
-        var old = World.FromJson(w.ToJson(), th); old.Sqns.RemoveAll(q => Air.Helo(q.Type)); old.Version = 4; OrbatBuild.Upgrade(old);
-        check(hs.Count >= 5 && old.Sqns.Count(q => Air.Helo(q.Type)) == hs.Count && th.Payloads["AH-64D_BLK_II"].Count > 0,
+        var hs = w.Sqns.Where(q => Airframe.Helo(q.Type)).ToList();
+        var old = World.FromJson(w.ToJson(), th); old.Sqns.RemoveAll(q => Airframe.Helo(q.Type)); old.Version = 4; OrbatBuild.Upgrade(old);
+        check(hs.Count >= 5 && old.Sqns.Count(q => Airframe.Helo(q.Type)) == hs.Count && th.Payloads["AH-64D_BLK_II"].Count > 0,
             $"helicopter squadrons: {string.Join(", ", hs.Select(q => q.Type).Distinct())}; old save retrofitted");
         List<Flight> hc = []; int over = 0; var seen = new HashSet<int>();
         foreach (var seed in new[] { 1, 2, 3 })
         {
             var x = seed == 1 ? w : OrbatBuild.Create(th, seed);
-            for (int h = 0; h < 16; h++) { Sim.Advance(x, x.Time.AddMinutes(30)); over += SelfTest.Over(x, seen, f => Air.Helo(f.Type) && f.Task == "CAS"); }
-            hc = x.Flights.Where(f => Air.Helo(f.Type) && f.Task == "CAS" && f.Route.Any(r => r.Kind == "orbit")).ToList();
+            for (int h = 0; h < 16; h++) { Sim.Advance(x, x.Time.AddMinutes(30)); over += SelfTest.Over(x, seen, f => Airframe.Helo(f.Type) && f.Task == "CAS"); }
+            hc = x.Flights.Where(f => Airframe.Helo(f.Type) && f.Task == "CAS" && f.Route.Any(r => r.Kind == "orbit")).ToList();
             w = x;
             if (hc.Count > 0) break;
         }
@@ -48,7 +48,7 @@ static class HeloTest
         var cf = c.Flights.FirstOrDefault(f => f.Task == "CSAR" && f.Target == dn.Id);
         Sim.Advance(c, c.Time.AddHours(3));
         var pn = dq.Pilots[0];
-        check(cf != null && Air.Helo(cf.Type) && (pn.Status == "active" && cf.Result.Contains("rescued") || cf.Alive < cf.N),
+        check(cf != null && Airframe.Helo(cf.Type) && (pn.Status == "active" && cf.Result.Contains("rescued") || cf.Alive < cf.N),
             $"CSAR task: {cf?.Callsign} ({cf?.Type}) to {pn.Name} at {en.Name} - {pn.Status}, {cf?.Result}");
     }
 

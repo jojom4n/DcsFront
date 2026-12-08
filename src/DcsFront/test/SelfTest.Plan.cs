@@ -39,9 +39,9 @@ static class PlanTest
         bc.Prio["DEAD"] = 0; bc.Prio["CAS"] = 2; bc.Focus = 0;
         int ids0 = pw.Pkgs.Count == 0 ? 0 : pw.Pkgs.Max(x => x.Id);
         Sim.Advance(pw, pw.Time.AddHours(8)); Sim.Advance(basew, basew.Time.AddHours(8));
-        double Near0(World x) { var l = x.Pkgs.Where(k => k.Side == Side.Blue && Air.Attack.Contains(k.Task) && k.Id > ids0 && k.Name.Contains("Package")).Select(k => x.Flights.Where(f => f.Pkg == k.Id).Select(f => f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit")).FirstOrDefault(r => r != null)).Where(r => r != null).ToList();
+        double Near0(World x) { var l = x.Pkgs.Where(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task) && k.Id > ids0 && k.Name.Contains("Package")).Select(k => x.Flights.Where(f => f.Pkg == k.Id).Select(f => f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit")).FirstOrDefault(r => r != null)).Where(r => r != null).ToList();
             return Sim.Front(x, x.Axes[0]) is var (rf, bf) && l.Count > 0 ? l.Average(r => Geo.Dist(x.Nodes[bf].X, x.Nodes[bf].Z, r!.X, r.Z) < 60000 ? 1.0 : 0) : 0; }   // share inside the effort circle (Weight: 60 km)
-        double Share(World x, string t) => (double)x.Pkgs.Count(k => k.Side == Side.Blue && k.Task == t) / Math.Max(1, x.Pkgs.Count(k => k.Side == Side.Blue && Air.Attack.Contains(k.Task)));
+        double Share(World x, string t) => (double)x.Pkgs.Count(k => k.Side == Side.Blue && k.Task == t) / Math.Max(1, x.Pkgs.Count(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task)));
         int deadN = pw.Pkgs.Count(k => k.Side == Side.Blue && k.Task == "DEAD" && k.Id > ids0);
         double casN = Share(pw, "CAS"), casB = Share(basew, "CAS");
         check(deadN == 0 && casN >= casB && Near0(pw) >= Near0(basew), $"priorities: DEAD off -> {deadN} DEAD packages, CAS up -> {casN:P0} of the attacks CAS (without {casB:P0}), effort {pw.Axes[0].Name}: {Near0(pw):P0} of the targets within 60 km of the front (without {Near0(basew):P0})");

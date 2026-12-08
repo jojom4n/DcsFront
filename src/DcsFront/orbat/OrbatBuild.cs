@@ -334,7 +334,7 @@ static class OrbatBuild
 
     /// Place for a squadron with no given one (added at the start): at an own squadron of the same type with a shared role, otherwise the place with the fewest squadrons.
     static Obj Home(World w, Side s, string type, string roles) =>
-        w.Sqns.Where(q => q.Side == s && Air.Helo(q.Type) == Air.Helo(type) && q.Roles.Intersect(roles.Split(',')).Any())
+        w.Sqns.Where(q => q.Side == s && Airframe.Helo(q.Type) == Airframe.Helo(type) && q.Roles.Intersect(roles.Split(',')).Any())
             .Select(q => w.Objs.FirstOrDefault(o => o.Id == q.Base)).FirstOrDefault(o => o is { BaseId: > 0 } && o.Side == s)
         ?? w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0).MinBy(o => w.Sqns.Count(q => q.Base == o.Id))!;
 

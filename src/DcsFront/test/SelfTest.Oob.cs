@@ -11,7 +11,7 @@ static class OobTest
     internal static void Run(Theater th, Action<bool, string> check)
     {
         var set = Scenario.Get("caucasus");
-        int sw = Array.FindIndex(set.Sqns, q => q.S == Side.Blue && Air.Flyable(q.Type) && !Air.Helo(q.Type) && q.Roles.Contains("CAP")), rm = Array.FindIndex(set.Sqns, q => q.S == Side.Red && q.Roles.Contains("CAP"));
+        int sw = Array.FindIndex(set.Sqns, q => q.S == Side.Blue && Airframe.Flyable(q.Type) && !Airframe.Helo(q.Type) && q.Roles.Contains("CAP")), rm = Array.FindIndex(set.Sqns, q => q.S == Side.Red && q.Roles.Contains("CAP"));
         var js = new System.Text.Json.Nodes.JsonArray();
         for (int i = 0; i < set.Sqns.Length; i++)
             if (i != rm) js.Add(new System.Text.Json.Nodes.JsonObject { ["Side"] = set.Sqns[i].S.ToString(), ["Type"] = i == sw ? "AV8BNA" : set.Sqns[i].Type, ["Name"] = set.Sqns[i].Name, ["N"] = set.Sqns[i].N, ["I"] = i });

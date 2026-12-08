@@ -46,8 +46,8 @@ static class Miz
     static readonly string[] AwacsCs = ["Overlord", "Magic", "Wizard", "Focus", "Darkstar"], TankerCs = ["Texaco", "Arco", "Shell"];
     static readonly HashSet<string> Warehouse = [".Ammunition depot", "Warehouse", "Tank", "Tank 2", "Tank 3"];
     static readonly int[] PlaneSpots = [68, 72, 100, 104], HeloSpots = [40, 104];      // Term_Type: shelter, aircraft, open; helicopter, open
-    static string Cat(string type) => Air.Helo(type) ? "helicopter" : "plane";
-    static double Above(string type) => Air.Helo(type) ? 100 : 500;          // appearing in the air: above the terrain
+    static string Cat(string type) => Airframe.Helo(type) ? "helicopter" : "plane";
+    static double Above(string type) => Airframe.Helo(type) ? 100 : 500;          // appearing in the air: above the terrain
 
     internal sealed class Ctx(World w, Flight f, DateTime t0)
     {
@@ -197,7 +197,7 @@ static class Miz
         w.Mission = token; w.MissionStart = t0; w.MissionLive = false; w.MissionFile = path; w.Speed = 0;
         w.DcsNotes.Clear(); w.Debrief.Clear(); w.Sorties.Clear();
         foreach (var pf in w.Flights.Where(x => mine.Any(m => m.Pkg == x.Pkg)))   // debrief: state of the targets of the player packages beforehand
-            w.DcsNotes.Add($"tgt:F{pf.Id}={(Air.TgtState(w, pf) ?? -1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
+            w.DcsNotes.Add($"tgt:F{pf.Id}={(Loadout.TgtState(w, pf) ?? -1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
         foreach (var c in mine.Concat(ai)) for (int n = 1; n <= c.Pilots.Count; n++) w.DcsNotes.Add($"pilot:F{c.Id}-{n}={c.Pilots[n - 1]}");
         foreach (var pg in pages.Where(pg => pg.Start == "air start")) for (int n = 1; n <= pg.F.Alive; n++) w.DcsNotes.Add($"takeoff:F{pg.F.Id}-{n}");
         if (w.Mp) Cmd("load.miz", path);                                  // multiplayer: the hook loads the mission onto the running server
@@ -349,10 +349,10 @@ static class Miz
         var spots = new List<(double X, double Z, int Num, int Type)>();
         if (start is "cold" or "hot" && b.Id > 0)                         // carrier: DCS puts it on the deck
         {
-            var all = w.Th.Parking.GetValueOrDefault(b.Id)?.Where(p => (Air.Helo(f.Type) ? HeloSpots : PlaneSpots).Contains(p.Type)).ToList() ?? [];
+            var all = w.Th.Parking.GetValueOrDefault(b.Id)?.Where(p => (Airframe.Helo(f.Type) ? HeloSpots : PlaneSpots).Contains(p.Type)).ToList() ?? [];
             if (all.Count >= f.Alive) { var s0 = all.MinBy(p => p.Num); spots = all.OrderBy(p => Geo.Dist(p.X, p.Z, s0.X, s0.Z)).Take(f.Alive).ToList(); }
         }
-        double spd = Air.PerfOf(f.Type).Spd, hdg, alt;
+        double spd = Airframe.PerfOf(f.Type).Spd, hdg, alt;
         P lead;
         List<Wp> rest;
         var pts = new List<object?>();
@@ -403,7 +403,7 @@ static class Miz
         if (rest.Count == 0) return;
         var pos = Air.PosAt(c, sp);
         var at = new P(pos.X, pos.Z);
-        double alt = Math.Max(pos.Alt, w.Th.Peak(pos.X, pos.Z, 2000) + Above(c.Type)), spd = Air.PerfOf(c.Type).Spd, hdg = Geo.Brg(at, new P(rest[0].X, rest[0].Z));
+        double alt = Math.Max(pos.Alt, w.Th.Peak(pos.X, pos.Z, 2000) + Above(c.Type)), spd = Airframe.PerfOf(c.Type).Spd, hdg = Geo.Brg(at, new P(rest[0].X, rest[0].Z));
         var units = new List<object?>();
         for (int n = 1; n <= c.Alive; n++) units.Add(AirUnit(x, c, n, Wing(at, hdg, n), alt, hdg, spd, PilotSkill(x, c, n)));
         var first = EnRoute(x, c, (int)((Dictionary<string, object?>)units[0]!)["unitId"]!);
@@ -428,7 +428,7 @@ static class Miz
     /// AWACS/tanker early, helicopters late (low, only visible close by), all others in the middle.
     static double Bubble(Ctx x, Flight c) =>
         x.Mine.Any(m => m.Pkg == c.Pkg) || c.Side == x.F.Side && c.Task is "AWACS" or "Tanker" || c.Side != x.F.Side && c.Task is "CAP" or "Sweep" or "Escort" ? AirR
-        : Air.Helo(c.Type) ? HeloR : MidR;
+        : Airframe.Helo(c.Type) ? HeloR : MidR;
 
     static List<Dictionary<string, object?>> EnRoute(Ctx x, Flight c, int lead)
     {
@@ -444,7 +444,7 @@ static class Miz
             case "AWACS": return [Tk("AWACS", D()), Opt(0, 4)];
             case "Tanker": return [Tk("Tanker", D()), Beacon(c, lead), Opt(0, 4)];
             case "Escort":
-                var core = x.W.Flights.FirstOrDefault(o => o.Pkg == c.Pkg && Air.Attack.Contains(o.Task) && x.Gids.ContainsKey($"F{o.Id}"));
+                var core = x.W.Flights.FirstOrDefault(o => o.Pkg == c.Pkg && Loadout.Attack.Contains(o.Task) && x.Gids.ContainsKey($"F{o.Id}"));
                 return core != null ? [Escort(x.Gids[$"F{core.Id}"])] : [Engage("CAP", 60000, "Air")];
             default: return [];
         }
@@ -455,7 +455,7 @@ static class Miz
     {
         yield return Opt(1, 2);
         yield return Opt(6, true);
-        if (Air.Attack.Contains(c.Task) || c.Task == "SEAD") { yield return Opt(0, 2); yield return Opt(14, true); yield return Opt(15, true); }
+        if (Loadout.Attack.Contains(c.Task) || c.Task == "SEAD") { yield return Opt(0, 2); yield return Opt(14, true); yield return Opt(15, true); }
         if (c.Task is "CAP" or "Sweep" or "Escort") yield return Opt(17, true);
         if (c.Task == "Jammer") { yield return Opt(13, 3); yield return Opt(0, 3); }   // jammer: ECM always on, self-protection only
     }
@@ -464,7 +464,7 @@ static class Miz
     /// Attack task from the IP: group directly in the mission, airfield = runway, otherwise bomb drop on the target point.
     static Dictionary<string, object?>? Attack(Ctx x, Flight c)
     {
-        if (!Air.Attack.Contains(c.Task) || c.Task == "CAS" || c.Route.FirstOrDefault(r => r.Kind == "target") is not { } tgt) return null;
+        if (!Loadout.Attack.Contains(c.Task) || c.Task == "CAS" || c.Route.FirstOrDefault(r => r.Kind == "target") is not { } tgt) return null;
         if (c.TargetKind == "obj" && x.W.Objs.FirstOrDefault(o => o.Id == c.Target) is { } po && Scenario.Parts.ContainsKey(po.Kind) && !(po.Kind == OK.Airbase && po.BaseId <= 0))
         {
             int pi = c.Part >= 0 ? c.Part : Air.AutoPart(x.W, po);                 // target point: runway or the buildings of the part
@@ -530,7 +530,7 @@ static class Miz
     public static List<Chan> Comm(World w, Flight f, int radio)
     {
         var home = Home(w, f);
-        var core = w.Flights.FirstOrDefault(o => o.Pkg == f.Pkg && Air.Attack.Contains(o.Task)) ?? f;
+        var core = w.Flights.FirstOrDefault(o => o.Pkg == f.Pkg && Loadout.Attack.Contains(o.Task)) ?? f;
         var ch = new List<Chan> { new(f.Freq, "Flight", false), new(core.Freq, "Package", false), new(251.0, "AWACS", false), new(270.0, "Texaco", false), new(271.0, "Shell", false) };
         if (JtacOf(w, f) is { } jt) ch.Add(new(JtacF, "JTAC " + jt.Cs, false));
         ch.AddRange(w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side).OrderBy(o => o.BaseId == home.Id ? -1 : Geo.Dist(o.X, o.Z, home.X, home.Z))
@@ -661,7 +661,7 @@ static class Miz
         // WYPT: WP 0 = start/climb (aircraft is there), editor limit 59; all points on route 1, ETA in Zulu
         var wps = x.Wps.Skip(1).Take(59).ToList();
         if (x.Wps.Count - 1 > 59) x.Notes.Add("DTC: more than 59 waypoints – only the first 59 in the cartridge");
-        double spd = Air.PerfOf(f.Type).Spd * 3.6;                      // km/h, DTC unit
+        double spd = Airframe.PerfOf(f.Type).Spd * 3.6;                      // km/h, DTC unit
         var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
         var lw = f.Route.LastOrDefault(r => r.Kind == "land");
         var pts = new JsonArray(); var route = new JsonObject();
@@ -795,7 +795,7 @@ static class Miz
     {
         var (w, f) = (x.W, x.F);
         int off = DtcOff(x);
-        double spd = Air.PerfOf(f.Type).Spd * 3.6;
+        double spd = Airframe.PerfOf(f.Type).Spd * 3.6;
         var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
         // NAV_PTS: WP 0 = start, editor limit 20 route points (auto-sequence); TOS in Zulu, speed inline
         var wps = x.Wps.Skip(1).Take(20).ToList();
@@ -908,7 +908,7 @@ static class Miz
     static string DtcTomcat(Ctx x, string name)
     {
         var (w, f) = (x.W, x.F);
-        double spd = Air.PerfOf(f.Type).Spd * 3.6;
+        double spd = Airframe.PerfOf(f.Type).Spd * 3.6;
         JsonObject Waypoint(string nm, double px, double pz)
         {
             var (lat, lon) = Geo.ToLL(px, pz);
@@ -1301,7 +1301,7 @@ static class Miz
         int k = 0;
         foreach (var q in w.Sqns.Where(q => q.Base == ab.Id && q.Ac > 0))
             for (int i = 0; i < Math.Min(q.Ac, 4) && k < spots.Count; i++, k++)
-                x.Add(q.Side, q.Country, "static", Static(x, $"Q{q.Id}-{i + 1}", q.Type, Air.Helo(q.Type) ? "Helicopters" : "Planes", new P(spots[k].X, spots[k].Z), 0, false, q.Side != w.Player));
+                x.Add(q.Side, q.Country, "static", Static(x, $"Q{q.Id}-{i + 1}", q.Type, Airframe.Helo(q.Type) ? "Helicopters" : "Planes", new P(spots[k].X, spots[k].Z), 0, false, q.Side != w.Player));
     }
 
     static Dictionary<string, object?> Vehicles(Ctx x, int gid, string name, List<(string T, string N, P P, double H)> veh, List<P> path, string skill, bool hidden, double spd = 6, bool sam = false, List<object?>? extra = null)
@@ -1449,14 +1449,14 @@ static class Miz
             if (known)
             {
                 foreach (var (c, n) in pyl) if (map!.TryGetValue(c, out var m)) amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + n * m.N; else known = false;
-                var stock = Air.Stores(w, o!);
+                var stock = Loadout.Stores(w, o!);
                 int ac = w.Sqns.Where(q => q.Base == o!.Id).Sum(q => q.Ac);
                 var seen = new HashSet<string>();
                 foreach (var q in w.Sqns.Where(q => q.Base == o!.Id))
                     foreach (var (_, c) in w.Th.Payloads.GetValueOrDefault(q.Type)?.SelectMany(p => p.Pylons) ?? [])
                         if (map!.TryGetValue(c, out var m) && seen.Add(m.Ws))      // ponytail: class stock counts for every weapon of the class (AIM-120 and AIM-7 each full), feedback comes via start/landing
                         {
-                            if (Air.Need(Theater.Wpn(c).Name).Keys.FirstOrDefault() is { } k) amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + (int)(start[$"{k}@{m.Ws}"] = Math.Max(0, stock.GetValueOrDefault(k)));
+                            if (Loadout.Need(Theater.Wpn(c).Name).Keys.FirstOrDefault() is { } k) amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + (int)(start[$"{k}@{m.Ws}"] = Math.Max(0, stock.GetValueOrDefault(k)));
                             else amt[m.Ws] = amt.GetValueOrDefault(m.Ws) + 2 * ac;      // tanks/pods: 2 per aircraft
                         }
             }
@@ -1559,7 +1559,7 @@ options =
         var (w, f) = (x.W, x.F);
         var pkg = w.Pkgs.FirstOrDefault(p => p.Id == f.Pkg);
         var mates = w.Flights.Where(o => o.Pkg == f.Pkg && o != f).ToList();
-        var core = mates.Append(f).FirstOrDefault(o => Air.Attack.Contains(o.Task)) ?? f;
+        var core = mates.Append(f).FirstOrDefault(o => Loadout.Attack.Contains(o.Task)) ?? f;
         var b = new List<string> { $"{w.Name} campaign, {x.T0:dd.MM.yyyy HH:mm}", "", "SITUATION" };
         foreach (var ax in w.Axes)
             b.Add(Sim.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
@@ -1569,7 +1569,7 @@ options =
         foreach (var m in x.Mine) { b.Add((x.Mine.Count > 1 ? m.Callsign + ": " : "") + (w.Pkgs.FirstOrDefault(p => p.Id == m.Pkg)?.Name ?? m.Task)); b.Add(m.Why); }
 
         var wx = w.Wx;
-        var threats = Air.Threats(w, f.Side, 3000).Where(t => x.Wps.Zip(x.Wps.Skip(1)).Any(s => Geo.SegDist(new P(t.X, t.Z), new P(s.First.X, s.First.Z), new P(s.Second.X, s.Second.Z)) < t.R + 10000)).Select(t => t.Name).Distinct().ToList();
+        var threats = ThreatModel.Threats(w, f.Side, 3000).Where(t => x.Wps.Zip(x.Wps.Skip(1)).Any(s => Geo.SegDist(new P(t.X, t.Z), new P(s.First.X, s.First.Z), new P(s.Second.X, s.Second.Z)) < t.R + 10000)).Select(t => t.Name).Distinct().ToList();
         var awacs = x.Ai.Where(o => o.Side == f.Side && o.Task == "AWACS").Select(o => $"{o.Callsign} {o.Freq:0.0}");
         var tankers = x.Ai.Where(o => o.Side == f.Side && o.Task == "Tanker").Select(o => $"{o.Callsign} {o.Freq:0.0} TACAN {o.Tacan}X").Distinct();
         var c = new List<string>
@@ -1777,7 +1777,7 @@ options =
             if (n.Key == n.Id) g.DrawString(n.Name, small, Brushes.Black, p.X + 4, p.Y - 7);
         }
         using var red = new Pen(Color.FromArgb(220, 190, 0, 0), 2) { DashStyle = DashStyle.Dash };
-        foreach (var t in Air.Threats(x.W, x.F.Side, 3000))
+        foreach (var t in ThreatModel.Threats(x.W, x.F.Side, 3000))
         {
             var c = S(t.X, t.Z); float r = (float)(t.R * s);
             g.DrawEllipse(red, c.X - r, c.Y - r, 2 * r, 2 * r);

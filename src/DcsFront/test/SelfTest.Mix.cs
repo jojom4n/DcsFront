@@ -15,7 +15,7 @@ static class MixTest
         for (int h = 0; h < 72; h++)
         {
             Sim.Advance(w, w.Time.AddHours(1));
-            foreach (var p in w.Pkgs.Where(p => !seen.ContainsKey(p.Id) && Air.Attack.Contains(p.Task)))
+            foreach (var p in w.Pkgs.Where(p => !seen.ContainsKey(p.Id) && Loadout.Attack.Contains(p.Task)))
                 seen[p.Id] = p.TargetKind == "obj" && w.Objs.FirstOrDefault(o => o.Id == p.Target) is { } o ? o.Kind.ToString() : p.Task;
         }
         var mix = seen.Values.GroupBy(v => v).ToDictionary(g => g.Key, g => g.Count());

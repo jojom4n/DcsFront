@@ -475,7 +475,7 @@ static class Sim
             }
             if (o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles < Scenario.Sams[o.Sys].Missiles && w.Time.Hour % 6 == 0) o.Missiles = Scenario.Sams[o.Sys].Missiles;
             if (o.Kind == OK.Airbase && o.Arms != null && o.Stock > 40 && o.P("Ammo dump") > 0.3)   // weapons from the airfield's own material: ~3 % of the establishment per hour, 0.2 t per piece
-                foreach (var (c, full) in Air.Full(w, o))
+                foreach (var (c, full) in Loadout.Full(w, o))
                     if (o.Arms.GetValueOrDefault(c) < full)
                     {
                         int add = Math.Max(1, full * 3 / 100);

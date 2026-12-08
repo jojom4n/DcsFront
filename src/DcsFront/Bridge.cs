@@ -354,9 +354,9 @@ static class Bridge
     /// Helicopter landing in the field (true): own shot-down pilot within 500 m and cabin aboard → rescued.
     static bool Field(World w, string unit, double x, double z)
     {
-        if (Name.Match(unit) is not { Success: true } m || m.Groups[1].Value != "F" || w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[2].Value)) is not { } f || !Air.Helo(f.Type)) return false;
+        if (Name.Match(unit) is not { Success: true } m || m.Groups[1].Value != "F" || w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[2].Value)) is not { } f || !Airframe.Helo(f.Type)) return false;
         Deb(w, $"{f.Callsign} aircraft {m.Groups[3].Value} lands off-field");
-        if (!Air.Cabin(f.Type) || w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, x, z)) is not { } d || Geo.Dist(d.X, d.Z, x, z) > 500) return true;
+        if (!Airframe.Cabin(f.Type) || w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, x, z)) is not { } d || Geo.Dist(d.X, d.Z, x, z) > 500) return true;
         var name = Air.PilotOf(w, d).Name;
         f.Result += $" {name} picked up.";
         Air.Saved(w, d, $"CSAR: {f.Callsign} ({f.Type}) lands next to {name} and picks him up.");
@@ -380,7 +380,7 @@ static class Bridge
     {
         int Fid(string s) => int.TryParse(s.Split(':')[1].Split('-')[0][1..], out var i) ? i : -1;
         string? tn = f.TargetKind == "obj" ? w.Objs.FirstOrDefault(o => o.Id == f.Target)?.Name : f.TargetKind == "unit" ? w.Units.FirstOrDefault(u => u.Id == f.Target)?.Name : f.TargetKind == "convoy" ? Air.TargetName(w, "convoy", f.Target) : null;
-        double t1 = Air.TgtState(w, f) ?? (f.TargetKind == "convoy" ? 0 : -1), dmg = t0 >= 0 && t1 >= 0 ? t0 - t1 : 0;
+        double t1 = Loadout.TgtState(w, f) ?? (f.TargetKind == "convoy" ? 0 : -1), dmg = t0 >= 0 && t1 >= 0 ? t0 - t1 : 0;
         int lost = w.DcsNotes.Count(s => s.StartsWith($"dead:F{f.Id}-")), air = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:F")), gnd = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:")) - air;
         int pk = w.DcsNotes.Count(s => s.StartsWith("dead:F") && w.Flights.FirstOrDefault(x => x.Id == Fid(s))?.Pkg == f.Pkg) - lost;   // losses of the other flights in the package
         string Tg() => $"{tn}: {t0:P0} → {t1:P0}{(gnd > 0 ? $", {gnd} ground kill(s)" : "")}";
@@ -450,7 +450,7 @@ static class Bridge
             foreach (var (k, v) in s) if (l.TryGetValue(k.Split('@')[^1], out var n)) gone[k.Split('@')[0]] = gone.GetValueOrDefault(k.Split('@')[0]) + Math.Max(0, v - n);
             double fuel = Math.Max(0, gone.GetValueOrDefault("fuel") - u.GetValueOrDefault("fuel"));
             int arms = 0;
-            foreach (var (c, g) in gone) if (c != "fuel" && (int)Math.Round(g - u.GetValueOrDefault(c)) is > 0 and var x) { var st = Air.Stores(w, o); st[c] = Math.Max(0, st.GetValueOrDefault(c) - x); arms += x; }
+            foreach (var (c, g) in gone) if (c != "fuel" && (int)Math.Round(g - u.GetValueOrDefault(c)) is > 0 and var x) { var st = Loadout.Stores(w, o); st[c] = Math.Max(0, st.GetValueOrDefault(c) - x); arms += x; }
             o.Fuel = Math.Max(0, o.Fuel - fuel);
             if (fuel >= 0.1 || arms > 0) w.Log(o.Side, "dcs", $"{o.Name}: DCS used more than planned – {fuel:0.#} t fuel, {arms} weapons taken from stock.", o.X, o.Z);
         }

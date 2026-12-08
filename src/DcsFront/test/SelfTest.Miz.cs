@@ -91,11 +91,11 @@ static class MizTest
         Dictionary<string, object?> Ap(Dictionary<string, (string Ws, int N)>? map) => (Dictionary<string, object?>)((Dictionary<int, object?>)Miz.Warehouses(m, dem, map)["airports"]!)[hid]!;
         var lim = Ap(fake);
         int Amt(string c) => ((List<object?>)lim["weapons"]!).Cast<Dictionary<string, object?>>().Where(e => string.Join(",", (List<object?>)e["wsType"]!) == fake[c].Item1).Sum(e => (int)e["initialAmount"]!);
-        var cc = pyl.Keys.FirstOrDefault(c => Air.Need(Theater.Wpn(c).Name).Count > 0);
-        var cls = cc == null ? null : Air.Need(Theater.Wpn(cc).Name).Keys.First();
+        var cc = pyl.Keys.FirstOrDefault(c => Loadout.Need(Theater.Wpn(c).Name).Count > 0);
+        var cls = cc == null ? null : Loadout.Need(Theater.Wpn(cc).Name).Keys.First();
         var miss = new Dictionary<string, (string Ws, int N)>(fake); miss.Remove(pyl.Keys.First());
         check(Lua.Num(Lua.Get(hw, "jet_fuel"), "InitFuel") == want && Lua.Get(hw, "unlimitedFuel") is false && lim["unlimitedMunitions"] is false && cc != null
-              && Amt(cc) == Math.Max(0, Air.Stores(m, ho).GetValueOrDefault(cls!)) + pyl[cc] && Ap(miss)["unlimitedMunitions"] is true && Ap(null)["unlimitedMunitions"] is true
+              && Amt(cc) == Math.Max(0, Loadout.Stores(m, ho).GetValueOrDefault(cls!)) + pyl[cc] && Ap(miss)["unlimitedMunitions"] is true && Ap(null)["unlimitedMunitions"] is true
               && (double)((Dictionary<string, object?>)lim["jet_fuel"]!)["InitFuel"]! == Math.Round(ho.Fuel + 12, 1),
             $"hardstand {ho.Name}: kerosene {want} t (stock + element), {Theater.Wpn(cc ?? "").Name} {(cc == null ? 0 : Amt(cc))} = {cls} stock + {(cc == null ? 0 : pyl[cc])} aboard; unknown station / without weapon list -> unlimited");
         if (pf.Type == "FA-18C_hornet")
@@ -220,7 +220,7 @@ static class MizTest
 
         // Single player aborts before takeoff: the flight stays planned and can be flown again right away
         // Warehouse reconciliation only sees weapon stock when the hook's weapon list is in the data folder (the hook writes it at DCS start): the self-test lays down its own and restores the folder afterwards
-        string wsh = Path.Combine(Program.Dir, "Weapons-wsType.txt"), wsv = File.Exists(wsh) ? File.ReadAllText(wsh) : null;
+        string wsh = Path.Combine(Program.Dir, "Weapons-wsType.txt"); string? wsv = File.Exists(wsh) ? File.ReadAllText(wsh) : null;
         File.WriteAllText(wsh, string.Join("\n", fake.Select(kv => $"{kv.Key};{kv.Value.Item1.Replace(",", ";")};{kv.Value.Item2}")));
         var ab = World.FromJson(snap, m.Th);
         var af = ab.Flights.Where(f => f.Side == ab.Player && f.Status == "planned" && Air.SqnOf(ab, f).Player && f.Takeoff > ab.Time.AddMinutes(30)).MinBy(f => f.Takeoff)!;
@@ -232,11 +232,11 @@ static class MizTest
             int at0 = (int)(ab.MissionStart - ab.MissionStart.Date).TotalSeconds;
             var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // warehouse reconciliation: DCS reports 5 t of kerosene and 3 weapons less than planned
             var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
-            double wf = wo.Fuel; int wa = Air.Stores(ab, wo).GetValueOrDefault(wc);
+            double wf = wo.Fuel; int wa = Loadout.Stores(ab, wo).GetValueOrDefault(wc);
             Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
             check(ab.Mission == "" && af.Status == "planned" && af.Player && !af.InDcs, $"abort before takeoff: {af.Callsign} stays planned ({af.Status})");
-            check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Air.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
-                $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Air.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
+            check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Loadout.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
+                $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Loadout.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
         }
         finally { if (wsv == null) File.Delete(wsh); else File.WriteAllText(wsh, wsv); }
 
@@ -263,7 +263,7 @@ static class MizTest
 
         // Multiplayer: seats as client per the crew, AI on the rest, no Player seat
         var mp = World.FromJson(snap, m.Th); var mf = mp.Flights.First(f => f.Id == pf.Id);
-        check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => Air.Stars(mp, p) is >= 1 and <= 4), $"difficulty: {mp.Pkgs.Count} packages -> {string.Join(", ", mp.Pkgs.Select(p => Air.Stars(mp, p)))} stars");
+        check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => ThreatModel.Stars(mp, p) is >= 1 and <= 4), $"difficulty: {mp.Pkgs.Count} packages -> {string.Join(", ", mp.Pkgs.Select(p => ThreatModel.Stars(mp, p)))} stars");
         mp.Mp = true; mf.N = mf.Alive = 2; mf.Crew = "KP";
         var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // second flight taking off later
         if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Air.Retime(mf2); }   // takes off 1 h later: seat only then

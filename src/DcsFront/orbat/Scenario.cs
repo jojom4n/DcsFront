@@ -456,7 +456,7 @@ static class Scenario
     {
         var s = (string?)x["Side"] == "Red" ? Side.Red : Side.Blue;
         var type = (string?)x["Type"] ?? "";
-        if (!Air.Perfs.TryGetValue(type, out var pf)) throw new ArgumentException($"Unknown aircraft {type}");
+        if (!Airframe.Perfs.TryGetValue(type, out var pf)) throw new ArgumentException($"Unknown aircraft {type}");
         int i = (int?)x["I"] ?? -1;
         (Side S, string Country, string Type, string Name, int Base, int N, string Roles) o = i >= 0 && i < set.Sqns.Length && set.Sqns[i].S == s ? set.Sqns[i]
             : (s, set.Sqns.Where(q => q.S == s).GroupBy(q => q.Country).MaxBy(g => g.Count())?.Key ?? (s == Side.Red ? "Russia" : "USA"), type, "", 0, 0, pf.Roles);

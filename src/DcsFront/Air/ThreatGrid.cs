@@ -16,13 +16,13 @@ internal sealed class ThreatGrid
     public readonly double X0, Z0;
     public readonly int GW, GH;
     public readonly double[] Alts;
-    readonly List<Air.Threat> th;
+    readonly List<Threat> th;
     public readonly double[][] C;
     public readonly bool Mtr;          // row 0 = terrain profile: cost per cell on the local MTR height (crest + 300 m)
     readonly double[][][]? Rdg;        // [threat][bearing][ring]: highest crest between site and this ring (masking, height-independent)
     readonly double[] HS;              // [threat]: terrain height under the site, the near term of its radar horizon
 
-    public ThreatGrid(P a, P b, List<Air.Threat> th, IEnumerable<double> alts, Theater? ter = null)
+    public ThreatGrid(P a, P b, List<Threat> th, IEnumerable<double> alts, Theater? ter = null)
     {
         this.th = th;
         Alts = alts.OrderBy(x => x).Distinct().ToArray();

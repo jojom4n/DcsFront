@@ -43,7 +43,7 @@ static class TerrainData
         }
         // Parking spots and exact airfield positions: from our own Airfields-<map>.txt data file, if one exists.
         ReadAirfields(t, AirfieldFile(map));
-        foreach (var ty in Air.Perfs.Keys) t.Payloads[ty] = LoadPayloads(t, ty);
+        foreach (var ty in Airframe.Perfs.Keys) t.Payloads[ty] = LoadPayloads(t, ty);
         var radio = Path.Combine(terr, "Radio.lua");   // ground frequencies as in DCS: UHF, otherwise VHF (Gulf)
         if (File.Exists(radio))
             foreach (var block in File.ReadAllText(radio).Split("radioId").Skip(1))

@@ -31,10 +31,10 @@ static class SwapTest
                 $"switch pattern: {f.Callsign} {f.Task} {old} -> F-16C from {b.Name}, TOT {tot:HH:mm} stays, {load} -> {f.Load}; flyable: {fly.Count} patterns");
             var t = w.Flights.First(x => x.Type == "F-14B" && x.Status == "planned");
             var (tr, tl) = (t.Route, t.Load);
-            Air.Retype(w, t, "F-14A-135-GR");
-            bool bad = false; try { Air.Retype(w, t, "F-16C_50"); } catch (ArgumentException) { bad = true; }
-            check(t.Type == "F-14A-135-GR" && t.Route == tr && t.Load != "" && bad && Air.Variants(th, "Su-25T").Contains("Su-25") && Air.Variants(th, "F-14B").Length == 5,
-                $"variant: {t.Callsign} F-14B -> F-14A, route stays, {tl} -> {t.Load}; F-16C refused; variants: {string.Join(", ", new[] { "F-14B", "A-10C_2", "Su-25T", "MiG-29S", "Su-27" }.Select(x => string.Join("/", Air.Variants(th, x))))}");
+            Airframe.Retype(w, t, "F-14A-135-GR");
+            bool bad = false; try { Airframe.Retype(w, t, "F-16C_50"); } catch (ArgumentException) { bad = true; }
+            check(t.Type == "F-14A-135-GR" && t.Route == tr && t.Load != "" && bad && Airframe.Variants(th, "Su-25T").Contains("Su-25") && Airframe.Variants(th, "F-14B").Length == 5,
+                $"variant: {t.Callsign} F-14B -> F-14A, route stays, {tl} -> {t.Load}; F-16C refused; variants: {string.Join(", ", new[] { "F-14B", "A-10C_2", "Su-25T", "MiG-29S", "Su-27" }.Select(x => string.Join("/", Airframe.Variants(th, x))))}");
             var (ai, g) = (w.Flights.First(x => x.Side == Side.Blue && x.Status == "planned" && !x.Player && x.Sqn != q.Id && x != t), w.Flights.Last(x => x.Side == Side.Blue && x.Status == "planned" && !x.Player && x.Sqn != q.Id && x != t));
             Air.Swap(w, ai, q.Id);
         q.Ac = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned").Sum(x => x.N);   // squadron fully booked
