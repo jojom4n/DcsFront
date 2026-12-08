@@ -25,12 +25,12 @@ static class MizTest
         m.Wrecks.Add(new Wreck { Type = "T-72B", X = r1.X, Z = r1.Z, T = m.Time, Side = Side.Red });
         Sim.Report(m);
         var one = m.Th.Stations(pf.Type).First(s => s.Value.Count > 1);          // own stores + equipment as in the plan
-        pf.Pyl = Miz.Pylons(m, pf).ToDictionary(p => p.Num, p => p.Clsid); pf.Pyl[one.Key] = one.Value[^1];
+        pf.Pyl = MissionAir.Pylons(m, pf).ToDictionary(p => p.Num, p => p.Clsid); pf.Pyl[one.Key] = one.Value[^1];
         pf.Load = Theater.LoadName(pf.Pyl.Values);
         m.Kits[pf.Type] = new Kit { Chaff = 33, Flare = 27, Gun = 50, Comm = { ["1-7"] = new Ch { F = 255.5, N = "TEST" } }, Cmds = { ["MAN_1"] = [2, 3, 0.5, 1] } };
         var snap = m.ToJson();                                                   // for the multiplayer run below
         var sw = Stopwatch.StartNew();
-        Miz.Fly(m, dir);
+        Mission.Fly(m, dir);
         var miz = Directory.GetFiles(dir, "*.miz");
         check(miz.Length == 1 && Path.GetFileName(miz[0]) != "alt.miz", $"mission written in {sw.ElapsedMilliseconds} ms, old one deleted: {Path.GetFileName(miz.FirstOrDefault())}");
         var x = Path.Combine(dir, "x");
@@ -65,7 +65,7 @@ static class MizTest
         check(sams.Count > 0 && sams.All(e => Lua.Num(e, "iads") > 0) && sams.Any(e => Lua.Arr<object>(Lua.Get(e, "net")).Any()),
             $"IADS: {sams.Count} SAM sites with range, network e.g. {string.Join(",", sams.Select(e => Lua.Arr<object>(Lua.Get(e, "net"))).FirstOrDefault(l => l.Any()) ?? [])}");
         var t5 = new Flight { Takeoff = DateTime.Today.AddMinutes(5), Status = "planned" };
-        check(Miz.Fit(t5, "cold", DateTime.Today) == "runway" && Miz.Fit(t5, "hot", DateTime.Today.AddMinutes(-6)) == "hot", "start type: takeoff in 5 min -> runway instead of cold, with 11 min it stays hot");
+        check(Mission.Fit(t5, "cold", DateTime.Today) == "runway" && Mission.Fit(t5, "hot", DateTime.Today.AddMinutes(-6)) == "hot", "start type: takeoff in 5 min -> runway instead of cold, with 11 min it stays hot");
         var line = Sim.Line(m);
         check(line.Count(p => p.Side == Side.Red) > 5 && line.Count(p => p.Side == Side.Blue) > 5 && spawn.Any(e => Key(e).StartsWith('L')),
             $"security line: {line.Count} strongpoints at the front, {spawn.Count(e => Key(e).StartsWith('L'))} of them in the mission");
@@ -86,9 +86,9 @@ static class MizTest
         var ho = m.Base(hid)!;
         double want = Math.Round(ho.Fuel + Lua.Tabs(Lua.Get(pg, "units")).Sum(u => Lua.Num(Lua.Get(u, "payload"), "fuel")) / 1000, 1);
         var fake = m.Th.Payloads.Values.SelectMany(l => l).SelectMany(p => p.Pylons).Select(p => p.Clsid).Distinct().Select((c, i) => (c, i)).ToDictionary(t => t.c, t => ($"4,4,7,{t.i}", 1));
-        var pyl = Miz.Pylons(m, pf).GroupBy(p => p.Clsid).ToDictionary(g => g.Key, g => g.Count() * pf.Alive);
+        var pyl = MissionAir.Pylons(m, pf).GroupBy(p => p.Clsid).ToDictionary(g => g.Key, g => g.Count() * pf.Alive);
         var dem = new Dictionary<int, (Dictionary<string, int> Pyl, double Fuel)> { [hid] = (pyl, 12000) };
-        Dictionary<string, object?> Ap(Dictionary<string, (string Ws, int N)>? map) => (Dictionary<string, object?>)((Dictionary<int, object?>)Miz.Warehouses(m, dem, map)["airports"]!)[hid]!;
+        Dictionary<string, object?> Ap(Dictionary<string, (string Ws, int N)>? map) => (Dictionary<string, object?>)((Dictionary<int, object?>)MissionEnv.Warehouses(m, dem, map)["airports"]!)[hid]!;
         var lim = Ap(fake);
         int Amt(string c) => ((List<object?>)lim["weapons"]!).Cast<Dictionary<string, object?>>().Where(e => string.Join(",", (List<object?>)e["wsType"]!) == fake[c].Item1).Sum(e => (int)e["initialAmount"]!);
         var cc = pyl.Keys.FirstOrDefault(c => Loadout.Need(Theater.Wpn(c).Name).Count > 0);
@@ -143,17 +143,17 @@ static class MizTest
         Bridge.Feed(m, lines);
         check(spawned && (unit == null || !unit.InDcs) && (site?.InDcs ?? true), "bubble: SPAWN hands over to DCS, OUT back to the campaign");
         // Live commands: the first tick lays down a command for the hook (ping + new), receipt CMD = hook present
-        Miz.CmdDir = Path.Combine(dir, "cmd");
+        Mission.CmdDir = Path.Combine(dir, "cmd");
         var gone2 = m.Convoys.First(c => c.Ship && c.InDcs);
         m.Convoys.Remove(gone2);                                                 // freighter arrived -> remove from DCS
         Bridge.Feed(m, [Ln(2700, "T")]);
-        var cmd = Directory.Exists(Miz.CmdDir) ? Directory.GetFiles(Miz.CmdDir, "*.lua") : [];
+        var cmd = Directory.Exists(Mission.CmdDir) ? Directory.GetFiles(Mission.CmdDir, "*.lua") : [];
         var ctext = cmd.Length == 1 ? File.ReadAllText(cmd[0]) : "";
         Bridge.Feed(m, [Ln(2701, "CMD", "1|0|1")]);
         check(ctext.Contains($"DCSFRONT.token == \"{m.Mission}\"") && ctext.Contains($"\"C{gone2.Id}\"") && m.DcsNotes.Contains("hook"),
             $"live command for the hook: {cmd.Length} file, removes the arrived freighter, receipt recognised");
         // F10 -> campaign: situation, JTAC at the front, pop-up target (divert); after landing the next sortie with the same airframe
-        string Last() { var l = Directory.GetFiles(Miz.CmdDir, "*.lua").Order().ToList(); return l.Count == 0 ? "" : File.ReadAllText(l[^1]); }
+        string Last() { var l = Directory.GetFiles(Mission.CmdDir, "*.lua").Order().ToList(); return l.Count == 0 ? "" : File.ReadAllText(l[^1]); }
         var fr0 = Sim.Front(m, m.Axes[0])!.Value; (pf.X, pf.Z) = (m.Nodes[fr0.B].X, m.Nodes[fr0.B].Z);   // over one's own front
         Bridge.Feed(m, [Ln(2710, "MENU", $"F{pf.Id}-1|situation")]); var c1 = Last();
         Bridge.Feed(m, [Ln(2720, "MENU", $"F{pf.Id}-1|jtac")]); var c2 = Last();
@@ -197,7 +197,7 @@ static class MizTest
 
         // Shot down over enemy territory: missing -> CSAR rescues; then killed -> next sortie with a new pilot
         var cw = World.FromJson(snap, m.Th); var cf = cw.Flights.First(f => f.Id == pf.Id); var cq = Sar.SqnOf(cw, cf);
-        Miz.Fly(cw, dir);
+        Mission.Fly(cw, dir);
         int ct0 = (int)(cw.MissionStart - cw.MissionStart.Date).TotalSeconds;
         string Cn(int dt, string kind, string rest) => $"DCSFRONT|{cw.Mission}|{kind}|{ct0 + dt}|{rest}";
         var enemy = cw.Nodes.First(n => n.Owner == cf.Side.Enemy()); var cfoe = cw.Flights.First(f => f.Side != cf.Side);
@@ -228,7 +228,7 @@ static class MizTest
         af.Player = true; af.Start = "cold";
         try
         {
-            Miz.Fly(ab, dir);
+            Mission.Fly(ab, dir);
             int at0 = (int)(ab.MissionStart - ab.MissionStart.Date).TotalSeconds;
             var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // warehouse reconciliation: DCS reports 5 t of kerosene and 3 weapons less than planned
             var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
@@ -247,7 +247,7 @@ static class MizTest
             db = World.FromJson(snap, m.Th); sf = db.Flights.First(f => f.Id == id);
             foreach (var f in db.Flights) f.Player = false;
             sf.Player = true; sf.Start = "runway";
-            try { Miz.Fly(db, dir); break; } catch (ArgumentException) { sf = null; }   // airfield meanwhile closed (course of the war): next flight
+            try { Mission.Fly(db, dir); break; } catch (ArgumentException) { sf = null; }   // airfield meanwhile closed (course of the war): next flight
         }
         if (sf == null) check(false, "after-action review: no player flight with a target object");
         else
@@ -267,7 +267,7 @@ static class MizTest
         mp.Mp = true; mf.N = mf.Alive = 2; mf.Crew = "KP";
         var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // second flight taking off later
         if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Routing.Retime(mf2); }   // takes off 1 h later: seat only then
-        Miz.Fly(mp, dir);
+        Mission.Fly(mp, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         string Entry(string n) { using var r = new StreamReader(z.GetEntry(n)!.Open()); return r.ReadToEnd(); }
         var mg = new List<object?>(); void Walk2(object? o) { if (o is not Dictionary<string, object?> d) return; if (d.ContainsKey("groupId")) mg.Add(d); else foreach (var v in d.Values) Walk2(v); }
@@ -275,7 +275,7 @@ static class MizTest
         var mu = Lua.Tabs(Lua.Get(mg.First(g => Lua.Get(g, "name") as string == $"F{mf.Id} {mf.Callsign}"), "units")).Select(u => Lua.Str(u, "skill")).ToList();
         check(mu.Count == 2 && mu[0] is not ("Client" or "Player") && mu[1] == "Client" && !Entry("mission").Contains("\"Player\"") && Entry("l10n/DEFAULT/DcsFrontData.lua").Contains("[\"mp\"] = true"),
             $"multiplayer: crew KP -> aircraft 1 AI ({mu.FirstOrDefault()}), aircraft 2 client seat");
-        var load = Path.Combine(Miz.CmdDir, "load.miz");
+        var load = Path.Combine(Mission.CmdDir, "load.miz");
         check(File.Exists(load) && File.ReadAllText(load) == mp.MissionFile, "multiplayer: the hook loads the new mission on the server");
         if (mf2 != null)
         {
@@ -295,7 +295,7 @@ static class MizTest
         int mt0 = (int)(mp.MissionStart - mp.MissionStart.Date).TotalSeconds;
         string Mn(int dt, string kind, string rest) => $"DCSFRONT|{mp.Mission}|{kind}|{mt0 + dt}|{rest}";
         Bridge.Feed(mp, [Mn(0, "START", ""), Mn(600, "BIRTH", $"F{mf.Id}-2|Max"), Mn(900, "TAKEOFF", $"F{mf.Id}-1"), Mn(920, "TAKEOFF", $"F{mf.Id}-2"), Mn(3000, "LAND", $"F{mf.Id}-2|Kutaisi"), Mn(3400, "T", "")]);   // 5 min of run-on for "next sortie"
-        check(mp.Mission == "" && File.Exists(Path.Combine(Miz.CmdDir, "ende.lua")) && mf.Status != "cancelled" && (mf2 == null || mf2.Status == "cancelled" && mf2.Result == "Player did not take off"),
+        check(mp.Mission == "" && File.Exists(Path.Combine(Mission.CmdDir, "ende.lua")) && mf.Status != "cancelled" && (mf2 == null || mf2.Status == "cancelled" && mf2.Result == "Player did not take off"),
             $"multiplayer: all players landed -> mission evaluated, AI wingman keeps flying ({mf.Status}), empty flight back to the squadron ({mf2?.Status})");
     }
 }

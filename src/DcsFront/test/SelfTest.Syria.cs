@@ -30,7 +30,7 @@ static class SyriaTest
         var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestSyria");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
-        Miz.Fly(w, dir);
+        Mission.Fly(w, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         string Entry(string n) { using var rd = new StreamReader(z.GetEntry(n)!.Open()); return rd.ReadToEnd(); }
         var (ms, data) = (Entry("mission"), Entry("l10n/DEFAULT/DcsFrontData.lua"));

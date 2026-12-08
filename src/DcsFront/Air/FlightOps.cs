@@ -139,7 +139,7 @@ class FlightOps
     {
         if (p.Skill >= 3 || p.Status != "active" || p.Skill >= 1 + p.Sorties / 8 + p.Kills / 2) return;
         p.Skill++;
-        w.Log(q.Side, "air", $"{p.Name} ({q.Name}) gains experience – now {Miz.Skill[p.Skill]}.");
+        w.Log(q.Side, "air", $"{p.Name} ({q.Name}) gains experience – now {Mission.Skill[p.Skill]}.");
     }
 
     /// Cargo to own base the transporter landed at; with shot-down aircraft their share was lost.

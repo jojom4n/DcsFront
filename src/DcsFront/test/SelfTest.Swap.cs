@@ -24,7 +24,7 @@ static class SwapTest
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Swap");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
-            Miz.Fly(w, dir);
+            Mission.Fly(w, dir);
             using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
             using var rd = new StreamReader(z.GetEntry("mission")!.Open()); var ms = rd.ReadToEnd();
             check(f.Type == "F-16C_50" && f.Tot == tot && Geo.Dist(f.Route[0].X, f.Route[0].Z, b.X, b.Z) < 1 && f.Load != "" && ms.Contains("F-16C_50") && fly.Contains("F-16C_50") && fly.Contains("A-10C_2"),

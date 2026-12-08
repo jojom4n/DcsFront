@@ -34,7 +34,7 @@ static class HeloTest
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Heli");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
-            Miz.Fly(w, dir);
+            Mission.Fly(w, dir);
             using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
             using var rd = new StreamReader(z.GetEntry("mission")!.Open()); var ms = rd.ReadToEnd();
             check(ms.Contains("[\"helicopter\"]") && ms.Contains(pf.Type), $"mission with a playable helicopter {pf.Callsign} ({pf.Type}) as group \"helicopter\"");

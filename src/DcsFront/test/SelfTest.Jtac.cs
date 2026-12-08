@@ -17,14 +17,14 @@ static class JtacTest
         pf.Player = true; pf.Start = "cold";
         var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestJtac");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        Miz.Fly(w, dir);
-        var j = Miz.JtacOf(w, pf);
+        Mission.Fly(w, dir);
+        var j = MissionComms.JtacOf(w, pf);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         using var rd = new StreamReader(z.GetEntry("mission")!.Open());
         var ms = rd.ReadToEnd();
-        check(j != null && Miz.Los(th, j.Pos, j.Tgt) && ms.Contains($"\"JTAC {j.Cs}\"") && ms.Contains($"\"FACA {j.Faca}\"") && ms.Contains("\"AFAC\"") && ms.Contains("\"FAC\"") && ms.Contains("\"MQ-9 Reaper\"")
-              && Miz.Comm(w, pf, 1).Any(c => c.N == "JTAC " + j.Cs && c.F == Miz.JtacF),
-            $"CAS {pf.Callsign}: JTAC {j?.Cs} {(j == null ? 0 : Geo.Dist(j.Pos.X, j.Pos.Z, j.Tgt.X, j.Tgt.Z) / 1000):0.0} km before {w.Nodes[pf.Target].Name} with sight, FAC(A) {j?.Faca} MQ-9, {Miz.JtacF} AM channel {Miz.Comm(w, pf, 1).FindIndex(c => c.N.StartsWith("JTAC")) + 1}");
+        check(j != null && MissionComms.Los(th, j.Pos, j.Tgt) && ms.Contains($"\"JTAC {j.Cs}\"") && ms.Contains($"\"FACA {j.Faca}\"") && ms.Contains("\"AFAC\"") && ms.Contains("\"FAC\"") && ms.Contains("\"MQ-9 Reaper\"")
+              && MissionComms.Comm(w, pf, 1).Any(c => c.N == "JTAC " + j.Cs && c.F == MissionComms.JtacF),
+            $"CAS {pf.Callsign}: JTAC {j?.Cs} {(j == null ? 0 : Geo.Dist(j.Pos.X, j.Pos.Z, j.Tgt.X, j.Tgt.Z) / 1000):0.0} km before {w.Nodes[pf.Target].Name} with sight, FAC(A) {j?.Faca} MQ-9, {MissionComms.JtacF} AM channel {MissionComms.Comm(w, pf, 1).FindIndex(c => c.N.StartsWith("JTAC")) + 1}");
     }
 
 }

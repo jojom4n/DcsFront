@@ -38,10 +38,10 @@ static class GulfTest
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestGolf");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
-            Miz.Fly(m, dir);
+            Mission.Fly(m, dir);
             using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
             using var r = new StreamReader(z.GetEntry("mission")!.Open()); var ms = r.ReadToEnd();
-            var sp = Miz.Splash;
+            var sp = MissionGround.Splash;
             check(ms.Contains("\"PersianGulf\"") && ms.Contains("\"Iran\"") && ms.Contains("\"United Arab Emirates\"") && !ms.Contains("\"Russia\"")
                   && ms.Contains("ResKey_3") == (sp != null) && (sp == null || z.GetEntry("l10n/DEFAULT/" + Path.GetFileName(sp)) != null),
                 $"Gulf: mission built ({pf.Callsign} {pf.Type} {pf.Task}, theater PersianGulf, Iran vs UAE/USA, {z.Entries.Count} files, splash damage {(sp == null ? "missing" : Path.GetFileName(sp))})");

@@ -44,7 +44,7 @@ static class AutoTest
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestAuto");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             Directory.CreateDirectory(dir);
-            Miz.Fly(w, dir);
+            Mission.Fly(w, dir);
             using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
             using var r = new StreamReader(z.GetEntry("mission")!.Open()); var ms = r.ReadToEnd();
             check(ms.Contains($"\"{map}\"") && ms.Contains("\"Russia\"") && ms.Contains("\"USA\""), $"{set.Name}: mission built ({pf.Callsign} {pf.Type} {pf.Task} from {w.Objs.First(o => o.Id == Sar.SqnOf(w, pf).Base).Name})");

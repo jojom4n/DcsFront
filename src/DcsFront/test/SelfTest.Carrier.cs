@@ -29,7 +29,7 @@ static class CarrierTest
                     var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestCv");
                     if (Directory.Exists(dir)) Directory.Delete(dir, true);
                     Directory.CreateDirectory(dir);
-                    Miz.Fly(w, dir);
+                    Mission.Fly(w, dir);
                     using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
                     using var r = new StreamReader(z.GetEntry("mission")!.Open()); ms = r.ReadToEnd();
                     w.Mission = "";

@@ -291,7 +291,7 @@ static class Web
                 if (j["Load"] is { } ld) { f.Load = (string)ld!; f.Pyl = null; }
                 if (j["Pyl"] is JsonObject py)                          // change one station: the rest stays as it was
                 {
-                    var pyl = Miz.Pylons(W, f).ToDictionary(x => x.Num, x => x.Clsid);
+                    var pyl = MissionAir.Pylons(W, f).ToDictionary(x => x.Num, x => x.Clsid);
                     var sts = W.Th.Stations(f.Type);
                     foreach (var (k, v) in py)
                     {
@@ -312,7 +312,7 @@ static class Web
             case "kit":                                                 // player equipment per type
             {
                 var type = (string)j["Type"]!;
-                var (_, chaff, flare) = Miz.Tanks.GetValueOrDefault(type, (5000, 60, 60));
+                var (_, chaff, flare) = MissionEnv.Tanks.GetValueOrDefault(type, (5000, 60, 60));
                 if (j["Reset"] != null) { W.Kits.Remove(type); return null; }
                 if (j["Save"] is { } sv)                                // profile: current equipment under a name, valid for all campaigns
                 {
@@ -347,7 +347,7 @@ static class Web
                 if (j["Cmds"] is JsonObject cm)
                     foreach (var (prog, v) in cm)
                     {
-                        if (!Miz.CmdsProgs.Contains(prog) || v is not JsonArray a || a.Count != 4) throw new ArgumentException("Unknown ALE-47 program");
+                        if (!MissionDtc.CmdsProgs.Contains(prog) || v is not JsonArray a || a.Count != 4) throw new ArgumentException("Unknown ALE-47 program");
                         double D(int i, double lo, double hi) => Math.Clamp((double)a[i]!, lo, hi);
                         k.Cmds[prog] = [D(0, 0, 6), D(1, 1, 24), Math.Round(D(2, 0.25, 5) * 4) / 4, D(3, 0, 6)];
                     }
@@ -430,7 +430,7 @@ static class Web
                 W.Log(W.Player, "ato", "Commander: priorities " + string.Join(", ", Loadout.Attack.Select(a => $"{a} {new[] { "off", "normal", "high" }[c.Prio.GetValueOrDefault(a, 1)]}")) + (c.Focus >= 0 ? $", main effort {W.Axes[c.Focus].Name}" : "") + ".");
                 return null;
             }
-            case "fly": return Miz.Fly(W);
+            case "fly": return Mission.Fly(W);
             case "end": Bridge.End(W, "Mission ended by you"); Save(); return null;
         }
         throw new ArgumentException("unknown: " + p);
@@ -456,7 +456,7 @@ static class Web
             Stations = new Dictionary<string, Dictionary<int, string>>(),
             Wpn = new Dictionary<string, object[]>(),
             Tanks = new Dictionary<string, object>(),
-            Cmds = Miz.CmdsProgs,
+            Cmds = MissionDtc.CmdsProgs,
             Parts = new Dictionary<string, List<string>>(),
             Variants = new Dictionary<string, List<string>>(),
         };
@@ -479,8 +479,8 @@ static class Web
             Stations = Playable.ToDictionary(t => t, W.Th.Stations),
             Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, [])).SelectMany(p => p.Pylons.Select(y => y.Clsid)))
                 .Distinct().ToDictionary(id => id, id => new object[] { Theater.Wpn(id).Name, Theater.Wpn(id).N }),
-            Tanks = Playable.ToDictionary(t => t, t => { var k = Miz.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
-            Cmds = Miz.CmdsProgs,
+            Tanks = Playable.ToDictionary(t => t, t => { var k = MissionEnv.Tanks.GetValueOrDefault(t, (5000, 60, 60)); return new { k.Fuel, k.Chaff, k.Flare }; }),
+            Cmds = MissionDtc.CmdsProgs,
             Parts = Scenario.Parts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value.Select(p => p.Name)),
             Variants = Playable.ToDictionary(t => t, t => Airframe.Variants(W.Th, t)),
         };
@@ -612,7 +612,7 @@ static class Web
             Threats = ThreatModel.Threats(w, me, 3000).Select(t => t.Name),
             w.Report, Downed = w.Downed.Count(d => d.Side == me), w.Logbook, w.Me,
             w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? MissionBoard.Offers(w).Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, Stars = ThreatModel.StarsOffer(w, o) }) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
-                new { Comm = new[] { Miz.Comm(w, pf, 1), Miz.Comm(w, pf, 2) }, Cmds = Miz.Cmds(w), Alt = new[] { Miz.AltWarn(w).Baro, Miz.AltWarn(w).Rdr }, Tacan = Miz.TacanOf(w, pf), Dtc = Miz.DtcName(), Home = Miz.Home(w, pf).Name }),
+                new { Comm = new[] { MissionComms.Comm(w, pf, 1), MissionComms.Comm(w, pf, 2) }, Cmds = MissionDtc.Cmds(w), Alt = new[] { MissionDtc.AltWarn(w).Baro, MissionDtc.AltWarn(w).Rdr }, Tacan = MissionComms.TacanOf(w, pf), Dtc = MissionDtc.DtcName(), Home = MissionAir.Home(w, pf).Name }),
         };
     }
 }

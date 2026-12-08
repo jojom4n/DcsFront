@@ -185,6 +185,6 @@ static class Tasking
         if (at is { } p && mark != null) c["mark"] = new List<object?> { D(("u", unit), ("t", mark), ("x", Math.Round(p.X)), ("z", Math.Round(p.Z))) };
         if (at is { } s && smoke) c["smoke"] = new List<object?> { D(("x", Math.Round(s.X)), ("z", Math.Round(s.Z)), ("c", 1)) };
         if (menu != null) c["menu"] = new List<object?> { menu };
-        Miz.Cmd($"{w.MissionSeq:00000}.lua", Lua.Write("DCSFRONT_CMD", c) + $"if DCSFRONT and DCSFRONT.token == {Lua.Quote(w.Mission)} and DCSFRONT.cmd then DCSFRONT.cmd(DCSFRONT_CMD) end\n");
+        Mission.Cmd($"{w.MissionSeq:00000}.lua", Lua.Write("DCSFRONT_CMD", c) + $"if DCSFRONT and DCSFRONT.token == {Lua.Quote(w.Mission)} and DCSFRONT.cmd then DCSFRONT.cmd(DCSFRONT_CMD) end\n");
     }
 }

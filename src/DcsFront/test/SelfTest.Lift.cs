@@ -29,7 +29,7 @@ static class LiftTest
         var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Lift");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
-        Miz.Fly(c, dir);
+        Mission.Fly(c, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);
         using var rd = new StreamReader(z.GetEntry("mission")!.Open()); var ms = rd.ReadToEnd();
         var dest = c.Objs.First(o => o.Id == pf.Target);

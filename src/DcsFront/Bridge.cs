@@ -126,7 +126,7 @@ static class Bridge
                     var wl = w.WhLast[(int)N(p[3])] = new() { ["fuel"] = N(p[4]) / 1000 };
                     foreach (var s in p.Length > 5 ? p[5].Split(';', StringSplitOptions.RemoveEmptyEntries) : []) if (s.Split('=') is [var ws, var n]) wl[ws] = N(n);
                     break;
-                case "T": Miz.Sync(w); if (AllHome(w)) return; break;                      // live commands via the hook
+                case "T": Mission.Sync(w); if (AllHome(w)) return; break;                      // live commands via the hook
                 case "MENU" when p.Length >= 5: Tasking.Menu(w, p[3], p[4], p.Length > 5 ? p[5] : ""); break;   // F10 → campaign
                 case "CMD": Note(w, "hook"); break;
                 case "SPAWN" when p.Length >= 4: InDcs(Ent(w, p[3]), true); break;      // scheduled group in the bubble: from now on DCS counts
@@ -170,12 +170,12 @@ static class Bridge
         if (mark == null)
         {
             w.DcsNotes.Add($"home:{w.Time.Ticks}");
-            Miz.Cmd("heim.lua", "trigger.action.outText('DcsFront: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
+            Mission.Cmd("heim.lua", "trigger.action.outText('DcsFront: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
             return false;
         }
         if (w.Time < new DateTime(long.Parse(mark[5..])).AddMinutes(5)) return false;
         End(w, "all players landed");
-        Miz.Cmd("ende.lua", "trigger.action.outText('DcsFront: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
+        Mission.Cmd("ende.lua", "trigger.action.outText('DcsFront: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
         return true;
     }
 
@@ -294,7 +294,7 @@ static class Bridge
                 {
                     o.Health = Math.Max(0, o.Health - (role == "r" || o.Kind == OK.Tel ? 0.5 : role == "l" ? 0.15 : 0.1));
                     if (role == "l" && Scenario.Sams.TryGetValue(o.Sys, out var sam))
-                        o.Missiles = Math.Max(0, o.Missiles - sam.Missiles / Math.Max(1, sam.Parts.Where(p => Miz.Role(p.T) == "l").Sum(p => p.N)));
+                        o.Missiles = Math.Max(0, o.Missiles - sam.Missiles / Math.Max(1, sam.Parts.Where(p => Mission.Role(p.T) == "l").Sum(p => p.N)));
                     if (o.Health < 0.3) o.Missiles = 0;
                 }
                 w.Intel(o.Side.Enemy())[$"O{o.Id}"] = new Sight { X = o.X, Z = o.Z, T = w.Time, Src = "DCS sortie", Str = o.Health, Claim = true };   // only recon confirms it
@@ -435,7 +435,7 @@ static class Bridge
         Stocktake(w);
         w.Log(w.Player, "dcs", $"DCS mission ended ({why}): {(w.Debrief.Count == 0 ? "no reports" : $"{w.Debrief.Count} reports in the debrief")}.");
         w.Mission = ""; w.MissionLive = false;
-        Miz.Cmds(true);
+        Mission.Cmds(true);
     }
 
     /// Stock check: what DCS took from the base stock beyond the booked starts (refuelling, rearming, hits on the depot) is also missing for the campaign.

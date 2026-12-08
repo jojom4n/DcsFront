@@ -27,7 +27,7 @@ public sealed class Theater
     public int HW, HH;
     public float[] H = [];
     public float[] Light = [];
-    public byte[] Relief = [];          // hillshade PNG for the DCS mission's own map (Miz.cs), not served to the client
+    public byte[] Relief = [];          // hillshade PNG for the DCS mission's own map (Mission.cs), not served to the client
     public int[] PicPx = [];            // nodesMap.png pixels (ARGB) — served to the client as tiles
     public int PW, PH;                  // picture size in pixels
     // Picture frame from nodesMap.lua; null on maps without that picture. A fixed frame (the old Caucasus
