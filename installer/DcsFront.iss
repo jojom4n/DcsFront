@@ -44,8 +44,8 @@ Source: "{#Src}\tmp\sc\mod\*"; DestDir: "{app}\mod"; Flags: ignoreversion recurs
 Source: "{#Src}\tmp\sc\mod\DcsFrontHook.lua"; DestDir: "{code:SavedGames}\Scripts\Hooks"; Tasks: hook; Flags: ignoreversion
 Source: "{#Src}\tmp\sc\scripts\Splash_Damage*.lua"; DestDir: "{localappdata}\DcsFront\scripts"; Tasks: splash; Flags: ignoreversion skipifsourcedoesntexist uninsneveruninstall
 Source: "{#Src}\installer\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
-Source: "{#Src}\installer\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Src}\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "{#Src}\LICENSE-THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [INI]
 ; selection of the optional parts – the app reads them ({app}\options.ini)
