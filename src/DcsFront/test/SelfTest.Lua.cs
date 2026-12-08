@@ -15,19 +15,21 @@ static class LuaTest
         if (!File.Exists(luae)) { check(true, "Lua syntax: luae.exe of the DCS installation missing - not checked"); return; }
         var chk = Path.Combine(Path.GetTempPath(), "DcsFront-chk.lua");
         File.WriteAllText(chk, "for i = 1, #arg do local f, e = loadfile(arg[i]) print(f and 'OK' or ('ERROR ' .. tostring(e))) end");
-        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "mod"), "*.lua");
+        var script = Path.Combine(Path.GetTempPath(), "DcsFront-mission.lua");
+        File.WriteAllText(script, Lua.MissionScript());          // mod/lua fragments assembled, exactly as in the .miz
+        var files = new[] { script }.Concat(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "mod"), "*.lua")).ToArray();
         using var p = Process.Start(new ProcessStartInfo(luae, string.Join(" ", files.Prepend(chk).Select(f => $"\"{f}\""))) { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(20000);
         check(o.Split('\n').Count(l => l.StartsWith("OK")) == files.Length, $"Lua syntax ({files.Length} files, Lua from DCS): " + o.Replace("\r", "").Replace("\n", " ").Trim());
         var bub = Path.Combine(Path.GetTempPath(), "DcsFront-bubble.lua");
         File.WriteAllText(bub, BubbleLua);
-        using var q = Process.Start(new ProcessStartInfo(luae, $"\"{bub}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        using var q = Process.Start(new ProcessStartInfo(luae, $"\"{bub}\" \"{script}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var bo = q.StandardOutput.ReadToEnd().Replace("\r", "").Trim(); q.WaitForExit(20000);
         var last = bo.Split('\n')[^1].Split('|');
         check(last[0] == "OK" && !bo.Contains("ERROR schedule"), last.Length > 1 ? last[1] + (bo.Contains("ERROR schedule") ? " · " + bo : "") : "bubble test: " + bo);
         var ct = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tests", "campaigntest.lua"));   // repo: script with DCS stand-ins
         if (!File.Exists(ct)) return;
-        using var r = Process.Start(new ProcessStartInfo(luae, $"\"{ct}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        using var r = Process.Start(new ProcessStartInfo(luae, $"\"{ct}\" \"{script}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
         var ro = r.StandardOutput.ReadToEnd().Replace("\r", "").Trim(); r.WaitForExit(20000);
         check(ro.EndsWith("ALL OK"), "mission script with DCS stand-ins (bubble, trains, hook, multiplayer, IADS): " + string.Join(" · ", ro.Split('\n').Where(l => !l.StartsWith("DCSFRONT"))));
         using var h = Process.Start(new ProcessStartInfo(luae, $"\"{Path.Combine(Path.GetDirectoryName(ct)!, "hooktest.lua")}\" \"{Path.Combine(AppContext.BaseDirectory, "mod", "DcsFrontHook.lua")}\"") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;

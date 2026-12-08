@@ -1514,8 +1514,6 @@ options =
         var splash = Splash;
         if (splash == null && Program.Opt("Splash")) x.W.Log(x.W.Player, "ato", $"Splash Damage script missing ({Path.Combine(Program.Dir, "scripts")}\\Splash_Damage_*.lua) – mission built without it.");
         var mine = pages.Select(pg => pg.F).ToList();
-        var script = Path.Combine(AppContext.BaseDirectory, "mod", "DcsFront.lua");
-        if (!File.Exists(script)) throw new InvalidOperationException("Mission script missing: " + script);
         var tmp = path + ".tmp";
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
         {
@@ -1538,7 +1536,7 @@ options =
                     ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // multiplayer: AI flies abandoned aircraft home
                     ("awacs", x.Awacs), ("smoke", x.Smoke), ("craters", x.Craters),
                     ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // base stock for reporting back
-            Put("l10n/DEFAULT/DcsFront.lua", File.ReadAllBytes(script));
+            Text("l10n/DEFAULT/DcsFront.lua", Lua.MissionScript());
             if (x.W.Report.Count > 0) Put("KNEEBOARD/IMAGES/Campaign-0-Situation.png", TextPage(x.W.Report));
             for (int i = 0; i < pages.Count; i++)                                // several flights: pages with callsigns, all see all
             {
