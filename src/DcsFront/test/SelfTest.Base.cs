@@ -189,7 +189,7 @@ static class BaseTest
         HeloTest.Run(th, check);
         LiftTest.Run(th, check);
         WarTest.Run(th, check);
-        SwapTest.Run(th, check);
+        RetypeTest.Run(th, check);
         OobTest.Run(th, check);
         JtacTest.Run(th, check);
         MpTest.Run(th, check);

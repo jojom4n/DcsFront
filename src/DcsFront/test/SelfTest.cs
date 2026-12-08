@@ -14,7 +14,7 @@ static class SelfTest
         ("supply", (th, c) => SupplyTest.Run(th, c)),
         ("plan", (th, c) => PlanTest.Run(th, c)),
         ("bda", (th, c) => BdaTest.Run(th, c)),
-        ("heli", (th, c) => { HeloTest.Run(th, c); LiftTest.Run(th, c); SwapTest.Run(th, c); OobTest.Run(th, c); JtacTest.Run(th, c); }),
+        ("heli", (th, c) => { HeloTest.Run(th, c); LiftTest.Run(th, c); RetypeTest.Run(th, c); OobTest.Run(th, c); JtacTest.Run(th, c); }),
         ("carrier", (th, c) => CarrierTest.Run(c)),
         ("mp", (th, c) => MpTest.Run(th, c)),
         ("ew", (th, c) => EwTest.Run(th, c)),
@@ -30,7 +30,7 @@ static class SelfTest
     [
         (th, c) => SamTest.Run(c), (th, c) => PlanTest.Run(th, c), (th, c) => MixTest.Run(th, c),
         (th, c) => HeloTest.Run(th, c), (th, c) => LiftTest.Run(th, c), (th, c) => WarTest.Run(th, c),
-        (th, c) => SwapTest.Run(th, c), (th, c) => OobTest.Run(th, c), (th, c) => JtacTest.Run(th, c),
+        (th, c) => RetypeTest.Run(th, c), (th, c) => OobTest.Run(th, c), (th, c) => JtacTest.Run(th, c),
         (th, c) => MpTest.Run(th, c), (th, c) => EwTest.Run(th, c), (th, c) => NavyTest.Run(th, c),
         (th, c) => BdaTest.Run(th, c), (th, c) => CarrierTest.Run(c), (th, c) => LuaTest.Run(c),
         (th, c) => GulfTest.Run(c), (th, c) => SyriaTest.Run(c), (th, c) => AutoTest.Run(c),

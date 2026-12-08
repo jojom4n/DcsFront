@@ -292,20 +292,6 @@ static class Routing
         r.Add(new Wp { Name = land.Name, Kind = "land", X = land.X, Z = land.Z, Alt = w.Th.Height(land.X, land.Z), Spd = v * 0.6, T = lastT });
         return r;
     }
-    /// Move a flight to another squadron: same task, package and TOT, route and weapons new.
-    internal static void Move(World w, Flight f, Sqn q)
-    {
-        var tw = f.TargetKind == "lift" ? f.Route[^1] : f.Route.First(r => r.Kind is "target" or "orbit");
-        P tgt = new(tw.X, tw.Z); var b = Stations.BaseOf(w, q);
-        int o2 = f.Route.FindIndex(r => r.Kind == "orbit2");
-        double station = o2 > 0 ? (f.Route[o2].T - f.Route[o2 - 1].T).TotalMinutes : 0;
-        double alt = Airframe.Helo(q.Type) || Airframe.Helo(f.Type) ? Packages.AltOf(q.Type, f.Task) : f.Route.Max(r => r.Alt);
-        f.Sqn = q.Id; f.Type = q.Type; f.Pyl = null;
-        f.Load = Loadout.PickLoad(w, q, f.Task, f.N);
-        f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N;
-        f.Route = BuildRoute(w, f, b, tgt, f.Tot, alt, station, new ThreatGrid(new(b.X, b.Z), tgt, [.. ThreatModel.Threats(w, f.Side), .. ThreatModel.AirThreats(w, f.Side)], Plans(w, b, tgt, alt, q.Type), w.Th));
-        f.Takeoff = f.Route[0].T; f.Land = f.Route[^1].T; f.X = f.Route[0].X; f.Z = f.Route[0].Z;
-    }
     /// Line of sight a to b over the terrain (+2 m), sampled every 200 m.
     static bool CanSee(Theater th, P a, double altA, P b, double altB)
     {

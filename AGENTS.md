@@ -38,7 +38,7 @@ DCSFRONT_DEV='C:\Users\<you>\AppData\Local\Temp\dcsfront-dev' src/DcsFront/bin/R
 it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSFRONT_DEV=1`
 writes saves into a junk `.\1\` folder next to the current directory). It also stops the
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
-the number of `ERROR` lines. Baseline on `develop`: **252 OK / 0 ERRORS**, and the build
+the number of `ERROR` lines. Baseline on `develop`: **248 OK / 0 ERRORS**, and the build
 must be warning-free.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
@@ -79,10 +79,14 @@ release work.
 The fork develops independently of `Iceman1991/Warclock`: since 2026-12-07 every new
 branch is cut from `develop`, upstream is no longer the base of our work.
 
+**Never work directly on `develop`.** Every feature or fix starts as a new branch cut
+from `develop` (`fix-*`, `feat-*`) before the first edit; commit there as you go.
+Squashing a branch into one commit is done **only on request** - the maintainer decides.
+
 | branch | role | rule |
 |---|---|---|
 | `develop` | integration branch, everything lands here | the base of every new branch; keep it building and green |
-| `fix-*` | one self-contained fix, base `develop` | keep one squashed commit |
+| `fix-*` | one self-contained fix, base `develop` | commit as you go; squash only when asked |
 | `feat-*` | one feature, base `develop` | merged into `develop` with a merge commit (provenance preserved) |
 
 **Exception:** the `fix-*` branches already pushed upstream (`fix-f10`, `fix-loadout`,
@@ -120,6 +124,6 @@ is never rebased.
 
 - A maintained map of the codebase (which file owns which subsystem, the simulation
   invariants, the reading order) lives in the managed skill `dcsfront-codebase-tour`.
-  Load it (`skill://dcsfront-codebase-tour`) before answering architecture questions,
-  writing documentation, or changing a subsystem you have not read yet; update it with
-  `manage_skill` when a refactor makes a line of it wrong.
+  **Load it (`skill://dcsfront-codebase-tour`) as the first action of every task in this
+  repository** - before the first read, search or edit, whatever the task is. Then update
+  it with `manage_skill` whenever a refactor makes a line of it wrong.

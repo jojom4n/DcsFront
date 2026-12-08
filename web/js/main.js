@@ -103,7 +103,6 @@ export const ACT = {
   },
   fstart: d => run(() => flt({ Start: d.v })),
   fpart: d => run(() => flt({ Part: +d.v })),
-  msqn: d => run(() => flt({ Sqn: +d.v })),
   mvar: d => run(() => flt({ Type: d.v })),
   phase: d => run(() => api('phase', { Phase: +d.v })),
   truce: d => run(() => api('truce', { Accept: !!d.v })),
