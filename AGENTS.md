@@ -79,10 +79,14 @@ release work.
 The fork develops independently of `Iceman1991/Warclock`: since 2026-12-07 every new
 branch is cut from `develop`, upstream is no longer the base of our work.
 
+**Never work directly on `develop`.** Every feature or fix starts as a new branch cut
+from `develop` (`fix-*`, `feat-*`) before the first edit; commit there as you go.
+Squashing a branch into one commit is done **only on request** - the maintainer decides.
+
 | branch | role | rule |
 |---|---|---|
 | `develop` | integration branch, everything lands here | the base of every new branch; keep it building and green |
-| `fix-*` | one self-contained fix, base `develop` | keep one squashed commit |
+| `fix-*` | one self-contained fix, base `develop` | commit as you go; squash only when asked |
 | `feat-*` | one feature, base `develop` | merged into `develop` with a merge commit (provenance preserved) |
 
 **Exception:** the `fix-*` branches already pushed upstream (`fix-f10`, `fix-loadout`,
