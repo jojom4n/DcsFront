@@ -1,0 +1,197 @@
+import { INFO, flyDlg, getSaves, saves, screen } from './ui/forms.js';
+import { basemap, center, draw, fit, initMap, map, redraw } from './map/map.js';
+import { editWp, sendRoute, totIso } from './ui/route-edit.js';
+import { $, FT, KT, S, W, WINS, api, assess, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
+import { crew, invite, me, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
+// ---------- Interface state (written by the actions here) ----------
+export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
+export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
+
+/// A fatal error stays visible (a black screen with no message would be worse): uncaught exceptions + rejections
+addEventListener('error', e => { if (e.error) toast('Error: ' + e.error.message + (e.error.stack ? ' · ' + e.error.stack.split('\n')[1].replace(/^\s*at\s+/, '') : ''), false, true); });
+addEventListener('unhandledrejection', e => { const r = e.reason, s = r?.stack?.split('\n')[1]?.replace(/^\s*at\s+/, ''); toast('Error: ' + (r?.message || r) + (s ? ' · ' + s : ''), false, true); });
+
+// ---------- Aktionen ----------
+
+export async function flt(x) { setAssess({ id: W.pf.Id, key: '', lines: await api('flight', { Flight: W.pf.Id, ...x }), busy: false }); }
+
+export const setSpeed = v => run(() => api('speed', { Speed: v }));
+
+export const ACT = {
+  play: () => setSpeed(W.Speed ? 0 : st.run),
+  spdd: () => { spdOpen = !spdOpen; topbar(); },
+  setrun: d => { st.run = +d.v; saveSt(); spdOpen = false; if (W.Speed) setSpeed(st.run); else render(); },
+  plus1: () => { spdOpen = false; run(() => api('advance', { Minutes: 60 })); },
+  menu: () => { st.screen = 'menu'; saveSt(); spdOpen = false; getSaves(); if (W.Speed && !W.Mission) setSpeed(0); else render(); },
+  cont: () => {                                       // war only on the board (no auto-load at startup): load first, then the map
+    if (!W.Nowar) { st.screen = 'map'; saveSt(); render(); return; }
+    run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
+  },
+  save: d => { setSaveSel(+d.i); render(); },
+  loadsel: () => dlg(`<div class="card-h">Load save?</div><div class="nc-b"><p><b class="mono">${esc(saves[saveSel].File)}</b></p><p>The current war is archived and can be loaded again later.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
+  loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
+  delsave: d => {
+    const cur = d.cur === '1';
+    if (!confirm(cur ? 'Delete the current war? This cannot be undone – no campaign will be running afterwards. You can start a new campaign or load a saved one.' : `Delete ${d.file}? The current war is not affected.`)) return;
+    run(async () => { await api('delete', { File: d.file }); if (cur) location.reload(); else getSaves(); });
+  },
+  newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: S.Supercarrier ? 'CVN_75' : 'Stennis', Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },
+  ncv: d => { newc.cv = d.v; render(); },
+  nset: d => { newc.set = d.v; newc.sq = null; render(); },
+  nsqa: d => { const t = S.Types.find(x => x.Fly).Type; newc.sq.push({ Side: d.v, Type: t, Name: `${typ(t)} Squadron`, N: 8, I: -1 }); render(); },
+  nsqc: d => { const q = newc.sq[+d.i]; q.N = Math.min(24, Math.max(1, q.N + +d.v)); render(); },
+  nsqx: d => { newc.sq.splice(+d.i, 1); render(); },
+  nside: d => { newc.side = d.v; render(); },
+  nfog: () => { newc.fog = !newc.fog; render(); },
+  nroll: () => { newc.seed = String(Math.floor(Math.random() * 65535)); render(); },
+  nnext: () => { newc.step++; render(); },
+  nback: () => { newc.step--; render(); },
+  ncancel: () => { st.screen = 'menu'; render(); },
+  ngo: () => run(async () => {
+    const set = S.Setups.find(x => x.Id === newc.set);
+    await api('new', { Setup: newc.set, Side: newc.side, Fog: newc.fog, Seed: newc.seed === '' ? null : +newc.seed, Start: newc.start, Carrier: set?.Cv ? newc.cv : '', Air: newc.Air, Ground: newc.Ground, Sam: newc.Sam, Skill: newc.Skill, Supply: newc.Supply, Sqns: newc.sq });
+    st.screen = 'map'; saveSt(); location.reload();
+  }),
+  win: d => openWin(d.id, !st.wins[d.id]?.open),
+  wclose: d => openWin(d.id, false),
+  wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
+  layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
+    mapEl.classList.toggle('ruler-on', ruler.on); render(); },
+  take: d => run(async () => { await api('take', { Flight: +d.id }); setSel({ t: 'f', id: +d.id }); st.cur = +d.id; st.ftab = 'plan'; openWin('flug'); }),
+  cur: d => { st.cur = +d.id; setSel({ t: 'f', id: +d.id }); index(); st.ftab = 'plan'; openWin('flug'); },
+  drop: d => run(() => api('drop', { Flight: +d.id })),
+  takepkg: d => run(() => api('takepkg', { Pkg: +d.id })),
+  tacview: () => run(() => api('tacview', {})),
+  invite: () => run(() => api('invite', {})),
+  joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
+  myflt: () => { st.ftab = 'plan'; openWin('flug'); },
+  ftab: d => { st.ftab = d.v; openWin('flug'); },
+  oclear: () => { for (const k in of) of[k] = ''; store('of', of); render(); },
+  crew: d => run(() => { const f = W.pf, c = [...crew(f)]; c[+d.i] = c[+d.i] === 'P' ? 'K' : 'P'; return api('flight', { Flight: f.Id, Crew: c.join('') }); }),
+  crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
+  mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
+  perf: d => run(() => api('perf', { Perf: +d.v })),
+  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('flug'); }),
+  kitv: d => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.k === 'Ripple' ? d.v === '1' : +d.v })),
+  commx: d => run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: null } })),
+  kitreset: () => run(() => api('kit', { Type: W.pf.Type, Reset: true })),
+  ksave: () => run(() => api('kit', { Type: W.pf.Type, Save: $('[data-kname]').value.trim() })),
+  kload: () => run(() => api('kit', { Type: W.pf.Type, Load: kprof })),
+  kdrop: () => run(() => api('kit', { Type: W.pf.Type, Drop: kprof })),
+  fly: () => run(async () => flyDlg(await api('fly', {}))),
+  end: () => dlg(`<div class="card-h">End mission?</div><div class="nc-b"><p>${W.MissionLive ? 'Everything DCS has reported so far is applied; the rest is simulated by the campaign again.' : 'The mission has not been started in DCS yet. Your flight will be cancelled.'}</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="stop" data-act="endok">End mission</button></div>`),
+  endok: () => run(async () => { await api('end', {}); dlgClose(); openWin('deb'); }),
+  dlgclose: dlgClose,
+  sel: d => { setSel({ t: d.t, id: +d.id }); form.task = ''; form.sqn = ''; const o = item(sel); if (o && (d.t !== 'f' || up(o))) center(o); render(); },
+  unsel: () => { setSel(null); render(); },
+  goto: d => { if (+d.x || +d.z) center({ X: +d.x, Z: +d.z }); },
+  zin: () => map?.zoomIn(),
+  zout: () => map?.zoomOut(),
+  zfit: () => map && fit(),
+  pkg: d => run(async () => {
+    const r = await api('package', { Kind: d.kind, Target: +d.id, Task: form.task || d.task, Sqn: form.sqn ? +form.sqn : null });
+    toast(`Package ${r.Id} created – see ATO`, true);
+    openWin('ato');
+  }),
+  pilots: d => { const id = +d.id; open.has(id) ? open.delete(id) : open.add(id); render(); },
+  wpdel: d => { const f = W.pf, r = structuredClone(rt(f)); r.splice(+d.i, 1); sendRoute(f, r); },
+  wpadd: d => {                                               // new waypoint mid-leg; altitude/speed taken from the neighbour (not from start or landing)
+    const f = W.pf, r = structuredClone(rt(f)), i = +d.i, a = r[i], b = r[i + 1], src = i > 0 ? a : b;
+    r.splice(i + 1, 0, { Name: '', Kind: 'nav', X: (a.X + b.X) / 2, Z: (a.Z + b.Z) / 2, Alt: src.Alt, Spd: src.Spd });
+    sendRoute(f, r);
+  },
+  fstart: d => run(() => flt({ Start: d.v })),
+  fpart: d => run(() => flt({ Part: +d.v })),
+  msqn: d => run(() => flt({ Sqn: +d.v })),
+  mvar: d => run(() => flt({ Type: d.v })),
+  phase: d => run(() => api('phase', { Phase: +d.v })),
+  truce: d => run(() => api('truce', { Accept: !!d.v })),
+  newpilot: () => confirm('Retire your pilot? The next DCS sortie starts a new logbook.') && run(() => api('newpilot', {})),
+  prio: d => run(() => api('prio', { Task: d.t, V: +d.v })),
+  focus: d => run(() => api('prio', { Focus: +d.v })),
+  evk: d => { evKind = d.v; render(); },
+};
+
+export const CHG = {
+  me: v => run(() => api('me', { Name: v })),
+  kprof: v => { setKprof(v); },
+  of: (v, d) => ofSet(d.k, v),
+  load: v => run(() => flt({ Load: v })),
+  pyl: (v, d) => run(() => flt({ Pyl: { [d.n]: v } })),
+  kit: (v, d) => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.s ? v : +v })),
+  cmd: (v, d) => { const a = [...W.Plan.Cmds[d.p]]; a[+d.i] = +v; run(() => api('kit', { Type: W.pf.Type, Cmds: { [d.p]: a } })); },
+  comm: (v, d) => { const [r, i] = d.c.split('-').map(Number), c = W.Plan.Comm[r - 1][i - 1], x = { F: c.F, N: c.N }; x[d.f] = d.f === 'F' ? +v : v; run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: x } })); },
+  tot: v => v && run(() => flt({ Tot: totIso(v) })),
+  wpalt: (v, d) => editWp(+d.i, p => p.Alt = +v * FT + (p.Gnd ?? 0)),   // the field is AGL: stored as MSL above the ground under the point
+  wpspd: (v, d) => editWp(+d.i, p => p.Spd = +v * KT),
+  ptask: v => { form.task = v; form.sqn = ''; put($('#info'), '<button class="ib" data-act="unsel" title="Clear selection (Esc)">✕</button>' + INFO[sel.t](item(sel)), true); },
+  psqn: v => { form.sqn = v; },
+  atoplay: (v, d, t) => { atoPlay = t.checked; render(); },
+  nseed: v => { newc.seed = v; },
+  nstart: v => { newc.start = v || '10:00'; },
+  nsqt: (v, d) => { const q = newc.sq[+d.i]; if (q.I < 0 && q.Name === `${typ(q.Type)} Squadron`) q.Name = `${typ(v)} Squadron`; q.Type = v; render(); },
+  nsqn: (v, d) => { newc.sq[+d.i].Name = v; },
+  ndiff: (v, d) => { newc[d.k] = +v; render(); },
+};
+
+document.addEventListener('click', e => {
+  if (spdOpen && !e.target.closest('.tc')) { spdOpen = false; topbar(); }
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) { e.stopPropagation(); ACT[b.dataset.act]?.(b.dataset, b); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, c = t.closest('[data-chg]');
+  if (c) { if (t.tagName === 'INPUT' && t.type !== 'checkbox') t.blur(); CHG[c.dataset.chg]?.(t.value, c.dataset, t); return; }
+  if (t.dataset.lay) {
+    lay[t.dataset.lay] = t.checked; store('lay', lay);
+    if (t.dataset.lay === 'terr' && map) map.setLayoutProperty('terr-fill', 'visibility', t.checked ? 'visible' : 'none');
+    if (t.dataset.lay === 'borders' && map) for (const id of ['borders-case', 'borders']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', t.checked ? 'visible' : 'none');
+    redraw();
+  }
+  if ('bm' in t.dataset) { lay.bm = t.value; store('lay', lay); basemap(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.k === 'q' && e.target.dataset.chg === 'of') {        // live search: hide rows, the list is rebuilt when the dialog closes
+    const q = e.target.value.toLowerCase();
+    for (const tr of e.target.closest('.row').nextElementSibling?.querySelectorAll('tr[data-q]') ?? []) tr.hidden = !tr.dataset.q.includes(q);
+    return;
+  }
+  const r = e.target.dataset.rng;
+  if (!r) return;
+  if (r === 'alt') { lay.alt = +e.target.value; store('lay', lay); } else tplus = +e.target.value;
+  const v = e.target.nextElementSibling;
+  if (v) v.textContent = r === 'alt' ? Math.round(lay.alt / 1000) + 'k ft' : tplusTxt();
+  redraw();
+});
+document.addEventListener('toggle', e => { if (e.target.dataset?.tog === 'rep') repOpen = e.target.open; }, true);
+addEventListener('keydown', e => {
+  const a = document.activeElement;
+  if (a && (/SELECT|TEXTAREA/.test(a.tagName) || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)))) return;
+  if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { if (ruler.on && (ruler.a || ruler.b)) { ruler.a = ruler.b = ruler.h = null; redraw(); return; } setSel(null); render(); } return; }
+  if (st.screen !== 'map' || !W) return;
+  const w = Object.entries(WINS).find(([, [, k]]) => k === e.key);
+  if (w) { openWin(w[0], !st.wins[w[0]]?.open); return; }
+  if (e.key === ' ' && !W.Mission && !W.You) { e.preventDefault(); ACT.play(); }
+  if (e.key === 'e' || e.key === 'E') ACT.layt();
+});
+
+// ---------- Boot ----------
+// The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
+async function init() {
+  if (!Object.keys(st.wins).length) st.wins = { flug: { open: true }, ato: { open: true } };
+  lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
+  const webgl2 = !!document.createElement('canvas').getContext('webgl2');
+  if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
+  await getStatic();
+  $('#toast').hidden = true;
+  const oldServer = typeof S.Map !== 'object';                       // older instance (before MapLibre): no TM parameters
+  if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
+  const theater = !oldServer && S.Terrain.X1 > S.Terrain.X0 && S.Tiles.dem.MaxZoom > 0;   // without a campaign /api/static returns an empty height-grid frame: MapLibre would crash on degenerate bounds in the camera matrix - no war, no map, the menu fills the screen
+  if (webgl2 && theater) await initMap();
+  await load();
+  if (st.screen === 'menu') getSaves();
+  setInterval(() => loading || document.hidden || load(), 1000);
+  (function tick(ts) { if (W?.Rate && !document.hidden && ts - (tick.t || 0) > 33) { tick.t = ts; draw(); } requestAnimationFrame(tick); })(0);   // clock running: map at ~30 fps
+}
+init();

@@ -1,0 +1,141 @@
+import { screen } from './ui/forms.js';
+import { front, objs, terr, threats, towns, units } from './map/layers.js';
+import { map } from './map/map.js';
+import { down, pending } from './ui/route-edit.js';
+import { render, wins } from './ui/windows.js';
+'use strict';
+// DcsFront - interface (design v2): full-screen map on a canvas (DCS coordinates x = north, z = east), windows float above it.
+// Data from /api/state (every second).
+export function $(s) { return document.querySelector(s); }
+export function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+export const FT = 0.3048, KT = 0.514444, NM = 1852;
+export const COL = { Blue: '#8ccff2', Red: '#f2897f', None: '#b4bab0' };            // map symbols
+export const SC = { Blue: '#6cb4ff', Red: '#ff6a5c', None: '#a3a8ad' };             // Linien
+export const C = { sym: '#090b0d', text: '#e2e5e8', dim: '#8a929b', faint: '#5c646d', accent: '#e3a83b', front: '#efc35a', ok: '#5fbf74', warn: '#e6b44a', red: '#ff6a5c', bg: '#0b0d0f' };
+export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
+export const TASKC = { CAP: '#5d9bff', Sweep: '#5d9bff', Escort: '#8fbaff', SEAD: '#c084fc', DEAD: '#f59e0b', Strike: '#f59e0b', OCA: '#fb923c', CAS: '#a3e635', BAI: '#84cc16', Interdiction: '#facc15', AWACS: '#9ca3af', Tanker: '#9ca3af', Recon: '#67e8f9', Jammer: '#e879f9', Antiship: '#2dd4bf' };
+export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
+export const UKIND = { Armor: 'Armor', Mech: 'Mech. infantry', Motor: 'Mot. infantry', Art: 'Artillery', Shorad: 'SHORAD' };
+export const WPK = { start: 'Takeoff', nav: 'Waypoint', push: 'Push', ip: 'IP', target: 'Target', egress: 'Egress', orbit: 'Station', orbit2: 'Station end', land: 'Landing' };
+// F-14A/B without GPS: the INS only knows the first 3 numbered waypoints + NTP DP/IP/ST/HA + home airbase
+export const F14INS = ['F-14B', 'F-14A-135-GR', 'F-14A-135-GR-Early', 'F-14A-95-GR'];
+export function wpk(type, k) { return (F14INS.includes(type) && { push: 'DP', ip: 'IP', target: 'ST', egress: 'HA' }[k]) || WPK[k] || k; }
+export const TYP = { MOSCOW: 'Slava cruiser', REZKY: 'Krivak frigate', ALBATROS: 'Grisha corvette', TICONDEROG: 'Ticonderoga cruiser', PERRY: 'Perry frigate', MOLNIYA: 'Tarantul missile boat', 'FA-18C_hornet': 'F/A-18C', 'F-15ESE': 'F-15E', 'F-16C_50': 'F-16C', 'A-10C_2': 'A-10C II', AV8BNA: 'AV-8B', 'M-2000C': 'Mirage 2000C', 'Mirage-F1EE': 'Mirage F1EE', 'Mirage-F1CE': 'Mirage F1CE', 'Mirage-F1M-EE': 'Mirage F1M', 'MiG-21Bis': 'MiG-21bis', AJS37: 'AJS-37 Viggen',
+  'F-4E-45MC': 'F-4E Phantom II', 'Ka-50_3': 'Ka-50 III', SA342M: 'Gazelle M', SA342L: 'Gazelle L', SA342Mistral: 'Gazelle Mistral', SA342Minigun: 'Gazelle Minigun', OH58D: 'OH-58D', 'CH-47Fbl1': 'CH-47F', 'F-86F Sabre': 'F-86F', 'MiG-29 Fulcrum': 'MiG-29 (FC)', 'F-14A-135-GR': 'F-14A Late', 'F-14A-135-GR-Early': 'F-14A Early', 'F-14A-95-GR': 'F-14A Export', 'F-14B': 'F-14B', 'F-14BU': 'F-14B(U)', 'MiG-29G': 'MiG-29G', 'F-5E-3': 'F-5E', 'AH-64D_BLK_II': 'AH-64D', KC135MPRS: 'KC-135 MPRS', 'KC-135': 'KC-135' };
+export const SKILL = ['Average', 'Good', 'High', 'Excellent'];
+export const ATTACK = ['Strike', 'OCA', 'DEAD', 'CAS', 'BAI', 'Interdiction'];
+export const DEFTASK = { Sam: 'DEAD', Bridge: 'Interdiction', Airbase: 'OCA' };
+export const WINS = { lage: ['Situation', '1', 'Sitrep'], ato: ['ATO', '2', 'ATO'], flug: ['Flight', '3', 'Flight'], log: ['Logistics', '4', 'Log'], sqn: ['Squadrons', '5', 'Squadron'], ev: ['Reports', '6', 'Reports'], deb: ['Debriefing', '7', 'Debrief'], pilot: ['Pilot', '8', 'Pilot'] };
+export const UP = ['airborne', 'on task', 'RTB', 'aborted'];
+export const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+// ---------- Helpers ----------
+
+export function T(s) { return s ? Date.parse(String(s).slice(0, 19) + 'Z') : 0; }          // campaign time, treated as UTC
+export function hm(s) { return s ? String(s).slice(11, 16) : '–'; }
+export function iso(ms) { return new Date(ms).toISOString().slice(0, 19); }
+// war time interpolated smoothly between fetches: seconds into the running minute (Acc) + real time elapsed since then x tempo
+export function now() { return T(W.Time) + ((W.Acc || 0) + Math.min((performance.now() - W.at) / 1000, Math.max(1.5, 65 / (W.Rate || 1))) * (W.Rate || 0)) * 1000; }
+export function pad(n) { return String(n).padStart(2, '0'); }
+export function day(s) { const d = new Date(T(s)); return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`; }
+export function dtg(s) { const d = new Date(T(s)); return `${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}L ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; }
+export function ago(s) { const m = Math.max(0, Math.round((now() - T(s)) / 60000)); return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; }
+export function pct(v) { return v < 0 ? '?' : Math.round(v * 100) + ' %'; }
+export function bar(v, w) { return v < 0 ? '<span class="dim">?</span>' : `<span class="bar" title="${pct(v)}"${w ? ` style="width:${w}px"` : ''}><i style="width:${Math.max(0, Math.min(100, v * 100))}%;background:${v < 0.35 ? 'var(--red)' : v < 0.7 ? 'var(--warn)' : 'var(--ok)'}"></i></span>`; }
+export function chip(t) { return `<span class="chip"><i style="background:${TASKC[t] || '#ccc'}"></i>${esc(t)}</span>`; }
+export function kv(rows) { return `<div class="kv">${rows.filter(Boolean).map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`; }
+export function typ(t) { return TYP[t] || t; }
+export function own(x) { return x.Side === W.Player; }
+export function up(f) { return UP.includes(f.Status) || !!f.Src; }
+export function fname(p) { return String(p || '').split(/[\\/]/).pop(); }
+export function sideName(s) { return s === 'Blue' ? 'Blue' : s === 'Red' ? 'Red' : 'neutral'; }
+export function baseName(q) { return W.ob.get(q.Base)?.Name ?? '?'; }
+export function editable(f) { return !!f && own(f) && f.Status === 'planned' && !W.Mission && (!W.You || f.Owner === W.You); }
+export function hostOnly() { return W.Mission || W.You ? 'disabled' : ''; }                     // loadouts per type are set by the host
+export function rt(f) { return pending && pending.id === f.Id ? pending.r : f.Route; }
+export function store(k, v) { try { localStorage.setItem('dcsfront.' + k, JSON.stringify(v)); } catch { } }
+export function recall(k) { try { return JSON.parse(localStorage.getItem('dcsfront.' + k)); } catch { return null; } }   // a hoisted declaration: the window modules read it while state.js is still evaluating (the import graph is cyclic)
+
+export const ov = $('#ov'), ctx = ov.getContext('2d'), mapEl = $('#map');
+
+// ---------- State: the single mutable store (every other module reads it, only these files write it) ----------
+export let W = null, S = null, loading = null;                       // W: /api/state (the campaign), S: /api/static (the catalogue), loading: the running fetch
+export let sel = null;                                               // selected object on the map: { t, id }
+export let assess = { id: 0, key: '', lines: [], busy: false };       // flight assessment in the Plan tab
+export let saveSel = 0, kprof = '';                                  // marked row of the save list, loadout profile of the Weapons tab
+export let ruler = { on: false, a: null, b: null, h: null };           // ruler: two clicks mark the measured line ends, h = live hover end
+export let mapEntered = false;                                       // map was entered this page load: entry centers on the action, once
+// the selection and the assessment are written from the map clicks and from the window actions alike
+export function setSel(v) { sel = v; }
+export function setAssess(v) { assess = v; }
+export function setSaveSel(v) { saveSel = v; }
+export function setKprof(v) { kprof = v; }
+export function setMapEntered(v) { mapEntered = v; }             // imported bindings are read-only: the window modules set the flag through here
+/// The catalogue, retried while the app is still starting (or just reloading).
+export async function getStatic() {
+  for (;;) {
+    try { S = await api('static'); return; }
+    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsFront.exe running?'); await new Promise(ok => setTimeout(ok, 1500)); }
+  }
+}
+export const open = new Set(), form = { task: '', sqn: '' };
+export const st = Object.assign({ screen: 'menu', layOpen: false, run: 16, wins: {} }, recall('st') || {});
+export const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000 }, recall('lay') || {});
+export function saveSt() { store('st', st); }
+
+export function who() { return recall('who') || {}; }
+export async function api(p, body) {
+  const h = { 'X-Who': encodeURIComponent(who().name || ''), 'X-Code': who().code || '' };      // players on the network; the host does not need this
+  const r = await fetch('/api/' + p, body === undefined ? { headers: h } : { method: 'POST', body: JSON.stringify(body), headers: h });
+  const t = await r.text();
+  if (r.status === 403) join();
+  if (!r.ok) throw new Error(t || 'Error ' + r.status);
+  return t ? JSON.parse(t) : null;
+}
+export async function run(f) { try { await f(); } catch (e) { toast(e.message); } await load(); }
+
+export function toast(m, ok, sticky) { const t = $('#toast'); t.textContent = m; t.className = ok ? 'ok' : ''; t.hidden = false; clearTimeout(toast.h); if (!sticky) toast.h = setTimeout(() => t.hidden = true, ok ? 3500 : 7000); }
+
+export function dlg(h) { const d = $('#dlg'); d.innerHTML = `<div class="card">${h}</div>`; d.hidden = false; }
+export function dlgClose() { $('#dlg').hidden = true; }
+/// Players: name + code of the host (it stands in the invite link)
+export function join() {
+  if ($('#dlg [data-jn]')) return;
+  const w = who(), code = new URLSearchParams(location.search).get('code') || w.code || '';
+  dlg(`<div class="card-h">Join the campaign</div><div class="nc-b"><p>The host runs the war – you claim and plan your own flights.</p><div class="form"><span>Your name</span><span><input data-jn maxlength="16" value="${esc(w.name || '')}" placeholder="callsign"></span><span>Code</span><span><input data-jc maxlength="6" value="${esc(code)}"></span></div></div><div class="nc-f"><span class="grow"></span><button class="go" data-act="joinok">Join</button></div>`);
+}
+
+// swap HTML only when it has changed and nobody is clicking or typing right now (otherwise clicks get lost)
+export function put(el, h, force) {
+  if (!el || el._h === h) return;
+  const a = document.activeElement;
+  if (!force && (down || (a && el.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)))) return;
+  el._h = h; el.innerHTML = h;
+}
+
+export function load() {
+  if (loading) return loading.then(load);                  // already running: fetch fresh afterwards
+  loading = (async () => {
+    try { W = await api('state'); }
+    catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsFront.exe running?'); return; }
+    try { W.at = performance.now(); if (!W.Nowar) index(); render(); }
+    catch (e) { console.error(e); toast('Display error: ' + e.message); }    // do not disguise it as "No connection"
+  })().finally(() => loading = null);
+  return loading;
+}
+
+export function index() {
+  W.fl = new Map(W.Flights.map(f => [f.Id, f]));
+  W.un = new Map(W.Units.map(u => [u.Id, u]));
+  W.ob = new Map(W.Objs.map(o => [o.Id, o]));
+  W.sq = new Map(W.Sqns.map(q => [q.Id, q]));
+  W.pk = new Map(W.Pkgs.map(p => [p.Id, p]));
+  W.mine = W.Flights.filter(f => f.Player && own(f) && (!W.You || f.Owner === W.You));                       // multiplayer: all flights of the next mission
+  W.pf = W.mine.find(f => f.Id === st.cur && !/gelandet|verloren|gestrichen/.test(f.Status)) || W.mine.find(f => !/gelandet|verloren|gestrichen/.test(f.Status)) || W.mine[0] || null;
+  W.Plan = W.pf && W.Plans[W.pf.Id];
+}
+
+export function item(s) {
+  if (!s || !W) return null;
+  return s.t === 'f' ? W.fl.get(s.id) : s.t === 'u' ? W.un.get(s.id) : s.t === 'o' ? W.ob.get(s.id) : s.t === 'c' ? W.Convoys.find(c => c.Id === s.id) : s.t === 'n' ? S.Nodes[s.id] : null;
+}
