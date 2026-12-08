@@ -8,6 +8,25 @@ static class Lua
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    // Mission-side script: mod/lua/NN-*.lua concatenated in this order into one Lua chunk, written into the .miz as l10n/DEFAULT/DcsFront.lua.
+    // The order is load-bearing: locals are chunk-local, so a fragment may only use names defined in a fragment above it (90-mp last, it closes the block).
+    static readonly string[] MissionFragments = ["00-bus.lua", "10-reporters.lua", "20-schedule.lua", "30-menu.lua", "40-bubble.lua", "50-iads.lua", "60-bulletin.lua", "90-mp.lua"];
+
+    /// The mission script as it goes into the mission: the fragments under mod/lua, verbatim, in order.
+    public static string MissionScript()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "mod", "lua");
+        if (!Directory.Exists(dir)) throw new InvalidOperationException("Mission script fragments missing: " + dir);
+        var sb = new StringBuilder();
+        foreach (var f in MissionFragments)
+        {
+            var p = Path.Combine(dir, f);
+            if (!File.Exists(p)) throw new InvalidOperationException("Mission script fragment missing: " + p);
+            sb.Append(File.ReadAllText(p));
+        }
+        return sb.ToString();
+    }
+
     /// All assignments "name = <value>" or "local name = <value>" at top level.
     public static Dictionary<string, object?> Parse(string s)
     {

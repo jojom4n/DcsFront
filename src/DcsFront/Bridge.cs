@@ -108,7 +108,7 @@ static class Bridge
             if (p[1] == "KILL" && p.Length > 4) p[4] = Real(w, p[4]);
             if (!w.MissionLive) { w.MissionLive = true; w.Log(w.Player, "dcs", "DCS mission running – the war clock now follows DCS."); }
             var t = w.MissionStart.Date.AddSeconds(N(p[2]));
-            if (t > w.Time) Sim.Advance(w, t);
+            if (t > w.Time) War.Advance(w, t);
             switch (p[1])
             {
                 case "POS" when p.Length >= 7:
@@ -116,7 +116,7 @@ static class Bridge
                     {
                         case Flight f:
                             f.X = N(p[4]); f.Z = N(p[5]); f.Alt = N(p[6]);
-                            if (f.Task == "Recon" && !f.Struck && f.Alive > 0 && f.Route.FirstOrDefault(r => r.Kind == "target") is { } tp && Geo.Dist(f.X, f.Z, tp.X, tp.Z) < 15000) Air.Photo(w, f);   // over the target: photos
+                            if (f.Task == "Recon" && !f.Struck && f.Alive > 0 && f.Route.FirstOrDefault(r => r.Kind == "target") is { } tp && Geo.Dist(f.X, f.Z, tp.X, tp.Z) < 15000) FlightOps.Photo(w, f);   // over the target: photos
                             break;
                         case Unit u: u.X = N(p[4]); u.Z = N(p[5]); break;
                         case Convoy c: c.X = N(p[4]); c.Z = N(p[5]); break;
@@ -126,7 +126,7 @@ static class Bridge
                     var wl = w.WhLast[(int)N(p[3])] = new() { ["fuel"] = N(p[4]) / 1000 };
                     foreach (var s in p.Length > 5 ? p[5].Split(';', StringSplitOptions.RemoveEmptyEntries) : []) if (s.Split('=') is [var ws, var n]) wl[ws] = N(n);
                     break;
-                case "T": Miz.Sync(w); if (AllHome(w)) return; break;                      // live commands via the hook
+                case "T": Mission.Sync(w); if (AllHome(w)) return; break;                      // live commands via the hook
                 case "MENU" when p.Length >= 5: Tasking.Menu(w, p[3], p[4], p.Length > 5 ? p[5] : ""); break;   // F10 → campaign
                 case "CMD": Note(w, "hook"); break;
                 case "SPAWN" when p.Length >= 4: InDcs(Ent(w, p[3]), true); break;      // scheduled group in the bubble: from now on DCS counts
@@ -170,12 +170,12 @@ static class Bridge
         if (mark == null)
         {
             w.DcsNotes.Add($"home:{w.Time.Ticks}");
-            Miz.Cmd("heim.lua", "trigger.action.outText('DcsFront: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
+            Mission.Cmd("heim.lua", "trigger.action.outText('DcsFront: all landed - mission ends in 5 minutes. To keep flying: F10 > Campaign > Next sortie.', 60)");
             return false;
         }
         if (w.Time < new DateTime(long.Parse(mark[5..])).AddMinutes(5)) return false;
         End(w, "all players landed");
-        Miz.Cmd("ende.lua", "trigger.action.outText('DcsFront: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
+        Mission.Cmd("ende.lua", "trigger.action.outText('DcsFront: all landed - mission evaluated. The admin plans the next one, the server then loads it automatically.', 120)");
         return true;
     }
 
@@ -248,9 +248,9 @@ static class Bridge
         Career.Kill(w, killer, SideOf(w, target), target.StartsWith('F'));
         if (!target.StartsWith('F') || Name.Match(killer) is not { Success: true } m || m.Groups[1].Value != "F") return;
         if (w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[2].Value)) is not { } f) return;
-        var q = Air.SqnOf(w, f);
+        var q = Sar.SqnOf(w, f);
         int pi = Pilot(w, killer);
-        if (pi >= 0 && pi < q.Pilots.Count && Career.In(w, killer) == null) Air.Credit(w, q, pi);
+        if (pi >= 0 && pi < q.Pilots.Count && Career.In(w, killer) == null) FlightOps.Credit(w, q, pi);
         f.Result += " Kill in DCS.";
         Deb(w, $"{Who(w, killer)} kills {Who(w, target)} ({weapon})");
     }
@@ -271,13 +271,13 @@ static class Bridge
                 bool? ejected = w.DcsNotes.Contains("pilotdead:" + name) ? false : w.DcsNotes.Contains("eject:" + name) ? true : null;
                 var me = Career.In(w, name);
                 string how = by == "" ? "lost in DCS" : $"shot down in DCS: {by}";
-                Air.Loss(w, f, how, f.Side.Enemy(), Pilot(w, name), ejected, me);
+                AirCombat.Loss(w, f, how, f.Side.Enemy(), Pilot(w, name), ejected, me);
                 if (me != null) Career.Down(w, me, how, by != "");
                 Deb(w, $"{f.Callsign} ({f.Type}) aircraft {m.Groups[3].Value} lost{tail}");
                 break;
             case "U" when w.Units.FirstOrDefault(u => u.Id == id) is { } u:
                 double before = u.Str;
-                Sim.Hit(w, u, 0.5 / Math.Max(1, u.Veh));             // DCS vehicle = battle group of the battalion
+                GroundWar.Hit(w, u, 0.5 / Math.Max(1, u.Veh));             // DCS vehicle = battle group of the battalion
                 Deb(w, $"{u.Name} ({u.Side.Label()}): vehicle destroyed, strength {before:P0} → {Math.Max(0, u.Str):P0}{tail}");
                 break;
             case "O" when w.Objs.FirstOrDefault(o => o.Id == id) is { } o:
@@ -287,14 +287,14 @@ static class Bridge
                 if (of > 0 && Scenario.Parts.TryGetValue(o.Kind, out var pl))   // building → part (runway, fuel depot …)
                 {
                     int pi = Scenario.PartAt(o.Kind, int.Parse(m.Groups[3].Value) - 1);
-                    bld = "building, " + Air.HitPart(w, o, pi, 1.0 / Math.Max(1, pl[pi].Types.Length));
+                    bld = "building, " + AirCombat.HitPart(w, o, pi, 1.0 / Math.Max(1, pl[pi].Types.Length));
                 }
                 else if (of > 0) o.Health = Math.Max(0, o.Health - 1.0 / of);
                 else
                 {
                     o.Health = Math.Max(0, o.Health - (role == "r" || o.Kind == OK.Tel ? 0.5 : role == "l" ? 0.15 : 0.1));
                     if (role == "l" && Scenario.Sams.TryGetValue(o.Sys, out var sam))
-                        o.Missiles = Math.Max(0, o.Missiles - sam.Missiles / Math.Max(1, sam.Parts.Where(p => Miz.Role(p.T) == "l").Sum(p => p.N)));
+                        o.Missiles = Math.Max(0, o.Missiles - sam.Missiles / Math.Max(1, sam.Parts.Where(p => Mission.Role(p.T) == "l").Sum(p => p.N)));
                     if (o.Health < 0.3) o.Missiles = 0;
                 }
                 w.Intel(o.Side.Enemy())[$"O{o.Id}"] = new Sight { X = o.X, Z = o.Z, T = w.Time, Src = "DCS sortie", Str = o.Health, Claim = true };   // only recon confirms it
@@ -306,7 +306,7 @@ static class Bridge
                 cv.Trucks -= k; cv.Missiles = cv.Missiles * cv.Trucks / (cv.Trucks + k);
                 if (cv.Trucks <= 0) w.Convoys.Remove(cv);
                 if (cv.Navy) w.Log(Side.None, "sea", $"{cv.Name}: {k} ship(s) sunk in combat.", cv.X, cv.Z);
-                Deb(w, cv.Navy ? $"{cv.Name}: {k} ship(s) sunk{tail}" : $"{Sim.Kind(cv).What} to {Sim.ObjName(w, cv.To)}: {k} {Sim.Kind(cv).Items} destroyed{tail}");
+                Deb(w, cv.Navy ? $"{cv.Name}: {k} ship(s) sunk{tail}" : $"{FrontGeo.Kind(cv).What} to {Intel.ObjName(w, cv.To)}: {k} {FrontGeo.Kind(cv).Items} destroyed{tail}");
                 break;
             case "Q" when w.Sqns.FirstOrDefault(q => q.Id == id) is { } q:
                 if (q.Ac > 0) { q.Ac--; q.Lost++; }
@@ -333,7 +333,7 @@ static class Bridge
         {
             if (o.Kind == OK.Airbase)                                         // only hits on the strip; depots/tanks count as buildings (DEAD)
             {
-                if (w.Th.Bases.FirstOrDefault(b => b.Id == o.BaseId) is { } rb && OnRunway(rb, x, z)) Deb(w, $"{o.Name}: runway hit by {weapon} – {Air.HitPart(w, o, 0, kg / 1200)}");
+                if (w.Th.Bases.FirstOrDefault(b => b.Id == o.BaseId) is { } rb && OnRunway(rb, x, z)) Deb(w, $"{o.Name}: runway hit by {weapon} – {AirCombat.HitPart(w, o, 0, kg / 1200)}");
                 continue;
             }
             double h0 = o.Health;
@@ -354,12 +354,12 @@ static class Bridge
     /// Helicopter landing in the field (true): own shot-down pilot within 500 m and cabin aboard → rescued.
     static bool Field(World w, string unit, double x, double z)
     {
-        if (Name.Match(unit) is not { Success: true } m || m.Groups[1].Value != "F" || w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[2].Value)) is not { } f || !Air.Helo(f.Type)) return false;
+        if (Name.Match(unit) is not { Success: true } m || m.Groups[1].Value != "F" || w.Flights.FirstOrDefault(f => f.Id == int.Parse(m.Groups[2].Value)) is not { } f || !Airframe.Helo(f.Type)) return false;
         Deb(w, $"{f.Callsign} aircraft {m.Groups[3].Value} lands off-field");
-        if (!Air.Cabin(f.Type) || w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, x, z)) is not { } d || Geo.Dist(d.X, d.Z, x, z) > 500) return true;
-        var name = Air.PilotOf(w, d).Name;
+        if (!Airframe.Cabin(f.Type) || w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, x, z)) is not { } d || Geo.Dist(d.X, d.Z, x, z) > 500) return true;
+        var name = Sar.PilotOf(w, d).Name;
         f.Result += $" {name} picked up.";
-        Air.Saved(w, d, $"CSAR: {f.Callsign} ({f.Type}) lands next to {name} and picks him up.");
+        Sar.Saved(w, d, $"CSAR: {f.Callsign} ({f.Type}) lands next to {name} and picks him up.");
         Deb(w, $"{f.Callsign}: {name} on board");
         return true;
     }
@@ -372,15 +372,15 @@ static class Bridge
         Deb(w, $"{f.Callsign} aircraft {m.Groups[3].Value} landed{(place == "" ? "" : " at " + place)}");
         if (w.DcsNotes.Count(s => s.StartsWith($"land:F{f.Id}-")) < f.Alive) return;
         if (f.Route.Any(r => r.Kind == "target" && r.T <= w.Time)) f.Struck = true;
-        Air.LandFlight(w, f);
+        FlightOps.LandFlight(w, f);
     }
 
     /// Debrief like BMS: course per flight (reports with callsign or target) and rating by task, target before/after, losses
     static Rating Rate(World w, Flight f, double t0)
     {
         int Fid(string s) => int.TryParse(s.Split(':')[1].Split('-')[0][1..], out var i) ? i : -1;
-        string? tn = f.TargetKind == "obj" ? w.Objs.FirstOrDefault(o => o.Id == f.Target)?.Name : f.TargetKind == "unit" ? w.Units.FirstOrDefault(u => u.Id == f.Target)?.Name : f.TargetKind == "convoy" ? Air.TargetName(w, "convoy", f.Target) : null;
-        double t1 = Air.TgtState(w, f) ?? (f.TargetKind == "convoy" ? 0 : -1), dmg = t0 >= 0 && t1 >= 0 ? t0 - t1 : 0;
+        string? tn = f.TargetKind == "obj" ? w.Objs.FirstOrDefault(o => o.Id == f.Target)?.Name : f.TargetKind == "unit" ? w.Units.FirstOrDefault(u => u.Id == f.Target)?.Name : f.TargetKind == "convoy" ? Stations.TargetName(w, "convoy", f.Target) : null;
+        double t1 = Loadout.TgtState(w, f) ?? (f.TargetKind == "convoy" ? 0 : -1), dmg = t0 >= 0 && t1 >= 0 ? t0 - t1 : 0;
         int lost = w.DcsNotes.Count(s => s.StartsWith($"dead:F{f.Id}-")), air = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:F")), gnd = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:")) - air;
         int pk = w.DcsNotes.Count(s => s.StartsWith("dead:F") && w.Flights.FirstOrDefault(x => x.Id == Fid(s))?.Pkg == f.Pkg) - lost;   // losses of the other flights in the package
         string Tg() => $"{tn}: {t0:P0} → {t1:P0}{(gnd > 0 ? $", {gnd} ground kill(s)" : "")}";
@@ -412,14 +412,14 @@ static class Bridge
             int up = !live ? 0 : w.DcsNotes.Count(s => s.StartsWith($"takeoff:F{f.Id}-") && !w.DcsNotes.Contains("dead:" + s[8..]));
             if (f.Player && up == 0)
             {
-                var q = Air.SqnOf(w, f);
+                var q = Sar.SqnOf(w, f);
                 q.Ac += f.Alive;                                 // never took off: aircraft back into the squadron
                 if (!w.Mp && f.Takeoff > w.Time) { foreach (var i in f.Pilots) q.Pilots[i].Sorties--; f.Pilots.Clear(); f.Status = "planned"; continue; }   // aborted before the takeoff time: stays planned, may fly right away
                 f.Status = "cancelled"; f.Done = true; f.Result = live ? "Player did not take off" : "Mission not flown";
                 continue;
             }
-            if (f.Player && up < f.Alive) { Air.SqnOf(w, f).Ac += f.Alive - up; f.Alive = up; }   // multiplayer: free seats not flown, back into the squadron
-            if (f.Player && w.DcsNotes.Count(s => s.StartsWith($"land:F{f.Id}-")) >= f.Alive) { Air.LandFlight(w, f); continue; }
+            if (f.Player && up < f.Alive) { Sar.SqnOf(w, f).Ac += f.Alive - up; f.Alive = up; }   // multiplayer: free seats not flown, back into the squadron
+            if (f.Player && w.DcsNotes.Count(s => s.StartsWith($"land:F{f.Id}-")) >= f.Alive) { FlightOps.LandFlight(w, f); continue; }
             if (!live) continue;
             if (f.Route.Any(r => r.Kind == "target" && r.T <= w.Time)) f.Struck = true;   // what happened in DCS, not evaluated abstractly once more
             if (f.Task == "CAS") f.Passes = 2;
@@ -428,14 +428,14 @@ static class Bridge
         w.Sorties = w.DcsNotes.Where(s => s.StartsWith("tgt:F")).Select(s => (Id: int.Parse(s[5..s.IndexOf('=')]), T0: double.Parse(s[(s.IndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture)))
             .Select(x => (F: w.Flights.FirstOrDefault(f => f.Id == x.Id), x.T0)).Where(x => x.F is { Status: not "planned" }).Select(x => Rate(w, x.F!, x.T0)).OrderByDescending(r => r.Player).ToList();
         if (w.Sorties.Where(r => r.Player).MinBy(r => r.Grade) is { } best)            // newspaper: the sortie of the players
-            Sim.News(w, best.Grade switch { 0 => $"{best.Task} mission a success: {best.Callsign} returns", 1 => $"Mixed results for {best.Callsign}", _ => $"{best.Callsign}'s {best.Task} mission fails" }, best.Why);
+            Intel.News(w, best.Grade switch { 0 => $"{best.Task} mission a success: {best.Callsign} returns", 1 => $"Mixed results for {best.Callsign}", _ => $"{best.Callsign}'s {best.Task} mission fails" }, best.Why);
         foreach (var u in w.Units) u.InDcs = false;
         foreach (var o in w.Objs) o.InDcs = false;
         foreach (var c in w.Convoys) c.InDcs = false;
         Stocktake(w);
         w.Log(w.Player, "dcs", $"DCS mission ended ({why}): {(w.Debrief.Count == 0 ? "no reports" : $"{w.Debrief.Count} reports in the debrief")}.");
         w.Mission = ""; w.MissionLive = false;
-        Miz.Cmds(true);
+        Mission.Cmds(true);
     }
 
     /// Stock check: what DCS took from the base stock beyond the booked starts (refuelling, rearming, hits on the depot) is also missing for the campaign.
@@ -450,7 +450,7 @@ static class Bridge
             foreach (var (k, v) in s) if (l.TryGetValue(k.Split('@')[^1], out var n)) gone[k.Split('@')[0]] = gone.GetValueOrDefault(k.Split('@')[0]) + Math.Max(0, v - n);
             double fuel = Math.Max(0, gone.GetValueOrDefault("fuel") - u.GetValueOrDefault("fuel"));
             int arms = 0;
-            foreach (var (c, g) in gone) if (c != "fuel" && (int)Math.Round(g - u.GetValueOrDefault(c)) is > 0 and var x) { var st = Air.Stores(w, o); st[c] = Math.Max(0, st.GetValueOrDefault(c) - x); arms += x; }
+            foreach (var (c, g) in gone) if (c != "fuel" && (int)Math.Round(g - u.GetValueOrDefault(c)) is > 0 and var x) { var st = Loadout.Stores(w, o); st[c] = Math.Max(0, st.GetValueOrDefault(c) - x); arms += x; }
             o.Fuel = Math.Max(0, o.Fuel - fuel);
             if (fuel >= 0.1 || arms > 0) w.Log(o.Side, "dcs", $"{o.Name}: DCS used more than planned – {fuel:0.#} t fuel, {arms} weapons taken from stock.", o.X, o.Z);
         }

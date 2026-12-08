@@ -9,16 +9,23 @@ persistent war in the background, builds a DCS mission for the flight you pick f
 the ATO, and folds the results back into the campaign. GPL-3.0, Windows-only.
 
 - `src/DcsFront/` — the C# application (single project, `net8.0-windows`, WinForms).
-- `web/` — the browser UI served by the app (`app.js`, MapLibre assets, geojson data).
-- `mod/` — the DCS mission-side Lua (`DcsFront.lua`) injected into generated missions.
+- `web/` — the browser UI served by the app (ES modules under `web/js/`, MapLibre assets, geojson data).
+- `mod/` — the DCS mission-side Lua: `mod/lua/NN-*.lua` fragments, concatenated in filename order into `DcsFront.lua` by `data/Lua.cs`, plus the standalone `DcsFrontHook.lua`.
 - `installer/` — Inno Setup script, `build.cmd`, the full user manual (`README.txt`).
 - `tests/` — Lua scripts run inside DCS (`campaigntest.lua`, `hooktest.lua`), not a .NET test project.
 - `docs/` — design notes and generated map assets.
 
-Core source files, by size of responsibility: `Program.cs` (startup, CLI, the whole
-self-test), `Air.cs` (loadouts, threat grid, route planning), `Sim.cs`/`Scenario.cs`
-(campaign state, SAM catalogue), `Miz.cs` (.miz writer), `Theater.cs` (terrain,
-loadout/pylon data tables), `Web.cs` (HTTP server + API), `Model.cs`, `Tasking.cs`.
+Layout, one owner per subsystem; each layer only talks downward, and
+`Campaign/` holds no reference to `Air/` (checked by grep, see Working notes):
+
+- `Air/` — the air engine: `Airframe`/`Loadout` (airframe data, stores), `ThreatModel`/`ThreatGrid`/`Routing` (threat bands, reach, A* route), `Stations`/`Targeting`/`MissionPlan`/`Offers`/`Packages` (what to fly, where, with whom), `AirCombat`/`FlightOps`/`Sar` (resolutions, launch/land/re-arm, CSAR).
+- `Campaign/` — the ground and sea war: `FrontGeo` (roads, front and security line), `GroundWar` (movement, capture, combat), `NavyOps`, `CampaignOps` (operations, staging, reserves, ROE), `Logistics` (depots, truck and rail columns, production), `RocketWar`, `Intel` (the hourly round, weather, reconnaissance, sitrep and headlines).
+- `Mission/` — the .miz writer: `Mission`/`MissionEnv`/`MissionGround`/`MissionAir`/`MissionTasks`/`MissionBrief`/`MissionComms`, and the cockpit DTC pages behind the writer table in `MissionDtc.cs`.
+- `Web/` — `WebServer` (HttpListener + LAN relay), `WebState`, `WebClock`, `Api`, and `CampaignView`: the read model the browser sees, the only `Web/` file allowed to read engine internals.
+- `Terrain/` — reading the DCS install (terrain, airfields, height, relief); `orbat/` — order of battle, name pools and the SAM catalogue; `data/Lua.cs` — the Lua assembly.
+- `test/` — `Program.cs` (entry point) plus one `SelfTest.<Suite>.cs` per feature suite, dispatched by the keyword table in `test/SelfTest.cs`.
+- `War.cs` — the clock: the only file that knows the order of the simulation steps.
+- Root files: `Model.cs` (world records and the save format), `Bridge.cs` (DCS-side feedback), `Scenario`-adjacent `Auto.cs`/`Gulf.cs`/`Syria.cs`, `Tiles.cs`, `Geo.cs`, `Tasking.cs`, `Career.cs`.
 
 ## Build and verify
 
@@ -31,7 +38,8 @@ DCSFRONT_DEV='C:\Users\<you>\AppData\Local\Temp\dcsfront-dev' src/DcsFront/bin/R
 it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSFRONT_DEV=1`
 writes saves into a junk `.\1\` folder next to the current directory). It also stops the
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
-the number of `ERROR` lines. Baseline on `develop`: **75 OK / 0 ERRORS**.
+the number of `ERROR` lines. Baseline on `develop`: **252 OK / 0 ERRORS**, and the build
+must be warning-free.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria carrier bda gulf supply`. Run them when you
@@ -40,14 +48,14 @@ touch the subsystem they cover, e.g. `… --test heli` after any route/altitude 
 Installer: `installer\build.cmd` (needs .NET 8 SDK + Inno Setup 6). Only needed for
 release work.
 
-### Known pre-existing failures — do not "fix" them by accident
+### Self-test notes
 
-- One compiler warning is expected and pre-existing: `CS8073` in `Auto.cs:314`.
-- The `--test` run ends with an **unhandled** `InvalidOperationException:
-  "Sequence contains no matching element"` inside `MizTest`
-  (`ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')))`). It happens on
-  `upstream/main` too, after the checks have printed. Count the `OK`/`ERROR` lines;
-  do not treat the crash as your regression, and do not mask it.
+- The warehouse reconciliation in `MizTest` needs the hook's weapon list
+  (`Weapons-wsType.txt` in the data folder, written by the DCS hook at DCS start). On a
+  machine without DCS the self-test writes its own list there for the duration of the
+  check and restores the folder afterwards; without it `Warehouses` leaves the base stock
+  unlimited and the reconciliation has nothing to reconcile. That case now prints an
+  `ERROR` line instead of throwing `InvalidOperationException` out of `WhStart.First`.
 
 ## Language and style
 
@@ -61,7 +69,7 @@ release work.
   (`Campaign-0-Situation.png`), the DTC file (`DTC/Campaign.dtc`), the mission folder
   (`Saved Games\DCS\Missions\Campaign`), start types (`cold`, `hot`, `runway`,
   `air start`), status words and event kinds. The Lua in `mod/` and the checks in
-  `Program.cs` read these literally - rename them on both sides together.
+  `test/SelfTest.*.cs` read these literally - rename them on both sides together.
 - **Commit messages and PR text: English**, one sentence stating what changed and why
   (`Route planning around SAM engagement bands, per theatre and above ground`).
 - No CJK characters anywhere in source or data.
@@ -95,11 +103,23 @@ is never rebased.
   `src/DcsFront/`, referenced by `DcsFront.csproj`). Add data there, not in code.
 - Local datamine caches (`dcs_db.json`, `dcs_missiles.json`, `dcs_templates.json`) are
   gitignored, machine-specific, and must never be committed.
-- The threat/route model in `Air.cs` (`ThreatGrid`, `Reach`, `BuildRoute`) is the part
-  with the most subtle invariants: engagement bands are AGL over the site's own ground,
-  radar horizon is computed over the crest strictly between site and point, and the A*
-  grid is built per leg with a margin — never reintroduce a fixed global grid box.
+- The threat/route model in `Air/ThreatGrid.cs` and `Air/Routing.cs` (`ThreatGrid`,
+  `Reach`, `BuildRoute`) is the part with the most subtle invariants: engagement bands
+  are AGL over the site's own ground, radar horizon is computed over the crest strictly
+  between site and point, and the A* grid is built per leg with a margin — never
+  reintroduce a fixed global grid box.
+- Layering is enforced by grep, not by convention: `git grep -n "Air\." src/DcsFront/Campaign`
+  must stay empty, and `git grep -nE "Air\.|Sim\.|ThreatModel\." src/DcsFront/Web` may only
+  match `CampaignView.cs`.
 - Performance is guarded by a self-test check: `speed … s of compute per war day`
   must stay under 10 s (currently ~2.3 s).
 - Behaviour changes worth disclosing in a PR: they surface as differences in the suite
   counts (e.g. a Mi-8P CAS flight no longer planned once SAM engagement bands are real).
+
+## Assistant skills
+
+- A maintained map of the codebase (which file owns which subsystem, the simulation
+  invariants, the reading order) lives in the managed skill `dcsfront-codebase-tour`.
+  Load it (`skill://dcsfront-codebase-tour`) before answering architecture questions,
+  writing documentation, or changing a subsystem you have not read yet; update it with
+  `manage_skill` when a refactor makes a line of it wrong.

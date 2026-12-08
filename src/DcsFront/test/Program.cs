@@ -1,0 +1,23 @@
+// Program - the ambient environment (Dev, Opt, Dir, SavedGames) and the command line entry point
+// Depends on: SelfTest, Balance, Web, Theater, Scenario.
+
+namespace DcsFront;
+
+static class Program
+{
+    public static readonly string? Dev = Environment.GetEnvironmentVariable("DCSFRONT_DEV");   // developer run: own data folder, no browser
+    /// Optional parts chosen in the setup ({app}\options.ini, e.g. "Splash=0"); without the file (developer, tests) everything is on.
+    public static bool Opt(string key) => !(File.Exists(Path.Combine(AppContext.BaseDirectory, "options.ini"))
+        && File.ReadLines(Path.Combine(AppContext.BaseDirectory, "options.ini")).Any(l => l.Trim().Equals(key + "=0", StringComparison.OrdinalIgnoreCase)));
+    public static string Dir => Dev ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DcsFront");
+    public static string SavedGames => new[] { "DCS", "DCS.openbeta" }.Select(n => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games", n))
+        .FirstOrDefault(Directory.Exists) ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Saved Games", "DCS");
+
+    static int Main(string[] args)
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        if (args.Contains("--test")) return SelfTest.Test(Theater.Get("Caucasus"), args.Contains("gulf"));
+        if (args.Contains("--balance")) { var set = Scenario.All.FirstOrDefault(s => args.Contains(s.Id)) ?? Scenario.Caucasus; Balance.Run(Theater.Get(set.Map), args.Select(a => int.TryParse(a, out var n) ? n : 0).FirstOrDefault(n => n > 0, 7), [1, 2, 3, 4], set.Id); return 0; }
+        return Web.Serve(Dev == null ? 8642 : 8643);     // 8787 is taken here by the Foundry companion; developer run next to the installed version
+    }
+}

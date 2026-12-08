@@ -134,7 +134,7 @@ static class Gulf
         Cargo = port => port.Name.Contains("Jebel Ali") || port.Name.Contains("Fujairah") ? (300, 600) : (400, 400),   // oil ports
         Rockets = [(Side.Red, "Missile Brigade Bastak", 6), (Side.Red, "Drone Base Bandar Khamir", 8)],
         Tels = [(Side.Red, "Bastak", 3, "Scud")],
-        RedNames = IranNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = EmiratiNames, Temp = 29,
+        RedNames = IranNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = EmiratiNames, Temp = 29,
     };
 
     // ---------- 1: landing in the northern Emirates ----------
@@ -311,7 +311,7 @@ static class Gulf
     {
         BlueBases = [4, 5, 6, 7, 10, 12, 14, 17, 20, 22, 23, 25, 28, 29],
         Sqns = [.. Air.Where(q => q.Name is not ("480th FS Warhawks" or "74th FS Flying Tigers"))],   // without a land war the USA sends fewer
-        Sea = [(Side.Red, 13999, 50800, ""), (Side.Red, 6367, -224051, ""), .. BlueSea],   // Iranian ships through the Strait of Hormuz or from the northern Gulf
+        Sea = [(Side.Red, 24279, 42566, ""), (Side.Red, 6367, -224051, ""), .. BlueSea],   // Iranian ships north of Qesh into Bandar Abbas, or through the Strait of Hormuz to Bandar Lengeh
         Objs =
         [
             .. Iran,

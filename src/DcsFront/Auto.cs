@@ -309,9 +309,9 @@ static class Auto
         foreach (var (k, s, at, _, _, _) in objs.Where(o => o.K == OK.Port))
         {
             var t = land.First(x => x.Name == at);
-            var p = Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
-                .Where(p => SideAt(p.X, p.Z) == s && th.Water(p.X, p.Z) && Scenario.Lane(th, p.X, p.Z, t.X, t.Z)).MaxBy(p => Math.Abs(D(p.X, p.Z)));
-            if (p != null) sea.Add((s, Math.Round(p.X), Math.Round(p.Z), ""));
+            var cand = Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
+                .Where(q => SideAt(q.X, q.Z) == s && th.Water(q.X, q.Z) && Scenario.Lane(th, q.X, q.Z, t.X, t.Z)).ToList();
+            if (cand.Count > 0) { var p = cand.MaxBy(q => Math.Abs(D(q.X, q.Z))); sea.Add((s, Math.Round(p.X), Math.Round(p.Z), "")); }
         }
 
         // places: side by position; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
@@ -324,7 +324,7 @@ static class Auto
             int n = 0;
             foreach (var a in Air.Where(a => a.S == s))
             {
-                var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsFront.Air.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
+                var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsFront.Airframe.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
                 sqns.Add((s, s == Side.Red ? "Russia" : "USA", a.Type, a.Name, b.Id, a.N, a.Roles));
             }
         }
@@ -346,7 +346,7 @@ static class Auto
             Caps = axes.Count >= 2 ? [("Front A", 0, true, Side.None, 0, 0), ("Front B", axes.Count - 1, false, Side.None, 0, 0)]
                  : axes.Count == 1 ? [("Front", 0, true, Side.None, 0, 0)]
                  : [("Front", -1, true, Side.Blue, Pt(-50000, lc).X, Pt(-50000, lc).Z), ("Front", -1, true, Side.Red, Pt(50000, lc).X, Pt(50000, lc).Z)],
-            RedNames = Scenario.RedNames, BlueNames = Scenario.UsNames, BlueFirst = Scenario.UsFirst, HostNames = Scenario.UsNames,
+            RedNames = Callsigns.RedNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = Callsigns.UsNames,
             Temp = Math.Round(Math.Clamp(40 - 0.6 * la0, -10, 32)),
         };
         lock (Sets) Sets[th.Map.Id] = set;

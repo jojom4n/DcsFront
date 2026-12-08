@@ -82,7 +82,7 @@ This publishes a self-contained single-file exe, runs the self-test (`DcsFront.e
 
 ## Branches
 
-`develop` is where our work lands. `main` mirrors upstream and is never committed to. Fix branches (`fix-*`) are cut from upstream and submitted as pull requests.
+`develop` is where our work lands and the base of every new branch. A `fix-*` branch carries one self-contained fix as a single squashed commit, a `feat-*` branch one feature and is merged back with a merge commit. `main` is the old mirror of upstream, kept as history only; the four `fix-*` branches already open as pull requests against upstream keep their upstream base.
 
 ## License
 

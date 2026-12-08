@@ -24,7 +24,7 @@ public class Obj
     public bool IsIR;                     // SAM: IR seeker: no radar horizon, so terrain masking does not shorten it
     public DateTime QuietUntil;
     public bool InDcs, Decoy, Exposed;          // decoy (air defense deception); recognised as a decoy by the enemy
-    public Dictionary<string, int>? Arms;       // weapon stock per class (airfields, Air.ArmClasses), null = not built yet (target value)
+    public Dictionary<string, int>? Arms;       // weapon stock per class (airfields, Loadout.ArmClasses), null = not built yet (target value)
     public double[]? Parts;                     // condition per part (Scenario.Parts: runway, shelter, fuel farm …), null = all like Health
     double h = 1;
 
@@ -94,7 +94,7 @@ public class Sqn
     public string[] Roles = [];
     public List<Pilot> Pilots = [];
     public List<DateTime> Repair = [];
-    public bool Player => Air.Flyable(Type);  // types with a cockpit in DCS: every flight of them can be taken over
+    public bool Player => Airframe.Flyable(Type);  // types with a cockpit in DCS: every flight of them can be taken over
 }
 
 public class Wp { public string Name = "", Kind = "nav"; public double X, Z, Alt, Spd; public DateTime T; }
