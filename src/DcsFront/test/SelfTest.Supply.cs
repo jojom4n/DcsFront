@@ -51,13 +51,13 @@ static class SupplyTest
         check(closed && Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is [_], "snow closes the cross pass, open again afterwards");
 
         var ow = OrbatBuild.Create(th, 11); Sim.Advance(ow, ow.Time.AddHours(3));
-        var offers = Air.Offers(ow);
+        var offers = MissionBoard.Offers(ow);
         var of = offers.FirstOrDefault(o => o.Kind != "station");
-        var tf = of == null ? null : Air.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn);
-        var cs = Air.Offers(ow).FirstOrDefault(o => o.Kind == "station");
-        var cf = cs == null ? null : Air.TakeOffer(ow, "CAP", "station", cs.Id, cs.Sqn);
+        var tf = of == null ? null : MissionBoard.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn);
+        var cs = MissionBoard.Offers(ow).FirstOrDefault(o => o.Kind == "station");
+        var cf = cs == null ? null : MissionBoard.TakeOffer(ow, "CAP", "station", cs.Id, cs.Sqn);
         check(offers.Select(o => o.Type).Distinct().Count() >= 3 && tf?.Sqn == of!.Sqn && tf.Task == of.Task && tf.Status == "planned" && cf?.Task == "CAP" && cf.Takeoff > ow.Time
-              && Air.Offers(ow).Where(o => o.Kind == of.Kind && o.Id == of.Id).All(o => o.Why.Contains("second strike")),
+              && MissionBoard.Offers(ow).Where(o => o.Kind == of.Kind && o.Id == of.Id).All(o => o.Why.Contains("second strike")),
             $"task list: {offers.Count} tasks ({string.Join(", ", offers.Select(o => o.Type).Distinct())}), {of?.Task} {of?.Name} created as {tf?.Callsign}, CAP {cf?.Callsign}");
     }
 

@@ -26,7 +26,7 @@ static class NavyTest
         }
         check(!w.Convoys.Contains(fr) && w.Events.Any(e => e.Kind == "sea" && e.Text.Contains("sunk by " + red.Name)), $"blockade: freighter sunk after {h} h, {red.Name} still {red.Missiles} AShM");
         var hq = w.Sqns.First(q => q.Side == Side.Blue && q.Type == "FA-18C_hornet");
-        var pk = Air.Package(w, Side.Blue, "Antiship", "convoy", red.Id, new P(red.X, red.Z), "test", hq.Id);
+        var pk = Packages.Package(w, Side.Blue, "Antiship", "convoy", red.Id, new P(red.X, red.Z), "test", hq.Id);
         var core = pk == null ? null : w.Flights.FirstOrDefault(f => f.Pkg == pk.Id && f.Task == "Antiship");
         var tp = core?.Route.FirstOrDefault(r => r.Kind == "target");
         double sd = tp == null ? 0 : Geo.Dist(tp.X, tp.Z, red.X, red.Z);

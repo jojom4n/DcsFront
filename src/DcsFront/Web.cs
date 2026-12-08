@@ -263,7 +263,7 @@ static class Web
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 Mia();
-                var f = Air.TakeOffer(W, (string)j["Task"]!, (string)j["Kind"]!, (int)j["Target"]!, (int)j["Sqn"]!);
+                var f = MissionBoard.TakeOffer(W, (string)j["Task"]!, (string)j["Kind"]!, (int)j["Target"]!, (int)j["Sqn"]!);
                 W.Log(W.Player, "ato", $"{W.Pkgs.First(p => p.Id == f.Pkg).Name} created (TOT {f.Tot:HH:mm}).");
                 Take(f, you);
                 return new { f.Id };
@@ -272,13 +272,13 @@ static class Web
             {
                 var f = Fl(j);
                 if (f.Side != W.Player || f.Status != "planned" || you != null && (!f.Player || f.Owner != you)) throw new ArgumentException("Only your own planned flights can be changed");
-                if (j["Sqn"] is { } sq) Air.Swap(W, f, (int)sq!);
+                if (j["Sqn"] is { } sq) Packages.Swap(W, f, (int)sq!);
                 if (j["Type"] is { } ty) Airframe.Retype(W, f, (string)ty!);
                 if (j["Start"] is { } st) f.Start = (string)st!;
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
                 if (j["N"] is { } nn)                                   // make the formation smaller/bigger: empty seats stay in the squadron
                 {
-                    f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Air.Free(W, Air.SqnOf(W, f))));
+                    f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Stations.Free(W, Air.SqnOf(W, f))));
                     var c = (f.Crew == "" ? "P" : f.Crew).PadRight(f.N, 'K')[..f.N];
                     f.Crew = c.Contains('P') ? c : "P" + c[1..];
                 }
@@ -372,7 +372,7 @@ static class Web
                     "unit" => W.Intel(W.Player).TryGetValue($"U{id}", out var s) ? new P(s.X, s.Z) : throw new ArgumentException("Unit not spotted"),
                     _ => throw new ArgumentException("Unknown target type"),
                 };
-                var pk = Air.Package(W, W.Player, task, kind, id, pos, "Commander's order", (int?)j["Sqn"]);
+                var pk = Packages.Package(W, W.Player, task, kind, id, pos, "Commander's order", (int?)j["Sqn"]);
                 if (pk == null) throw new ArgumentException("No suitable squadron available (range, readiness, night)");
                 W.Log(W.Player, "ato", $"{pk.Name} created (TOT {pk.Tot:HH:mm}).");
                 return new { pk.Id };
@@ -416,7 +416,7 @@ static class Web
                 Process.Start(new ProcessStartInfo(f.FullName) { UseShellExecute = true });
                 return null;
             }
-            case "phase": W.CmdOf(W.Player).Set = Math.Clamp((int)j["Phase"]!, 0, 4); Air.Commander(W, W.Player); return null;
+            case "phase": W.CmdOf(W.Player).Set = Math.Clamp((int)j["Phase"]!, 0, 4); MissionPlan.Commander(W, W.Player); return null;
             case "truce":                                               // accept the AI ceasefire offer = end of war along the front
                 if (W.Truce == "") return null;
                 if ((bool)j["Accept"]!) { (W.Over, W.Speed) = ($"Ceasefire – the war ends along the current front line. {W.Truce}", 0); W.Log(Side.None, "war end", W.Over); }
@@ -451,7 +451,7 @@ static class Web
             Nodes = Array.Empty<object>(), Edges = Array.Empty<object>(), Axes = Array.Empty<object>(), Bases = Array.Empty<object>(),
             Terrain = new { X0 = 0.0, Z0 = 0.0, X1 = 0.0, Z1 = 0.0 },
             Tiles = new { dem = new { MinZoom = 0, MaxZoom = 0 }, img = (object?)null }, MapId = "", Tile = Tiles.Size,
-            Speeds, Air.Phases,
+            Speeds, Targeting.Phases,
             Loads = new Dictionary<string, List<object>>(),
             Stations = new Dictionary<string, Dictionary<int, string>>(),
             Wpn = new Dictionary<string, object[]>(),
@@ -474,7 +474,7 @@ static class Web
             Bases = W.Th.Bases.Select(b => new { b.Id, b.Name, b.X, b.Z, b.RwyHdg, b.Rwy }),
             Terrain = new { X0 = W.Th.HX0 - W.Th.HH * W.Th.HCell, Z0 = W.Th.HZ0, X1 = W.Th.HX0, Z1 = W.Th.HZ0 + W.Th.HW * W.Th.HCell },   // height grid: the frame every basemap shares
             Tiles = TileMeta(), MapId = W.Th.Map.Id, Tile = Tiles.Size,
-            Speeds, Air.Phases,
+            Speeds, Targeting.Phases,
             Loads = Playable.ToDictionary(t => t, t => W.Th.Payloads.GetValueOrDefault(t, []).Select(p => new { p.Name, Pyl = p.Pylons.ToDictionary(y => y.Num, y => y.Clsid) })),
             Stations = Playable.ToDictionary(t => t, W.Th.Stations),
             Wpn = Playable.SelectMany(t => W.Th.Stations(t).Values.SelectMany(v => v)).Concat(Playable.SelectMany(t => W.Th.Payloads.GetValueOrDefault(t, [])).SelectMany(p => p.Pylons.Select(y => y.Clsid)))
@@ -611,7 +611,7 @@ static class Web
             Events = w.Events.Where(e => e.Side == me || e.Side == Side.None || !w.Fog).TakeLast(400),
             Threats = ThreatModel.Threats(w, me, 3000).Select(t => t.Name),
             w.Report, Downed = w.Downed.Count(d => d.Side == me), w.Logbook, w.Me,
-            w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? Air.Offers(w).Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, Stars = ThreatModel.StarsOffer(w, o) }) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
+            w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()), Offers = w.Over == "" ? MissionBoard.Offers(w).Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, Stars = ThreatModel.StarsOffer(w, o) }) : [], Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
                 new { Comm = new[] { Miz.Comm(w, pf, 1), Miz.Comm(w, pf, 2) }, Cmds = Miz.Cmds(w), Alt = new[] { Miz.AltWarn(w).Baro, Miz.AltWarn(w).Rdr }, Tacan = Miz.TacanOf(w, pf), Dtc = Miz.DtcName(), Home = Miz.Home(w, pf).Name }),
         };
     }

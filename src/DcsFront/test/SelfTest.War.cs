@@ -20,7 +20,7 @@ static class WarTest
         check(!before && Sim.Roe(w, fac) && w.Events.Any(e => e.Text.StartsWith("Escalation")), "war phases: factories a target only from phase 2");
         var ax = w.Axes[0];
         (ax.Op, ax.OpSide, w.Time) = ("attack", Side.Blue, w.Time.Date.AddHours(10));
-        for (int i = 0; i < 300 && !w.Flights.Any(f => f.TargetKind == "drop"); i++) Air.Assault(w, Side.Blue);
+        for (int i = 0; i < 300 && !w.Flights.Any(f => f.TargetKind == "drop"); i++) MissionPlan.Assault(w, Side.Blue);
         var lf = w.Flights.FirstOrDefault(f => f.TargetKind == "drop" && f.Task == "Transport");
         if (lf != null) Sim.Drop(w, lf);
         check(lf != null && w.Nodes[lf.Target].Owner == Side.Blue && w.Units.Any(u => u.Name.StartsWith("Air assault")),

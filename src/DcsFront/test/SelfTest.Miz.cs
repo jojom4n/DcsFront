@@ -161,7 +161,7 @@ static class MizTest
         var dk = Regex.Match(c3, "\\[\"k\"\\] = \"(D:[^\"]+)\"").Groups[1].Value;
         Bridge.Feed(m, [Ln(2740, "MENU", $"F{pf.Id}-1|pick|{dk}")]); var c4 = Last();
         check(c1.Contains("[\"say\"]") && c2.Contains("[\"smoke\"]") && c2.Contains("{POS}") && dk != "" && pf.Task == dk.Split(':')[1] && c4.Contains("[\"mark\"]"),
-            $"F10 campaign: situation, JTAC with smoke and coordinates, pop-up target {dk} taken over ({pf.Task} {Air.TargetName(m, pf.TargetKind, pf.Target)})");
+            $"F10 campaign: situation, JTAC with smoke and coordinates, pop-up target {dk} taken over ({pf.Task} {Stations.TargetName(m, pf.TargetKind, pf.Target)})");
         // A helicopter lands in the terrain beside a shot-down pilot: picked up, does not count as a landing; the situation names him with smoke
         var ty0 = pf.Type; pf.Type = "UH-1H";
         var dq = Air.SqnOf(m, pf); var dn = new Downed { Id = m.NewId(), Side = pf.Side, Sqn = dq.Id, Pilot = 0, X = pf.X + 3000, Z = pf.Z, T = m.Time };

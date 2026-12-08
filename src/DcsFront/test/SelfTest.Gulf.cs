@@ -32,7 +32,7 @@ static class GulfTest
             if (set != Gulf.Landing) continue;
             var m = OrbatBuild.Create(th, 5, set.Id); Sim.Advance(m, m.Time.AddHours(3));
             var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
-                ?? (Air.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // the AI happened not to plan one: take it from the task list
+                ?? (MissionBoard.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? MissionBoard.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // the AI happened not to plan one: take it from the task list
             if (pf == null) { check(false, "Gulf: a playable strike flight"); continue; }
             pf.Player = true; pf.Start = "cold";
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestGolf");

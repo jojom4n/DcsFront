@@ -379,7 +379,7 @@ static class Bridge
     static Rating Rate(World w, Flight f, double t0)
     {
         int Fid(string s) => int.TryParse(s.Split(':')[1].Split('-')[0][1..], out var i) ? i : -1;
-        string? tn = f.TargetKind == "obj" ? w.Objs.FirstOrDefault(o => o.Id == f.Target)?.Name : f.TargetKind == "unit" ? w.Units.FirstOrDefault(u => u.Id == f.Target)?.Name : f.TargetKind == "convoy" ? Air.TargetName(w, "convoy", f.Target) : null;
+        string? tn = f.TargetKind == "obj" ? w.Objs.FirstOrDefault(o => o.Id == f.Target)?.Name : f.TargetKind == "unit" ? w.Units.FirstOrDefault(u => u.Id == f.Target)?.Name : f.TargetKind == "convoy" ? Stations.TargetName(w, "convoy", f.Target) : null;
         double t1 = Loadout.TgtState(w, f) ?? (f.TargetKind == "convoy" ? 0 : -1), dmg = t0 >= 0 && t1 >= 0 ? t0 - t1 : 0;
         int lost = w.DcsNotes.Count(s => s.StartsWith($"dead:F{f.Id}-")), air = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:F")), gnd = w.DcsNotes.Count(s => s.StartsWith($"score:F{f.Id}:")) - air;
         int pk = w.DcsNotes.Count(s => s.StartsWith("dead:F") && w.Flights.FirstOrDefault(x => x.Id == Fid(s))?.Pkg == f.Pkg) - lost;   // losses of the other flights in the package

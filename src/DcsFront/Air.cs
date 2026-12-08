@@ -8,16 +8,14 @@ static class Air
     internal const string MR = "CAP,Escort,Sweep,Strike,SEAD,CAS,BAI,Interdiction,OCA", FTR = "CAP,Escort,Sweep", FS = "CAP,Escort,Sweep,Strike", STK = "Strike,Interdiction,OCA,BAI",
         ATK = "CAS,BAI,Interdiction", CB = "CAS,BAI", FA = "CAP,Escort,Strike,SEAD,CAS,BAI,Interdiction", TR = "Transport";
     /// Helicopters do not get over mountains above their service ceiling (Caucasus main ridge): direct way from the place to the target.
-    static bool Reach(World w, Sqn q, P tgt)
+    internal static bool Reach(World w, Sqn q, P tgt)
     {
         if (!Airframe.Helo(q.Type)) return true;
-        var b = new P(BaseOf(w, q).X, BaseOf(w, q).Z);
+        var b = new P(Stations.BaseOf(w, q).X, Stations.BaseOf(w, q).Z);
         int k = (int)(Geo.Dist(b, tgt) / 2000) + 1;                      // gapless: every 2 km, radius 2 km
         for (int i = 0; i <= k; i++) { var p = Geo.Lerp(b, tgt, i / (double)k); if (w.Th.Peak(p.X, p.Z, 2000) + 150 > Airframe.PerfOf(q.Type).Ceil) return false; }
         return true;
     }
-
-    public static readonly string[] BlueCs = ["Enfield", "Springfield", "Uzi", "Colt", "Dodge", "Ford", "Chevy", "Pontiac"];
 
     // ---------- Bewaffnung ----------
 
@@ -28,479 +26,6 @@ static class Air
 
 
     // ---------- Planning ----------
-
-    record Station(string Name, P Pos, double Alt, string Task, bool Night = false);
-
-    /// CAP: over own front position on an axis (30 km back) or fixed (start layout); Night = held at night too. Never inside the screen of known SAMs.
-    static IEnumerable<Station> CapStations(World w, Side s) => RawCaps(w, s).Select(st => st with { Pos = Clear(w, s, st.Pos, st.Alt) });
-    static IEnumerable<Station> RawCaps(World w, Side s)
-    {
-        foreach (var (name, ax, night, side, x, z) in w.S.Caps)
-        {
-            if (ax < 0) { if (side == s) yield return new Station($"CAP {name}", new(x, z), 8000, "CAP", night); continue; }
-            if (ax >= w.Axes.Count || Sim.Front(w, w.Axes[ax]) is not var (rf, bf)) continue;
-            var own = w.Nodes[s == Side.Red ? rf : bf]; var en = w.Nodes[s == Side.Red ? bf : rf];
-            double brg = Geo.Brg(new P(en.X, en.Z), new P(own.X, own.Z));
-            yield return new Station($"CAP {name}", Geo.Move(new P(own.X, own.Z), brg, 30000), 8000, "CAP", night);
-        }
-    }
-
-    static IEnumerable<Station> SupportStations(World w, Side s) => w.S.Support.Where(t => t.S == s).Select(t => new Station(t.Name, Clear(w, s, new(t.X, t.Z), t.Alt), t.Alt, t.Task));
-
-    /// Push a station out of the rings of known SAM sites (5 km clearance): fighters, AWACS and tankers do not orbit inside the enemy screen.
-    static P Clear(World w, Side s, P p, double alt)
-    {
-        var th = ThreatModel.Threats(w, s, alt);
-        for (int i = 0; i < 8 && th.FirstOrDefault(t => Geo.Dist(t.X, t.Z, p.X, p.Z) < t.R + 5000) is { } t; i++)
-            p = Geo.Move(new P(t.X, t.Z), Geo.Brg(new P(t.X, t.Z), p), t.R + 5000);
-        return p;
-    }
-
-    public static int Free(World w, Sqn q) => q.Ac - w.Flights.Where(f => f.Sqn == q.Id && f.Status == "planned").Sum(f => f.N);   // Ac = aircraft on the ground, launched ones are already deducted
-    internal static Obj BaseOf(World w, Sqn q) => w.Objs.First(o => o.Id == q.Base);
-    /// ai: the AI keeps two aircraft per playable squadron standing for the player task list.
-    static bool Usable(World w, Sqn q, int n, bool ai = true) { var b = BaseOf(w, q); return Open(b) && b.Side == q.Side && b.Fuel > Loadout.PolOf(q.Type) * n && b.Stock > 0.4 * n && Free(w, q) >= n + (ai && q.Player ? 2 : 0); }
-
-    /// Base stock per aircraft and sortie: fuel (t) by size, ammunition (t) by task.
-
-    public static void Plan(World w)
-    {
-        foreach (var s in new[] { Side.Red, Side.Blue })
-        {
-            Commander(w, s);
-            foreach (var st in SupportStations(w, s)) Cover(w, s, st, st.Task == "AWACS" ? 300 : 240, st.Task == "AWACS" ? (4, 24) : (6, 22));
-            foreach (var st in CapStations(w, s)) Cover(w, s, st, 90, w.Daylight || st.Night ? (0, 24) : (-1, -1));
-            Offensive(w, s);
-            Airlift(w, s);
-            Assault(w, s);
-        }
-    }
-
-    public static readonly string[] Phases = ["", "Air superiority", "SEAD corridors", "Interdiction", "Ground offensive"];
-    static readonly Dictionary<string, double>[] PhaseW =
-    [
-        [],
-        new() { ["OCA"] = 1.6, ["DEAD"] = 1.0, ["Strike"] = 0.8, ["CAS"] = 1.0, ["BAI"] = 0.8, ["Interdiction"] = 0.7, ["Recon"] = 0.8, ["Antiship"] = 1.0 },
-        new() { ["OCA"] = 0.8, ["DEAD"] = 1.8, ["Strike"] = 1.1, ["CAS"] = 1.0, ["BAI"] = 0.8, ["Interdiction"] = 0.8, ["Recon"] = 1.0, ["Antiship"] = 1.0 },
-        new() { ["OCA"] = 0.7, ["DEAD"] = 1.0, ["Strike"] = 1.3, ["CAS"] = 1.0, ["BAI"] = 1.3, ["Interdiction"] = 1.7, ["Recon"] = 1.0, ["Antiship"] = 1.0 },
-        new() { ["OCA"] = 0.6, ["DEAD"] = 0.9, ["Strike"] = 0.8, ["CAS"] = 1.6, ["BAI"] = 1.4, ["Interdiction"] = 1.0, ["Recon"] = 0.8, ["Antiship"] = 1.0 },
-    ];
-
-    /// Commander: phase from own situation picture (fighters per order of battle, known SAMs, reconnoitred ground forces), with reasoning.
-    public static void Commander(World w, Side s)
-    {
-        var c = w.CmdOf(s);
-        var know = w.Intel(s);
-        int Fighters(Side x) => w.Sqns.Where(q => q.Side == x && q.Roles.Contains("CAP")).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && Up(f)).Sum(f => f.Alive));   // aircraft present incl. airborne
-        int ef = Fighters(s.Enemy()), of = Fighters(s);
-        int sams = w.Objs.Count(o => o.Side == s.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"));
-        double og = w.Units.Where(u => u.Side == s).Sum(u => u.Str * Sim.Pow[u.Kind]);
-        double eg = w.Units.Where(u => u.Side != s && know.ContainsKey($"U{u.Id}")).Sum(u => know[$"U{u.Id}"].Str * Sim.Pow[u.Kind]);
-        var (p, why) = w.Time < w.Start.AddHours(24) ? (1, "Opening: win control of the air first")
-            : ef > of * 1.2 ? (1, $"Enemy has approx. {ef} fighters against our {of}")
-            : sams >= 3 ? (2, $"{sams} known SAM sites")
-            : og < eg * 1.2 ? (3, $"Ground forces {og:0.0} vs. {eg:0.0} detected: cut enemy supply first")
-            : (4, $"Air superiority secured, ground forces {og:0.0} vs. {eg:0.0} detected");
-        if (p >= 3 && w.Axes.FirstOrDefault(a => a.OpSide == s && a.Op == "attack") is { } oa) (p, why) = (4, $"own offensive on axis {oa.Name}");
-        else if (p >= 3 && w.Axes.FirstOrDefault(a => a.OpSide == s && a.Op == "staging") is { } ob) (p, why) = (3, $"Staging on axis {ob.Name}: cut enemy supply first");
-        if (c.Set > 0) (p, why) = (c.Set, "set by the commander");
-        else if (p != c.Phase && w.Time < c.Since.AddHours(12)) (p, why) = (c.Phase, c.Why.Split(" · ")[0]);   // a phase holds for at least 12 h
-        if (p != c.Phase) { w.Log(s, "ato", $"Commander {s.Label()}: phase {p} {Phases[p]} – {why}."); c.Since = w.Time; }
-        c.Phase = p; c.Why = why;
-    }
-
-    static void Cover(World w, Side s, Station st, double minutes, (int From, int To) hours)
-    {
-        if (hours.From < 0) return;
-        var key = "station:" + st.Name;
-        var have = w.Flights.Where(f => f.Side == s && f.TargetKind == key && f.Status != "cancelled" && f.Status != "lost").ToList();
-        var start = have.Count == 0 ? w.Time.AddMinutes(40) : have.Max(f => OrbitEnd(f));
-        if (start < w.Time.AddMinutes(40)) start = w.Time.AddMinutes(40);
-        if (start > w.Time.AddHours(3)) return;
-        if (start.Hour < hours.From || start.Hour >= hours.To) return;
-        var q = w.Sqns.Where(q => q.Side == s && q.Roles.Contains(st.Task) && Usable(w, q, st.Task == "CAP" ? 2 : 1))
-            .OrderBy(q => Geo.Dist(BaseOf(w, q).X, BaseOf(w, q).Z, st.Pos.X, st.Pos.Z)).FirstOrDefault(q => Geo.Dist(BaseOf(w, q).X, BaseOf(w, q).Z, st.Pos.X, st.Pos.Z) < Airframe.PerfOf(q.Type).Radius * 1000);
-        if (q == null) return;
-        var p = NewPkg(w, s, st.Task, key, -1, st.Name, st.Task == "CAP" ? $"{st.Name}: protect the airspace over the front" : $"{st.Name}: continuous support");
-        var f = NewFlight(w, p, q, st.Task, st.Task == "CAP" ? 2 : 1, st.Pos, start, st.Alt, minutes);
-        f.TargetKind = key;
-    }
-
-    internal static DateTime OrbitEnd(Flight f) => f.Route.LastOrDefault(r => r.Kind == "orbit2")?.T ?? f.Tot;
-
-    public record Cand(string Task, string Kind, int Id, P Pos, double Score, string Why);
-
-    static void Offensive(World w, Side s)
-    {
-        int busy = w.Pkgs.Count(p => p.Side == s && Loadout.Attack.Contains(p.Task) && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false } f && f.Status != "cancelled"));
-        int max = w.Daylight ? 6 : 2;
-        if (busy >= max) return;
-        if (w.Wx.Cloud > 0.85 && w.Wx.Base < 900 || w.Wx.Vis < 5000) { w.CmdOf(s).Why += " · Weather: no new strikes"; return; }
-        var targeted = Targeted(w, s);
-        // Balanced target mix like in the BMS ATO: every strike already running on the same target class halves, thirds ... the value of the next
-        var act = w.Pkgs.Where(p => p.Side == s && Loadout.Attack.Contains(p.Task) && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })).GroupBy(p => Class(w, p.Task, p.TargetKind, p.Target)).ToDictionary(g => g.Key, g => g.Count());
-        var ranked = Targets(w, s).Where(x => !targeted.Contains((x.Kind, x.Id))).Select(x => x with { Score = x.Score * Weight(w, s, x.Task, x.Pos) * (0.85 + 0.3 * w.Rnd()) }).Where(x => x.Score > 0).ToList();
-        for (int made = 0; made < 2 && busy + made < max && ranked.Count > 0;)
-        {
-            var x = ranked.MaxBy(x => x.Score / (1 + act.GetValueOrDefault(Class(w, x.Task, x.Kind, x.Id))))!;
-            ranked.Remove(x);
-            if (Package(w, s, x.Task, x.Kind, x.Id, x.Pos, x.Why) == null) continue;
-            made++; act[Class(w, x.Task, x.Kind, x.Id)] = act.GetValueOrDefault(Class(w, x.Task, x.Kind, x.Id)) + 1;
-        }
-    }
-
-    /// Air transport: transport squadrons fly ammunition and fuel from their home base to the tightest own base
-    /// (at least 50 km away, clearly tighter than the home base, bases with squadrons first) and land there.
-    static void Airlift(World w, Side s)
-    {
-        static double Have(Obj o) => Math.Min(o.Stock, o.Fuel) / Math.Max(1, o.Cap);
-        foreach (var q in w.Sqns.Where(q => q.Side == s && Airframe.Lift(q.Type) > 0 && Usable(w, q, 1)))
-        {
-            var b = BaseOf(w, q);
-            if (Math.Min(b.Stock, b.Fuel) < 200 || w.Flights.Count(f => f.Sqn == q.Id && !f.Done) >= 2) continue;   // home base itself short / two circuits underway
-            double Dist(Obj o) => Geo.Dist(b.X, b.Z, o.X, o.Z);
-            var d = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0 && o.Health > 0.5 && Have(o) < 0.4 && Have(o) < Have(b) - 0.1
-                        && Dist(o) > 50000 && Dist(o) < Airframe.PerfOf(q.Type).Radius * 1000 && !w.Flights.Any(f => f.TargetKind == "lift" && f.Target == o.Id && !f.Done))
-                .MaxBy(o => (1 - Have(o)) * (1 + w.Sqns.Count(x => x.Base == o.Id && x.Ac > 0)));
-            if (d == null) continue;
-            var p = NewPkg(w, s, "Transport", "lift", d.Id, d.Name, $"Airlift: ammo and fuel to {d.Name} ({Math.Min(d.Stock, d.Fuel):0} t on hand)");
-            p.Tot = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(Dist(d) * 1.1 / Airframe.PerfOf(q.Type).Spd));
-            NewFlight(w, p, q, "Transport", 1, new(d.X, d.Z), p.Tot, 6000).Why = p.Why;
-        }
-    }
-
-    /// Air assault (BMS Air Assault): in own offensives by day, troops behind the enemy front – unguarded place, preferably at a bridge, with escort.
-    internal static void Assault(World w, Side s)
-    {
-        if (!w.Daylight || w.Flights.Any(f => f.Side == s && f.TargetKind == "drop" && !f.Done) || !w.Chance(0.04)) return;
-        foreach (var ax in w.Axes.Where(a => a.Op == "attack" && a.OpSide == s))
-        {
-            if (Sim.Front(w, ax) is not { } fr) continue;
-            var (own, foe) = s == Side.Red ? (w.Nodes[fr.R], w.Nodes[fr.B]) : (w.Nodes[fr.B], w.Nodes[fr.R]);
-            double Far(Node m) => Geo.Dist(own.X, own.Z, m.X, m.Z);
-            var n = w.Nodes.Where(m => m.Owner == s.Enemy() && m.Key != m.Id && Far(m) > Far(foe) + 5000 && Far(m) < 45000 && !w.Units.Any(u => u.Side != s && u.Node == m.Id))
-                .MaxBy(m => (w.Objs.Any(o => o.Kind == OK.Bridge && Geo.Dist(o.X, o.Z, m.X, m.Z) < 5000) ? 2 : 1) * (0.5 + w.Rnd()));
-            if (n == null) continue;
-            double To(Sqn x) => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, n.X, n.Z);
-            var q = w.Sqns.Where(x => x.Side == s && (Airframe.Lift(x.Type) > 0 || Airframe.Helo(x.Type) && x.Roles.Any(r => r is "Transport" or "CSAR")) && Usable(w, x, 2) && To(x) < Airframe.PerfOf(x.Type).Radius * 1000 && Reach(w, x, new(n.X, n.Z))).MinBy(To);
-            if (q == null) continue;
-            bool helo = Airframe.Helo(q.Type);
-            var p = NewPkg(w, s, "Transport", "drop", n.Id, n.Name, $"Air assault: seize {n.Name} behind the enemy front ({ax.Name} offensive)");
-            p.Tot = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(To(q) * 1.1 / Airframe.PerfOf(q.Type).Spd));
-            var tgt = new P(n.X, n.Z);
-            NewFlight(w, p, q, "Transport", 2, tgt, p.Tot, helo ? 100 : 3000).Why = p.Why;
-            void Guard(string task, bool rotor, double alt)
-            {
-                var e = w.Sqns.Where(x => x.Side == s && x.Id != q.Id && x.Roles.Contains(task) && Airframe.Helo(x.Type) == rotor && Usable(w, x, 2) && To(x) < Airframe.PerfOf(x.Type).Radius * 1000 && Reach(w, x, new(n.X, n.Z))).MinBy(To);
-                if (e != null) NewFlight(w, p, e, task, 2, tgt, p.Tot, alt).Why = $"Escort for the air assault on {n.Name}";
-            }
-            Guard("Escort", false, 4500);
-            if (helo) Guard("CAS", true, 100);
-            return;
-        }
-    }
-
-    static string Class(World w, string task, string kind, int id) => kind == "obj" && w.Objs.FirstOrDefault(o => o.Id == id) is { } o ? o.Kind.ToString() : task;
-    static HashSet<(string, int)> Targeted(World w, Side s) => w.Pkgs.Where(p => p.Side == s && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })).Select(p => (p.TargetKind, p.Target)).ToHashSet();
-    static readonly Dictionary<string, double> RedW = new() { ["CAS"] = 1.5, ["OCA"] = 0.9, ["Strike"] = 0.8, ["DEAD"] = 1.0, ["BAI"] = 1.0, ["Interdiction"] = 0.8, ["Recon"] = 0.8, ["Antiship"] = 1.6 },
-        BlueW = new() { ["CAS"] = 1.6, ["OCA"] = 0.7, ["Strike"] = 0.9, ["DEAD"] = 1.3, ["BAI"] = 1.2, ["Interdiction"] = 1.2, ["Recon"] = 1.0, ["Antiship"] = 1.6 };   // warships: few, but valuable targets
-    /// Squadron role for a task: DEAD is flown by strike squadrons, photo recon (pod) as well
-    public static string RoleOf(string task) => task is "DEAD" or "Recon" or "Antiship" ? "Strike" : task == "Jammer" ? "SEAD" : task;   // jammers: SEAD squadrons with ECM pods
-    /// Standoff jamming: own "Jammer" flight covers the package against a radar out to this distance. A property of the
-    /// pod and the radar band, not of the site: what the site can still do inside this bubble is governed by the burn-through rule in Flies.
-    static readonly double[] PrioW = [0, 1, 1.8];
-    /// Weight: side doctrine x phase x commander priority x effort axis (targets within 60 km of the focus axis front x2).
-    public static double Weight(World w, Side s, string task, P? at = null)
-    {
-        var c = w.CmdOf(s);
-        double v = (s == Side.Red ? RedW : BlueW)[task] * PhaseW[c.Phase][task] * PrioW[Math.Clamp(c.Prio.GetValueOrDefault(task, 1), 0, 2)];
-        if (at is { } p && c.Focus >= 0 && c.Focus < w.Axes.Count && Sim.Front(w, w.Axes[c.Focus]) is var (rf, bf)
-            && Math.Min(Geo.Dist(w.Nodes[rf].X, w.Nodes[rf].Z, p.X, p.Z), Geo.Dist(w.Nodes[bf].X, w.Nodes[bf].Z, p.X, p.Z)) < 60000) v *= 2;
-        return v;
-    }
-
-    /// Targets from own situation picture with base value and reasoning (AI planning and player task list).
-    public static List<Cand> Targets(World w, Side s)
-    {
-        var know = w.Intel(s);
-        var c = new List<Cand>();
-        bool early = (w.Time - w.Start).TotalHours < 24;
-        // close air support at active fronts
-        foreach (var ax in w.Axes)
-        {
-            if (Sim.Front(w, ax) is not var (rf, bf)) continue;
-            int en = s == Side.Red ? bf : rf, own = s == Side.Red ? rf : bf;
-            var enemyAtt = w.Units.Any(u => u.Side != s && u.Order == "attack" && u.Node == en);
-            var ownAtt = w.Units.Any(u => u.Side == s && u.Order == "attack" && u.Node == own);
-            var n = w.Nodes[en];
-            if (!enemyAtt && !ownAtt)
-            {
-                bool prep = ax.Op == "staging" && (ax.OpSide == s || ax.Warned);   // own or detected enemy staging
-                if (w.Units.Any(u => u.Side != s && u.Node == en))                       // line of contact: CAS on call over the front
-                    c.Add(new("CAS", "node", en, new(n.X, n.Z), !prep ? 3.5 : ax.OpSide == s ? 5 : 6,
-                        !prep ? $"Line of contact at {n.Name}: CAS on call"
-                        : ax.OpSide == s ? $"Own staging on axis {ax.Name}: soften up the enemy at {n.Name}"
-                        : $"Enemy staging at {n.Name} – CAS on call"));
-                continue;
-            }
-            c.Add(new("CAS", "node", en, new(n.X, n.Z), enemyAtt ? 9 : 7, enemyAtt ? $"Enemy attacking at {w.Nodes[own].Name} – close air support" : $"Own attack on {n.Name} needs air support"));
-        }
-        foreach (var u in w.Units.Where(u => u.Side != s && know.TryGetValue($"U{u.Id}", out var k) && k.T > w.Time.AddHours(-2)))
-        {
-            if (w.Axes.Any(ax => Sim.Front(w, ax) is var (rf, bf) && u.Node == (s == Side.Red ? bf : rf))) continue;
-            var k = know[$"U{u.Id}"];
-            c.Add(new("BAI", "unit", u.Id, new(k.X, k.Z), 3 + 2 * u.Str + (u.Kind == UK.Armor ? 1 : 0), $"{u.Name} spotted behind the front ({k.Src}, {(w.Time - k.T).TotalMinutes:0} min old)"));
-        }
-        foreach (var cv in w.Convoys.Where(cv => cv.Side != s && know.TryGetValue($"C{cv.Id}", out var k) && k.T > w.Time.AddHours(-1)))
-            c.Add(cv.Navy ? new Cand("Antiship", "convoy", cv.Id, new(cv.X, cv.Z), 4 + 2 * cv.Trucks + (w.Objs.Any(o => o.Kind == OK.Port && o.Side == s && Geo.Dist(o.X, o.Z, cv.X, cv.Z) < 80000) ? 4 : 0),
-                    $"{cv.Name} ({cv.Trucks} warships) at sea – anti-ship missiles from outside its air defence") : new Cand("Interdiction", "convoy", cv.Id, new(cv.X, cv.Z), 4 + (cv.Tons + cv.Fuel) / 80 + (cv.Reinf >= 0 ? 8 : 0),
-                cv.Reinf >= 0 ? $"{Sim.Kind(cv).What} with {w.S.Reinf[cv.Reinf].Name} en route" : $"{Sim.Kind(cv).What} ({cv.Tons + cv.Fuel:0} t) en route to {Sim.ObjName(w, cv.To)}"));
-        // Roll-back: SAMs from outside in – near the front first, a site in the screen of a forward one only once that one has fallen
-        var mine = w.Nodes.Where(n => n.Owner == s).ToList();
-        double Depth(P p) => mine.Count == 0 ? 0 : mine.Min(n => Geo.Dist(n.X, n.Z, p.X, p.Z)) / 1000;
-        var sams = w.Objs.Where(o => o.Side == s.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles > 0 && know.ContainsKey($"O{o.Id}")).Select(o => (o, P: ThreatModel.Seen(w, s, o))).ToList();
-        var depth = sams.ToDictionary(x => x.o.Id, x => Depth(x.P));
-        (double, string) Dead(Obj o)
-        {
-            var at = ThreatModel.Seen(w, s, o); double dp = depth.GetValueOrDefault(o.Id, Depth(at));
-            var shield = sams.Where(x => x.o != o && depth[x.o.Id] < dp - 10 && Geo.Dist(x.P.X, x.P.Z, at.X, at.Z) < x.o.Range).Select(x => x.o.Name).ToList();
-            double v = Math.Max(1, o.Value + (early ? 1 : 0) + 3 - Math.Min(5, dp / 12) - 2 * Math.Min(2, shield.Count));
-            return (v, $"{o.Name} ({o.Sys}) threatens our missions" + (shield.Count > 0 ? $" · covered by {shield[0]} – take that one first" : dp < 50 ? " · near the front: roll back from the outside in" : ""));
-        }
-        foreach (var o in w.Objs.Where(o => o.Side != s && o.Side != Side.None && know.TryGetValue($"O{o.Id}", out var k) && k.Str > 0.35 && Sim.Roe(w, o)))   // believed state (reports), not the true one
-        {
-            (string task, double v, string why) = o.Kind switch
-            {
-                OK.Sam => Dead(o) is var (dv, dw) ? ("DEAD", dv, dw) : default,
-                OK.Ewr => ("Strike", o.Value + 0.5 + (early ? 2 : 0), early ? $"{o.Name}: blind them first – take out enemy early warning" : $"{o.Name}: take out enemy early warning"),
-                OK.Cp => ("Strike", o.Value * 1.2, $"{o.Name}: disrupt enemy command and control"),
-                OK.Depot => ("Strike", o.Value * (0.8 + (o.Stock + o.Fuel) / Math.Max(1, 2 * o.Cap)), $"{o.Name}: approx. {o.Stock:0} t ammo, {o.Fuel:0} t fuel for the front"),
-                OK.Factory => ("Strike", o.Value * 1.2, $"{o.Name}: strategic strike – cut the enemy's arms production"),
-                OK.Port => ("Strike", o.Value * 1.1, $"{o.Name}: strategic strike – close the port to supply ships"),
-                OK.Bridge => ("Interdiction", o.Value * (early ? 0.7 : 0.8 + Math.Min(1.5, o.Flow / 400)),
-                    o.Flow > 50 ? $"{o.Name}: chokepoint, approx. {o.Flow:0} t of enemy supply daily" : $"{o.Name}: enemy supply route"),
-                OK.Tel => know[$"O{o.Id}"].T > w.Time.AddHours(-3) ? ("BAI", o.Value * 1.5, $"{o.Name}: missile launch detected – hunt the launcher before it moves") : default,
-                OK.Airbase => ("OCA", w.Sqns.Any(q => q.Base == o.Id) ? o.Value * (early && s == Side.Red ? 1.3 : 0.8) : 0, $"{o.Name}: hit squadrons on the ground, close the runway"),
-                _ => ("", 0.0, ""),
-            };
-            if (v > 0) c.Add(new(task, "obj", o.Id, ThreatModel.Seen(w, s, o), v, why));
-        }
-        foreach (var o in w.Objs.Where(o => o.Side != s && o.Side != Side.None && know.TryGetValue($"O{o.Id}", out var k) && k.Claim && k.Str <= 0.5 && k.T < w.Time.AddMinutes(-30)))   // reported destroyed: photos before crossing it off
-        {
-            var k = know[$"O{o.Id}"];
-            c.Add(new("Recon", "obj", o.Id, new(k.X, k.Z), 2 + o.Value, $"{o.Name}: strike results unconfirmed ({k.Src} claims {k.Str:P0}) – photo recon"));
-        }
-        return c;
-    }
-
-    public record Offer(string Task, string Kind, int Id, int Sqn, string Type, string Name, string Why, int Nm, DateTime Tot, double Score, double X, double Z);
-
-    /// Tasks the player can create anew with a flyable squadron: targets of the situation picture (already planned ones further down) and the CAP stations.
-    public static List<Offer> Offers(World w)
-    {
-        var s = w.Player;
-        var targeted = Targeted(w, s);
-        var cap = CapStations(w, s).ToList();
-        var c = Targets(w, s).Select(x => targeted.Contains((x.Kind, x.Id)) ? x with { Score = x.Score * Weight(w, s, x.Task, x.Pos) * 0.5, Why = x.Why + " – package already planned, second strike" } : x with { Score = x.Score * Weight(w, s, x.Task, x.Pos) })
-            .Concat(cap.Select((st, i) => new Cand("CAP", "station", i, st.Pos, 6, $"{st.Name}: protect the airspace over the front"))).ToList();
-        var res = new List<Offer>();
-        List<Threat> low = ThreatModel.Threats(w, s, 5000), high = ThreatModel.Threats(w, s, 7000), jets = ThreatModel.AirThreats(w, s).Where(t => t.Leth >= 3).ToList();
-        foreach (var q in w.Sqns.Where(q => q.Side == s && q.Player && Usable(w, q, 2, false) && (w.Daylight || Airframe.PerfOf(q.Type).Night)))
-        {
-            var b = BaseOf(w, q); var perf = Airframe.PerfOf(q.Type);
-            foreach (var x in c.Where(x => q.Roles.Contains(RoleOf(x.Task)) && Loadout.CanDo(w, q, x.Task)))
-            {
-                double d = Geo.Dist(b.X, b.Z, x.Pos.X, x.Pos.Z);
-                if (d > perf.Radius * 1000 || !Reach(w, q, x.Pos)) continue;
-                var th = x.Task is "CAS" or "BAI" or "Interdiction" ? low : high;
-                var near = th.Where(t => t.Name != TargetName(w, x.Kind, x.Id) && Geo.Dist(t.X, t.Z, x.Pos.X, x.Pos.Z) < t.R).Select(t => t.Name).Take(2).ToList();   // target sits in the screen
-                var why = near.Count > 0 ? $"{x.Why} · ⚠ inside coverage of {string.Join(", ", near)} – SEAD required" : x.Why;
-                int js = x.Kind == "station" || x.Task == "CAS" ? 0 : jets.Count(t => Geo.SegDist(new P(t.X, t.Z), new(b.X, b.Z), x.Pos) < t.R);
-                if (js > 0) why += $" · ⚠ fighters on the route ({js} flight{(js > 1 ? "s" : "")}) – fighter sweep goes first";
-                res.Add(new(x.Task, x.Kind, x.Id, q.Id, q.Type, x.Kind == "station" ? cap[x.Id].Name : TargetName(w, x.Kind, x.Id), why, (int)(d / 1852), Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(d * 1.15 / perf.Spd)), Math.Round(x.Score, 2), Math.Round(x.Pos.X), Math.Round(x.Pos.Z)));
-            }
-        }
-        return res.GroupBy(o => o.Type).SelectMany(g => g.OrderByDescending(o => o.Score).ThenBy(o => o.Nm).Take(25)).OrderByDescending(o => o.Score).ThenBy(o => o.Nm).ToList();
-    }
-
-    /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the chosen squadron.
-    public static Flight TakeOffer(World w, string task, string kind, int id, int sqn)
-    {
-        var s = w.Player;
-        var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == s && q.Player) ?? throw new ArgumentException("Squadron not flyable");
-        if (kind == "station")
-        {
-            var st = CapStations(w, s).ElementAtOrDefault(id) ?? throw new ArgumentException("CAP station no longer exists");
-            var b = BaseOf(w, q); double d = Geo.Dist(b.X, b.Z, st.Pos.X, st.Pos.Z);
-            if (!Usable(w, q, 2, false) || d > Airframe.PerfOf(q.Type).Radius * 1000) throw new ArgumentException($"{q.Name}: 2 aircraft not available or station out of range");
-            var p = NewPkg(w, s, "CAP", "station:" + st.Name, -1, st.Name, $"{st.Name}: protect the airspace over the front");
-            var f = NewFlight(w, p, q, "CAP", 2, st.Pos, Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(d * 1.15 / Airframe.PerfOf(q.Type).Spd)), st.Alt, 90);
-            f.TargetKind = "station:" + st.Name; f.Why = p.Why; p.Tot = f.Tot;
-            return Lead(w, f);
-        }
-        var x = Targets(w, s).FirstOrDefault(x => x.Task == task && x.Kind == kind && x.Id == id) ?? throw new ArgumentException("Target no longer in the intel picture");
-        var pk = Package(w, s, task, kind, id, x.Pos, x.Why, sqn) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
-        return Lead(w, w.Flights.First(f => f.Pkg == pk.Id && f.Sqn == sqn));
-    }
-
-    /// New task for the player: at least 30 min until takeoff (cold start 25 min + loading the mission), otherwise the whole package later.
-    static Flight Lead(World w, Flight f)
-    {
-        double late = (w.Time.AddMinutes(30) - f.Takeoff).TotalMinutes;
-        if (late <= 0) return f;
-        var d = TimeSpan.FromMinutes(Math.Ceiling(late / 5) * 5);
-        foreach (var o in w.Flights.Where(o => o.Pkg == f.Pkg && o.Status == "planned")) { o.Tot += d; Routing.Retime(o); }
-        w.Pkgs.First(p => p.Id == f.Pkg).Tot += d;
-        return f;
-    }
-
-    static Pkg NewPkg(World w, Side s, string task, string kind, int target, string name, string why)
-    {
-        var p = new Pkg { Id = w.NewId(), Side = s, Task = task, TargetKind = kind, Target = target, Why = why };
-        p.Name = $"Package {p.Id} – {task} {name}";
-        w.Pkgs.Add(p);
-        return p;
-    }
-
-    /// Build a package: core plus where needed SEAD and escort, common TOT. Also used by the user interface.
-    public static Pkg? Package(World w, Side s, string task, string kind, int id, P tgt, string why, int? sqnId = null, DateTime? tot = null)
-    {
-        string role = RoleOf(task);
-        var cands = w.Sqns.Where(q => q.Side == s && (sqnId == null ? q.Roles.Contains(role) : q.Id == sqnId) && Usable(w, q, 2, sqnId == null)
-                                      && Geo.Dist(BaseOf(w, q).X, BaseOf(w, q).Z, tgt.X, tgt.Z) < Airframe.PerfOf(q.Type).Radius * 1000 && Reach(w, q, tgt)
-                                      && (w.Daylight || Airframe.PerfOf(q.Type).Night) && Loadout.CanDo(w, q, task)).ToList();
-        if (cands.Count == 0) return null;
-        var q = cands.OrderBy(q => Geo.Dist(BaseOf(w, q).X, BaseOf(w, q).Z, tgt.X, tgt.Z) * (Airframe.Helo(q.Type) ? 0.6 : 1) * (0.8 + 0.4 * w.Rnd())).First();   // helicopters hop forward over field strips (FARP): first
-        bool jet = !Airframe.Helo(q.Type);
-        double alt = AltOf(q.Type, task);
-        var ground = ThreatModel.Threats(w, s);
-        var air = ThreatModel.AirThreats(w, s);
-        var b = BaseOf(w, q);
-        if (task == "Antiship" && w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } nv)   // shoot outside the ship-borne air defence
-            tgt = Geo.Move(tgt, Geo.Brg(tgt, new P(b.X, b.Z)), Math.Clamp(Sim.NavyRange(nv) + 10000, 40000, 90000));
-        var galts = Routing.Plans(w, b, tgt, alt, q.Type);
-        if (jet) galts = [.. galts, 7500.0];   // SEAD/jammers fly at 7,500 m
-        var grid = new ThreatGrid(new(b.X, b.Z), tgt, [.. ground, .. air], galts, w.Th);   // detour around SAM belts and known fighters
-        var path = grid.Route(new(b.X, b.Z), tgt, alt);
-        double transit = (Geo.Dist(b.X, b.Z, tgt.X, tgt.Z) * 1.15) / Airframe.PerfOf(q.Type).Spd;
-        var t0 = tot ?? Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(transit));
-        double risk = 0, arisk = 0; var prevP = new P(b.X, b.Z);
-        foreach (var pt in path.Append(tgt)) { risk += grid.Risk(prevP, pt, alt, 0, ground.Count, true); arisk += grid.Risk(prevP, pt, alt, ground.Count, grid.Count, false); prevP = pt; }
-        string name = TargetName(w, kind, id);
-        var p = NewPkg(w, s, task, kind, id, name, why);
-        p.Tot = t0;
-        int n = task is "Strike" or "OCA" or "DEAD" or "Antiship" && Free(w, q) >= (q.Player ? 6 : 4) && sqnId == null ? 4 : 2;
-        var core = NewFlight(w, p, q, task, n, tgt, t0, alt, task == "CAS" ? 30 : 0, grid);
-        if ((risk > 15 || task == "DEAD") && jet)
-        {
-            var sq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("SEAD") && Usable(w, x, 2) && Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
-                .OrderBy(x => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (sq != null) { var f = NewFlight(w, p, sq, "SEAD", 2, tgt, t0.AddMinutes(-2), 7500, task == "CAS" ? 32 : 0, grid); f.Why = task == "CAS" ? $"SEAD for {p.Name}: suppresses air defenses for the whole station" : $"SEAD for {p.Name}: threat along the route {risk:0}"; }
-            else if ((task == "DEAD" || risk > 40) && sqnId == null) { Cancel(w, p, "no SEAD available, risk too high"); return null; }   // ordered: flies without SEAD too
-            else why += $" · ⚠ air defenses on the route (risk {risk:0}), no SEAD available";
-            var jq = risk > 25 ? w.Sqns.Where(x => x.Side == s && x.Roles.Contains("SEAD") && Free(w, x) >= 2 && Usable(w, x, 2) && Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
-                .OrderBy(x => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault() : null;
-            if (jq != null)                                                     // jammer: stand-off outside the screens, covers the package from TOT -8 to +12 min
-            {
-                var jb = BaseOf(w, jq); double hb = Geo.Brg(tgt, new P(jb.X, jb.Z));
-                var sp = new[] { 40000, 55000, 70000, 85000 }.SelectMany(d => new[] { 0, -35, 35 }.Select(o => (d, p: Geo.Move(tgt, (hb + o + 360) % 360, d)))).MinBy(c => grid.CostAt(c.p, 7500) * 1e6 + c.d).p;
-                var f = NewFlight(w, p, jq, "Jammer", 2, sp, t0.AddMinutes(-8), 7500, 20, grid);
-                f.Why = $"Stand-off jamming for {p.Name}: enemy radars see the package only inside burn-through range";
-            }
-        }
-        bool fighters = w.Flights.Any(f => f.Side != s && Loadout.A2A.Contains(f.Task) && !f.Done && Geo.Dist(f.X, f.Z, tgt.X, tgt.Z) < 150000)
-                        || w.Sqns.Any(x => x.Side != s && x.Roles.Contains("CAP") && x.Ac > 0 && Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z) < 160000);
-        if (fighters && task is not "CAS" && jet)
-        {
-            var eq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("Escort") && x.Id != q.Id && Usable(w, x, 2) && Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
-                .OrderBy(x => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (eq != null) { var f = NewFlight(w, p, eq, "Escort", 2, tgt, t0, alt + 1500, 0, grid); f.Why = $"Escort for {p.Name}: enemy fighters expected"; }
-        }
-        if (arisk > 10 && task is not "CAS" && jet)                                // fighters on the route: a fighter sweep clears 8 min before the package
-        {
-            var used = w.Flights.Where(f => f.Pkg == p.Id).Select(f => f.Sqn).ToHashSet();
-            var sq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("Sweep") && !used.Contains(x.Id) && Usable(w, x, 2) && Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
-                .OrderBy(x => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (sq != null) { var sb = BaseOf(w, sq); var f = NewFlight(w, p, sq, "Sweep", 2, tgt, t0.AddMinutes(-8), alt + 2500, 0, new ThreatGrid(new(sb.X, sb.Z), tgt, ThreatModel.Threats(w, s), Routing.Plans(w, sb, tgt, alt + 2500, sq.Type), w.Th)); f.Why = $"Loadout.Fighter sweep ahead of {p.Name}: enemy fighters on the route"; }
-            else why += " · ⚠ fighters on the route, no fighter sweep available";
-        }
-        core.Why = why;
-        return p;
-    }
-
-    internal static double AltOf(string type, string task) => Airframe.Helo(type) ? 100 : task is "CAS" or "BAI" or "Interdiction" ? 5000 : task == "OCA" ? 6000 : 7000;
-
-    /// Change pattern: another flyable squadron flies the flight – the player decides freely (range/fuel shown by the check).
-    /// If aircraft are missing, later AI flights of the squadron hand theirs over and are re-planned.
-    public static void Swap(World w, Flight f, int sqn)
-    {
-        var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == f.Side && q.Player) ?? throw new ArgumentException("Squadron not flyable");
-        if (q.Id == f.Sqn) return;
-        var b = BaseOf(w, q);
-        if (!Open(b) || b.Side != q.Side) throw new ArgumentException($"{q.Name}: airfield closed");
-        int mine = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && x.Player).Sum(x => x.N);
-        if (q.Ac - mine < f.N) throw new ArgumentException($"{q.Name}: only {Math.Max(0, q.Ac - mine)} aircraft on the ground");
-        foreach (var x in w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && !x.Player).OrderByDescending(x => x.Takeoff).ToList())
-        {
-            if (Free(w, q) >= f.N) break;
-            Replan(w, x, q, $"aircraft taken for {f.Callsign}");
-        }
-        Routing.Move(w, f, q);
-    }
-
-    /// AI flight loses its aircraft: the next other squadron with the role takes over, otherwise it drops out (main flight: whole package – the AI re-plans the target).
-    static void Replan(World w, Flight x, Sqn from, string why)
-    {
-        var tw = x.TargetKind == "lift" ? x.Route[^1] : x.Route.First(r => r.Kind is "target" or "orbit");
-        double To(Sqn y) => Geo.Dist(BaseOf(w, y).X, BaseOf(w, y).Z, tw.X, tw.Z);
-        var y = w.Sqns.Where(y => y.Side == x.Side && y.Id != from.Id && y.Roles.Contains(RoleOf(x.Task)) && Usable(w, y, x.N) && To(y) < Airframe.PerfOf(y.Type).Radius * 1000
-            && Reach(w, y, new(tw.X, tw.Z)) && (w.Daylight || Airframe.PerfOf(y.Type).Night)).MinBy(To);
-        if (y != null) { Routing.Move(w, x, y); w.Log(x.Side, "ato", $"{x.Callsign} ({x.Task}) re-planned with {y.Name} – {why}."); return; }
-        var p = w.Pkgs.FirstOrDefault(p => p.Id == x.Pkg);
-        if (p != null && p.Task == x.Task && !w.Flights.Any(z => z.Pkg == p.Id && z.Player)) Cancel(w, p, why);
-        else { w.Flights.Remove(x); if (p != null && !w.Flights.Any(z => z.Pkg == p.Id)) w.Pkgs.Remove(p); }
-        w.Log(x.Side, "ato", $"{x.Callsign} ({x.Task}) stood down – {why}; the AI will re-plan.");
-    }
-
-
-
-    /// Sea target attack only with anti-ship missiles (Harpoon, Kh-31A, Kh-35, Kh-22) in the loadout of the pattern
-    public static string TargetName(World w, string kind, int id) => kind switch { "obj" or "lift" => Sim.ObjName(w, id), "unit" => w.Units.FirstOrDefault(u => u.Id == id)?.Name ?? "Unit", "node" or "drop" => w.Nodes[id].Name, "convoy" => w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } c ? c.Name : "Convoy", _ => "" };
-
-    static void Cancel(World w, Pkg p, string why)
-    {
-        foreach (var f in w.Flights.Where(f => f.Pkg == p.Id)) { f.Status = "cancelled"; f.Done = true; f.Result = why; }
-        w.Flights.RemoveAll(f => f.Pkg == p.Id);
-        w.Pkgs.Remove(p);
-    }
-
-
-    public static Flight NewFlight(World w, Pkg p, Sqn q, string task, int n, P tgt, DateTime tot, double alt, double station = 0, ThreatGrid? grid = null)
-    {
-        var f = new Flight { Id = w.NewId(), Pkg = p.Id, Side = q.Side, Sqn = q.Id, Type = q.Type, N = n, Alive = n, Task = task, Tot = tot, Target = p.Target, TargetKind = p.TargetKind };
-        int k = f.Id;
-        bool shell = p.Name == "Shell";                                     // tanker to station (radio plan: Texaco 270/51X, Shell 271/52X), relief counts up
-        string sc = task == "AWACS" ? "Magic" : shell ? "Shell" : "Texaco";
-        if (task is "AWACS" or "Tanker" && q.Side == Side.Blue)
-            f.Callsign = $"{sc} {1 + w.Flights.Count(o => !o.Done && o.Side == Side.Blue && o.Task == task && o.Callsign.StartsWith(sc)) % 9}";
-        else f.Callsign = q.Side == Side.Blue ? $"{BlueCs[k % 8]} {k / 8 % 9 + 1}" : $"{200 + k % 700}";
-        f.Freq = task switch { "AWACS" => 251.0, "Tanker" => shell ? 271.0 : 270.0, _ => 300 + (f.Id % 79) * 1.25 };
-        f.Tacan = task == "Tanker" ? (shell ? 52 : 51) : 0;
-        f.Load = task is "AWACS" or "Tanker" ? "" : Loadout.PickLoad(w, q, task, n);
-        f.Missiles = Loadout.A2aCount(f.Load) * n;
-        f.Arm = Loadout.ArmCount(f.Load) * n;
-        var b0 = BaseOf(w, q);
-        f.Route = Routing.BuildRoute(w, f, b0, tgt, tot, alt, station, grid ?? new ThreatGrid(new(b0.X, b0.Z), tgt, ThreatModel.Threats(w, q.Side), Routing.Plans(w, b0, tgt, alt, q.Type), w.Th));
-        f.Takeoff = f.Route[0].T; f.Land = f.Route[^1].T;
-        f.X = f.Route[0].X; f.Z = f.Route[0].Z;
-        p.Flights.Add(f.Id);
-        w.Flights.Add(f);
-        return f;
-    }
-
-
-
-
 
 
     // ---------- Execution ----------
@@ -523,12 +48,12 @@ static class Air
             var s = e.Side.Enemy();
             foreach (var q in w.Sqns.Where(q => q.Side == s && q.Roles.Contains("CAP")))
             {
-                var b = BaseOf(w, q);
+                var b = Stations.BaseOf(w, q);
                 double d = Geo.Dist(b.X, b.Z, e.X, e.Z);
-                if (d > 40000 || w.Flights.Any(f => f.TargetKind == $"qra:{b.Id}" && !f.Done) || !Usable(w, q, 2)
+                if (d > 40000 || w.Flights.Any(f => f.TargetKind == $"qra:{b.Id}" && !f.Done) || !Stations.Usable(w, q, 2)
                     || OwnerAt(w, e.X, e.Z) != s || Sim.Radar(w, s, e.X, e.Z, e.Alt) == null) continue;
-                var p = NewPkg(w, s, "CAP", $"qra:{b.Id}", -1, $"QRA {b.Name}", $"Scramble: contact {d / 1000:0} km from {b.Name}");
-                var f = NewFlight(w, p, q, "CAP", 2, new(e.X, e.Z), w.Time.AddMinutes(10).AddSeconds(1.3 * d / Airframe.PerfOf(q.Type).Spd), 6000, 20);
+                var p = Packages.NewPkg(w, s, "CAP", $"qra:{b.Id}", -1, $"QRA {b.Name}", $"Scramble: contact {d / 1000:0} km from {b.Name}");
+                var f = Packages.NewFlight(w, p, q, "CAP", 2, new(e.X, e.Z), w.Time.AddMinutes(10).AddSeconds(1.3 * d / Airframe.PerfOf(q.Type).Spd), 6000, 20);
                 f.Why = p.Why;
                 w.Log(s, "air", $"QRA {b.Name}: {f.Callsign} ({q.Type}) scrambles against a contact {d / 1000:0} km from the field.", b.X, b.Z);
                 break;
@@ -574,7 +99,7 @@ static class Air
     public static bool Launch(World w, Flight f)
     {
         var q = SqnOf(w, f);
-        var b = BaseOf(w, q);
+        var b = Stations.BaseOf(w, q);
         if (!Open(b, 0.35) || b.Side != f.Side) { f.Status = "cancelled"; f.Done = true; f.Result = $"{b.Name} closed"; return false; }
         if (q.Ac < f.N) { if (q.Ac <= 0) { f.Status = "cancelled"; f.Done = true; f.Result = "no aircraft ready"; return false; } f.N = q.Ac; }
         double pol = Loadout.PolOf(f.Type) * f.N * (f.Task == "Tanker" ? 1.5 : 1), mun = Loadout.MunOf(f.Task) * f.N;    // tankers hand over fuel
@@ -612,7 +137,7 @@ static class Air
     {
         var q = SqnOf(w, f);
         f.Status = "landed"; f.Done = true;
-        var hb = BaseOf(w, q);
+        var hb = Stations.BaseOf(w, q);
         double back = Geo.Dist(f.X, f.Z, hb.X, hb.Z) / Airframe.PerfOf(f.Type).Spd / 60;   // landed elsewhere (transports): empty back to the home base, abstract
         for (int i = 0; i < f.Alive; i++) q.Repair.Add(w.Time.AddMinutes(90 + back));
         var need = Loadout.Need(f.Load); int a2a = need.Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
@@ -659,7 +184,7 @@ static class Air
 
     public static void Abort(World w, Flight f, string why)
     {
-        var b = BaseOf(w, SqnOf(w, f));
+        var b = Stations.BaseOf(w, SqnOf(w, f));
         f.Status = "aborted"; f.Result = why;
         var keep = f.Route.Where(r => r.T <= w.Time).ToList();
         double v = Airframe.PerfOf(f.Type).Spd;
@@ -1036,12 +561,12 @@ static class Air
     /// Rescue sortie: nearest rescue squadron in range, 2 helicopters, takeoff in about 20 min. false = none free.
     static bool Rescuers(World w, Downed d, Pilot p)
     {
-        double Dist(Sqn x) => Geo.Dist(BaseOf(w, x).X, BaseOf(w, x).Z, d.X, d.Z);
-        var q = w.Sqns.Where(x => x.Side == d.Side && x.Roles.Contains("CSAR") && Usable(w, x, 2) && (w.Daylight || Airframe.PerfOf(x.Type).Night) && Dist(x) < Airframe.PerfOf(x.Type).Radius * 1000 && Reach(w, x, new(d.X, d.Z))).MinBy(Dist);
+        double Dist(Sqn x) => Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, d.X, d.Z);
+        var q = w.Sqns.Where(x => x.Side == d.Side && x.Roles.Contains("CSAR") && Stations.Usable(w, x, 2) && (w.Daylight || Airframe.PerfOf(x.Type).Night) && Dist(x) < Airframe.PerfOf(x.Type).Radius * 1000 && Reach(w, x, new(d.X, d.Z))).MinBy(Dist);
         if (q == null) return false;
-        var pk = NewPkg(w, d.Side, "CSAR", "pilot", d.Id, p.Name, $"CSAR: {p.Name} ejected beyond the front line – extract");
+        var pk = Packages.NewPkg(w, d.Side, "CSAR", "pilot", d.Id, p.Name, $"CSAR: {p.Name} ejected beyond the front line – extract");
         pk.Tot = Airframe.Round5(w.Time.AddMinutes(20).AddSeconds(Dist(q) * 1.15 / Airframe.PerfOf(q.Type).Spd));
-        var f = NewFlight(w, pk, q, "CSAR", 2, new(d.X, d.Z), pk.Tot, 100);
+        var f = Packages.NewFlight(w, pk, q, "CSAR", 2, new(d.X, d.Z), pk.Tot, 100);
         f.Why = pk.Why;
         w.Log(d.Side, "ato", $"CSAR: {f.Callsign} ({q.Type}) en route to {p.Name}, arrival {pk.Tot:HH:mm}.", d.X, d.Z);
         return true;

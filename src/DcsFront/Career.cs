@@ -21,7 +21,7 @@ public class Career : Pilot
     /// Human in this aircraft (marker who:F12-1=Name from boarding on; after "next sortie" the aircraft is called F57-1)
     public static Career? In(World w, string unit) => w.DcsNotes.LastOrDefault(s => s.StartsWith("who:") && Bridge.Real(w, s[4..s.IndexOf('=')]) == unit) is { } s ? Active(w, s[(s.IndexOf('=') + 1)..]) : null;
     static Flight? FlightOf(World w, string unit) => w.Flights.FirstOrDefault(f => unit.StartsWith($"F{f.Id}-"));
-    static Sortie New(World w, string unit, Flight? f) => new() { T = w.Time, Unit = unit, Callsign = f?.Callsign ?? "", Type = f?.Type ?? "", Task = f?.Task ?? "", Target = f == null ? "" : DcsFront.Air.TargetName(w, f.TargetKind, f.Target) };
+    static Sortie New(World w, string unit, Flight? f) => new() { T = w.Time, Unit = unit, Callsign = f?.Callsign ?? "", Type = f?.Type ?? "", Task = f?.Task ?? "", Target = f == null ? "" : DcsFront.Stations.TargetName(w, f.TargetKind, f.Target) };
 
     public static void Board(World w, string unit, string name)
     {

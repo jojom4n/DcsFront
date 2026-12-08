@@ -67,10 +67,10 @@ public static int Stars(World w, Pkg pkg)
 }
 
 /// Difficulty of a new offer (1-4 stars): real enemy air defense covering the target (no fog of war, summed by lethality) plus the distance to fly.
-public static int StarsOffer(World w, Air.Offer o)
+public static int StarsOffer(World w, Offer o)
 {
     double km = o.Nm * 1.852;
-    double sc = RealThreats(w, w.Player, 5000).Where(t => t.Name != Air.TargetName(w, o.Kind, o.Id) && Geo.Dist(t.X, t.Z, o.X, o.Z) < t.R + 10000).Sum(t => t.Leth) + (km > 800 ? 2 : km > 400 ? 1 : 0);
+    double sc = RealThreats(w, w.Player, 5000).Where(t => t.Name != Stations.TargetName(w, o.Kind, o.Id) && Geo.Dist(t.X, t.Z, o.X, o.Z) < t.R + 10000).Sum(t => t.Leth) + (km > 800 ? 2 : km > 400 ? 1 : 0);
     return sc >= 14 ? 4 : sc >= 8 ? 3 : sc >= 4 ? 2 : 1;
 }
 
@@ -85,5 +85,7 @@ public static List<Threat> AirThreats(World w, Side s)
     return l;
 }
 
+    /// Standoff jamming: own "Jammer" flight covers the package against a radar out to this distance. A property of the
+    /// pod and the radar band, not of the site: what the site can still do inside this bubble is governed by the burn-through rule in Flies.
     public const double JamStandoff = 120_000;
 }

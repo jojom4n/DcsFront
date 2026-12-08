@@ -26,7 +26,7 @@ static class Sim
         Move(w, 1 / 60.0);
         Air.Tick(w);
         if (w.Time.Minute % 10 == 0) { Combat(w); Intel(w); }
-        if (w.Time.Minute % 30 == 0) Air.Plan(w);
+        if (w.Time.Minute % 30 == 0) MissionPlan.Plan(w);
         if (w.Time.Minute == 0) Hourly(w);
     }
 

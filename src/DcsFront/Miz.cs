@@ -518,7 +518,7 @@ static class Miz
     {
         var p = f.Callsign.Split(' ');
         if (f.Side == Side.Red || p.Length < 2 || !int.TryParse(p[1], out var fl)) return (int.TryParse(p[0], out var c) ? c : 100) * 10 + n;
-        int i = f.Task switch { "AWACS" => Array.IndexOf(AwacsCs, p[0]), "Tanker" => Array.IndexOf(TankerCs, p[0]), _ => Array.IndexOf(Air.BlueCs, p[0]) } + 1;
+        int i = f.Task switch { "AWACS" => Array.IndexOf(AwacsCs, p[0]), "Tanker" => Array.IndexOf(TankerCs, p[0]), _ => Array.IndexOf(Packages.BlueCs, p[0]) } + 1;
         return new Dictionary<object, object?> { [1] = Math.Max(1, i), [2] = fl, [3] = n, ["name"] = $"{p[0]}{fl}{n}" };
     }
 
@@ -1620,7 +1620,7 @@ options =
         if (f.Route.FirstOrDefault(r => r.Kind == "target") is { } tw)
         {
             d.Add("");
-            d.Add($"TARGET {Air.TargetName(w, f.TargetKind, f.Target)}{Air.AimText(w, f)}");
+            d.Add($"TARGET {Stations.TargetName(w, f.TargetKind, f.Target)}{Air.AimText(w, f)}");
             d.Add($"  {Geo.LLText(tw.X, tw.Z)} · MGRS {Geo.Mgrs(tw.X, tw.Z)} · elev {w.Th.Height(tw.X, tw.Z) / Geo.Ft:0} ft");
         }
         d.Add("");
@@ -1665,7 +1665,7 @@ options =
         using var big = new Font("Segoe UI", 17, FontStyle.Bold);
         using var small = new Font("Segoe UI", 9);
         using var mono = new Font("Consolas", 11);
-        string name = Air.TargetName(w, f.TargetKind, f.Target);
+        string name = Stations.TargetName(w, f.TargetKind, f.Target);
         g.DrawString($"TARGET  {name}{Air.AimText(w, f)}", big, Brushes.Black, 10, 8);
         var k = w.Intel(f.Side).GetValueOrDefault($"{(f.TargetKind == "obj" ? "O" : f.TargetKind == "unit" ? "U" : "C")}{f.Target}");
         g.DrawString($"{f.Callsign} · {f.Task} · TOT {f.Tot:HH:mm}" + (k == null ? "" : $" · intel: {k.Src}, {(int)(x.T0 - k.T).TotalHours} h old{(f.TargetKind == "obj" ? $", condition {k.Str:P0}{(k.Claim ? " (claimed)" : "")}" : "")}"), small, Brushes.DimGray, 12, 44);

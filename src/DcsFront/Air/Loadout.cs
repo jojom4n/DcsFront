@@ -96,7 +96,7 @@ static class Loadout
     /// Loadout for which the place has the weapons: wanted loadout, otherwise the sparing one (dumb bombs), otherwise the wanted loadout (start then fails)
     internal static string PickLoad(World w, Sqn q, string task, int n, string? type = null)
     {
-        var b = Air.BaseOf(w, q);
+        var b = Stations.BaseOf(w, q);
         var l = ChooseLoad(w.Th, type ?? q.Type, task, b.Stock < 60);
         if (Fits(w, b, l, n)) return l;
         var c = ChooseLoad(w.Th, type ?? q.Type, task, true);

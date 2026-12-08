@@ -31,10 +31,10 @@ static class Routing
         double reach = perf.Radius * 2.3;
         double need = len / 1000 + orbitKm;
         var tw = f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit") ?? f.Route[^1];
-        var tk = w.Flights.Where(o => o.Side == f.Side && o.Task == "Tanker" && !o.Done && o.Route.Any(r => r.Kind == "orbit") && Air.OrbitEnd(o) > tw.T.AddMinutes(-60) && o.Takeoff < tw.T)
+        var tk = w.Flights.Where(o => o.Side == f.Side && o.Task == "Tanker" && !o.Done && o.Route.Any(r => r.Kind == "orbit") && Stations.OrbitEnd(o) > tw.T.AddMinutes(-60) && o.Takeoff < tw.T)
             .MinBy(o => Geo.Dist(o.Route.First(r => r.Kind == "orbit").X, o.Route.First(r => r.Kind == "orbit").Z, tw.X, tw.Z));
         l.Add(need <= reach ? $"✓ Fuel: {need:0} km of approx. {reach:0} km"
-            : $"⚠ Fuel: {need:0} km route, range approx. {reach:0} km – " + (tk == null ? "no friendly tanker at TOT" : $"Tanker {tk.Callsign} {tk.Freq:0.0} MHz, TACAN {tk.Tacan}X, on station until {Air.OrbitEnd(tk):HH:mm}"));
+            : $"⚠ Fuel: {need:0} km route, range approx. {reach:0} km – " + (tk == null ? "no friendly tanker at TOT" : $"Tanker {tk.Callsign} {tk.Freq:0.0} MHz, TACAN {tk.Tacan}X, on station until {Stations.OrbitEnd(tk):HH:mm}"));
         var clash = new Dictionary<string, DateTime>();
         bool Near(Flight x, double px, double pz) => Geo.Dist(px, pz, x.Route[0].X, x.Route[0].Z) < 10000 || Geo.Dist(px, pz, x.Route[^1].X, x.Route[^1].Z) < 10000;
         var others = w.Flights.Where(o => o.Side == f.Side && o != f && o.Pkg != f.Pkg && !o.Done && o.Route.Count > 1 && !(o.Task == f.Task && o.TargetKind == f.TargetKind && f.TargetKind.StartsWith("station"))).ToList();
@@ -48,7 +48,7 @@ static class Routing
                 if (Math.Abs(oa - a) < 300 && Geo.Dist(x, z, ox, oz) < 3000 && !Near(o, ox, oz)) clash[o.Callsign] = t;
             }
         }
-        if (f.Status == "planned" && w.Sqns.FirstOrDefault(q => q.Id == f.Sqn) is { } fq && Air.BaseOf(w, fq) is var fb && Loadout.Short(w, fb, f.Load, f.N) is { Length: > 0 } sh) l.Add($"⚠ Not enough weapons at {fb.Name}: {sh} – choose another loadout");
+        if (f.Status == "planned" && w.Sqns.FirstOrDefault(q => q.Id == f.Sqn) is { } fq && Stations.BaseOf(w, fq) is var fb && Loadout.Short(w, fb, f.Load, f.N) is { Length: > 0 } sh) l.Add($"⚠ Not enough weapons at {fb.Name}: {sh} – choose another loadout");
         l.Add(clash.Count == 0 ? "✓ no conflicts with other friendly flights" : "⚠ Conflict (< 3 km, < 300 m): " + string.Join(", ", clash.Select(c => $"{c.Key} {c.Value:HH:mm}")));
         var hits = new Dictionary<string, double>();
         for (int i = 1; i < f.Route.Count; i++)
@@ -296,10 +296,10 @@ static class Routing
     internal static void Move(World w, Flight f, Sqn q)
     {
         var tw = f.TargetKind == "lift" ? f.Route[^1] : f.Route.First(r => r.Kind is "target" or "orbit");
-        P tgt = new(tw.X, tw.Z); var b = Air.BaseOf(w, q);
+        P tgt = new(tw.X, tw.Z); var b = Stations.BaseOf(w, q);
         int o2 = f.Route.FindIndex(r => r.Kind == "orbit2");
         double station = o2 > 0 ? (f.Route[o2].T - f.Route[o2 - 1].T).TotalMinutes : 0;
-        double alt = Airframe.Helo(q.Type) || Airframe.Helo(f.Type) ? Air.AltOf(q.Type, f.Task) : f.Route.Max(r => r.Alt);
+        double alt = Airframe.Helo(q.Type) || Airframe.Helo(f.Type) ? Packages.AltOf(q.Type, f.Task) : f.Route.Max(r => r.Alt);
         f.Sqn = q.Id; f.Type = q.Type; f.Pyl = null;
         f.Load = Loadout.PickLoad(w, q, f.Task, f.N);
         f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N;

@@ -24,7 +24,7 @@ static class SyriaTest
         check(w.Over == "" && w.Events.Count(e => e.Kind == "front") > 10 && w.Sqns.Where(q => q.Country == "Turkey").Any(q => q.Pilots[0].Name.Split(' ')[^1] is "Yilmaz" or "Kaya" or "Demir" or "Sahin" or "Celik" or "Yildiz" or "Aydin" or "Ozturk" or "Arslan" or "Dogan" or "Kilic" or "Aslan" or "Cetin" or "Kurt" or "Koc" or "Ozdemir"),
             $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports, e.g. {w.Events.LastOrDefault(e => e.Kind == "front")?.Text}{(w.Over == "" ? "" : " - " + w.Over)}");
         var pf = w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(w, f).Player && f.Task is not ("Antiship" or "CAS") && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
-            ?? (Air.Offers(w).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? Air.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn) : null);
+            ?? (MissionBoard.Offers(w).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn) : null);
         if (pf == null) { check(false, $"{set.Name}: no playable attack flight"); return; }
         pf.Player = true; pf.Start = "cold";
         var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestSyria");

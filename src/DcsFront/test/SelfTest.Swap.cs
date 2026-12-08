@@ -18,7 +18,7 @@ static class SwapTest
         foreach (var f in w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && f.Sqn != q.Id && q.Roles.Contains(f.Task == "DEAD" ? "Strike" : f.Task)).ToList())
         {
             var (old, tot, load) = (f.Type, f.Tot, f.Load);
-            try { Air.Swap(w, f, q.Id); } catch (ArgumentException) { continue; }
+            try { Packages.Swap(w, f, q.Id); } catch (ArgumentException) { continue; }
             var b = w.Objs.First(o => o.Id == q.Base);
             f.Player = true;
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Swap");
@@ -36,13 +36,13 @@ static class SwapTest
             check(t.Type == "F-14A-135-GR" && t.Route == tr && t.Load != "" && bad && Airframe.Variants(th, "Su-25T").Contains("Su-25") && Airframe.Variants(th, "F-14B").Length == 5,
                 $"variant: {t.Callsign} F-14B -> F-14A, route stays, {tl} -> {t.Load}; F-16C refused; variants: {string.Join(", ", new[] { "F-14B", "A-10C_2", "Su-25T", "MiG-29S", "Su-27" }.Select(x => string.Join("/", Airframe.Variants(th, x))))}");
             var (ai, g) = (w.Flights.First(x => x.Side == Side.Blue && x.Status == "planned" && !x.Player && x.Sqn != q.Id && x != t), w.Flights.Last(x => x.Side == Side.Blue && x.Status == "planned" && !x.Player && x.Sqn != q.Id && x != t));
-            Air.Swap(w, ai, q.Id);
+            Packages.Swap(w, ai, q.Id);
         q.Ac = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned").Sum(x => x.N);   // squadron fully booked
             var before = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && !x.Player).ToList();
             g.Player = true;
-            Air.Swap(w, g, q.Id);
+            Packages.Swap(w, g, q.Id);
             var moved = before.FirstOrDefault(x => !w.Flights.Contains(x) || x.Sqn != q.Id);
-            check(ai != g && g.Sqn == q.Id && moved != null && Air.Free(w, q) >= 0,
+            check(ai != g && g.Sqn == q.Id && moved != null && Stations.Free(w, q) >= 0,
                 $"replan to free: {g.Callsign} {g.Task} takes the fully booked {q.Name}, {moved?.Callsign} {moved?.Task} -> {(moved == null ? "-" : w.Flights.Contains(moved) ? Air.SqnOf(w, moved).Name : "cancelled")}");
             return;
         }
