@@ -2,7 +2,7 @@ import { INFO, flyDlg, getSaves, saves, screen } from './ui/forms.js';
 import { basemap, center, draw, fit, initMap, map, redraw } from './map/map.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
-import { crew, invite, me, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
+import { crew, invite, me, ofClear, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -67,7 +67,7 @@ export const ACT = {
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
   myflt: () => { st.ftab = 'plan'; openWin('flug'); },
   ftab: d => { st.ftab = d.v; openWin('flug'); },
-  oclear: () => { for (const k in of) of[k] = ''; store('of', of); render(); },
+  oclear: ofClear,
   crew: d => run(() => { const f = W.pf, c = [...crew(f)]; c[+d.i] = c[+d.i] === 'P' ? 'K' : 'P'; return api('flight', { Flight: f.Id, Crew: c.join('') }); }),
   crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
@@ -141,7 +141,10 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, c = t.closest('[data-chg]');
-  if (c) { if (t.tagName === 'INPUT' && t.type !== 'checkbox') t.blur(); CHG[c.dataset.chg]?.(t.value, c.dataset, t); return; }
+  if (c) {                                                     // a select keeps focus after picking: drop it, otherwise put() refuses the rebuild (state.js) and the filter lands only on the next click
+    if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'checkbox')) t.blur();
+    CHG[c.dataset.chg]?.(t.value, c.dataset, t); return;
+  }
   if (t.dataset.lay) {
     lay[t.dataset.lay] = t.checked; store('lay', lay);
     if (t.dataset.lay === 'terr' && map) map.setLayoutProperty('terr-fill', 'visibility', t.checked ? 'visible' : 'none');
