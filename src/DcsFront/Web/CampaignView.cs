@@ -144,4 +144,15 @@ static class CampaignView
                 new { Comm = new[] { MissionComms.Comm(w, pf, 1), MissionComms.Comm(w, pf, 2) }, Cmds = MissionDtc.Cmds(w), Alt = new[] { MissionDtc.AltWarn(w).Baro, MissionDtc.AltWarn(w).Rdr }, Tacan = MissionComms.TacanOf(w, pf), Dtc = MissionDtc.DtcName(), Home = MissionAir.Home(w, pf).Name }),
         };
     }
+
+    // ---------- Reads for the API ----------
+
+    /// Where the player believes a target is: the spotted position on the player's picture,
+    /// the true one for own or unfoed objects. Null when not on the map or not spotted.
+    internal static P? TargetPos(World w, string kind, int id) => kind switch
+    {
+        "obj" => w.Objs.FirstOrDefault(o => o.Id == id) is { } o ? ThreatModel.Seen(w, w.Player, o) : null,
+        "unit" => w.Intel(w.Player).TryGetValue($"U{id}", out var s) ? new P(s.X, s.Z) : null,
+        _ => null,
+    };
 }

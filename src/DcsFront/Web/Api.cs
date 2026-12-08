@@ -189,12 +189,7 @@ static partial class Web
             {
                 var kind = (string)j["Kind"]!; int id = (int)j["Target"]!; var task = (string)j["Task"]!;
                 if (!Loadout.Attack.Contains(task)) throw new ArgumentException("Unknown mission type");
-                var pos = kind switch
-                {
-                    "obj" => W.Objs.Where(o => o.Id == id).Select(o => ThreatModel.Seen(W, W.Player, o)).First(),
-                    "unit" => W.Intel(W.Player).TryGetValue($"U{id}", out var s) ? new P(s.X, s.Z) : throw new ArgumentException("Unit not spotted"),
-                    _ => throw new ArgumentException("Unknown target type"),
-                };
+                var pos = CampaignView.TargetPos(W, kind, id) ?? throw new ArgumentException("Target not on the map or not spotted");
                 var pk = Packages.Package(W, W.Player, task, kind, id, pos, "Commander's order", (int?)j["Sqn"]);
                 if (pk == null) throw new ArgumentException("No suitable squadron available (range, readiness, night)");
                 W.Log(W.Player, "ato", $"{pk.Name} created (TOT {pk.Tot:HH:mm}).");
