@@ -119,3 +119,11 @@ is never rebased.
   must stay under 10 s (currently ~2.3 s).
 - Behaviour changes worth disclosing in a PR: they surface as differences in the suite
   counts (e.g. a Mi-8P CAS flight no longer planned once SAM engagement bands are real).
+
+## Assistant skills
+
+- A maintained map of the codebase (which file owns which subsystem, the simulation
+  invariants, the reading order) lives in the managed skill `dcsfront-codebase-tour`.
+  Load it (`skill://dcsfront-codebase-tour`) before answering architecture questions,
+  writing documentation, or changing a subsystem you have not read yet; update it with
+  `manage_skill` when a refactor makes a line of it wrong.
