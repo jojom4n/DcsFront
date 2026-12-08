@@ -54,7 +54,7 @@ static class BaseTest
         // Route shape: the planner only sees the segment's bounding box grown by ThreatGrid.Margin (ThreatGrid), a
         // waypoint outside that box (plus one cell) left the planning - that is the detour around the map this checks. Flights whose
         // mission target was removed (Abort truncates the route) never had a segment planned; orders from the player window are a direct segment.
-        double box = Air.ThreatGrid.Margin + Air.GC;
+        double box = ThreatGrid.Margin + Air.GC;
         var wandering = w.Flights.Where(f => !f.Route.Any(r => r.Name == "Divert")).Select(f =>
         {
             var tgt = f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit");
@@ -90,7 +90,7 @@ static class BaseTest
         check(w.Events.Count(e => e.Kind == "air") > 20, $"air combat happens ({w.Events.Count(e => e.Kind == "air")} air events)");
         check(w.Events.Any(e => e.Text.StartsWith("QRA ")), $"QRA pairs launch ({w.Events.Count(e => e.Text.StartsWith("QRA "))} QRA){(w.Over == "" ? "" : " - " + w.Over)}");
         var hb = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Blue); var ht = w.Objs.First(o => o.Kind == OK.Airbase && o.Side == Side.Red);
-        var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new Air.ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Air.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
+        var lr = Air.BuildRoute(w, new Flight { Type = "FA-18C_hornet", Task = "Strike" }, hb, new(ht.X, ht.Z), w.Time.AddHours(2), 7000, 0, new ThreatGrid(new(hb.X, hb.Z), new(ht.X, ht.Z), [new("Test-SAM", ht.X, ht.Z, 30000, 6)], Air.Plans(w, hb, new(ht.X, ht.Z), 7000, "FA-18C_hornet"), w.Th));
         for (int h = 0; h < 12 && !w.Flights.Any(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task)); h++) Sim.Advance(w, w.Time.AddHours(1));   // at night no attack may be planned
         var asx = w.Flights.Where(f => !f.Done).Select(f => Air.Assess(w, f)).ToList();
         var k0 = w.Flights.First(f => !f.Done && f.Side == Side.Blue && Air.Attack.Contains(f.Task));
