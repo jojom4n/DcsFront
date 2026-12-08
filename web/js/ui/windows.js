@@ -293,7 +293,7 @@ export function fragRow(r) {
 }
 
 /// Filter of the tasking list (stays saved in the browser); search text per row
-export const of = Object.assign({ typ: '', art: '', src: '', base: '', t: '', sort: '', q: '' }, recall('of') || {});
+export const of = Object.assign({ typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '', q: '' }, recall('of') || {});
 export const ofSet = (k, v) => { of[k] = v; store('of', of); render(); };
 export const qs = r => [typ(r.Type), r.Task, r.Base, r.Q].join(' ').toLowerCase();
 export const tgtWp = x => x.Route.find(p => p.Kind === 'target' || p.Kind === 'orbit') || x.Route[x.Route.length - 1];
@@ -318,19 +318,22 @@ export const FTAB = {
     } else if (W.pf) h += `<div class="msg ${W.pf.Status === 'lost' ? 'bad' : ''}">Last flight ${esc(W.pf.Callsign)}: ${esc(W.pf.Status)}${W.pf.Result ? ' – ' + esc(W.pf.Result) : ''}</div>`;
     if (W.Mission && W.pf?.Status === 'landed') h += '<div class="msg">Landed. End the mission in DCS – then continue here with the next flight.</div>';
     const all = [...W.Flights.filter(x => own(x) && playable(x) && ['planned', 'airborne', 'on task'].includes(x.Status)).map(x => ({ f: x, Type: x.Type, Task: x.Task, Tot: x.Tot,
-        Base: x.Route[0]?.Name ?? '', Nm: Math.round(Math.hypot(tgtWp(x).X - x.Route[0].X, tgtWp(x).Z - x.Route[0].Z) / 1852), Start: T(x.Takeoff), Q: x.Callsign + ' ' + tgt(x) })),
-      ...(W.Mission ? [] : W.Offers.map((o, i) => ({ o, i, Type: o.Type, Task: o.Task, Tot: o.Tot, Base: W.sq.get(o.Sqn) ? baseName(W.sq.get(o.Sqn)) : '', Nm: o.Nm, Start: now() + 45 * 6e4, Q: o.Name })))]
+        Base: x.Route[0]?.Name ?? '', Nm: Math.round(Math.hypot(tgtWp(x).X - x.Route[0].X, tgtWp(x).Z - x.Route[0].Z) / 1852), Start: T(x.Takeoff), Q: x.Callsign + ' ' + tgt(x), Stars: W.pk.get(x.Pkg)?.Stars || 0 })),
+      ...(W.Mission ? [] : W.Offers.map((o, i) => ({ o, i, Type: o.Type, Task: o.Task, Tot: o.Tot, Base: W.sq.get(o.Sqn) ? baseName(W.sq.get(o.Sqn)) : '', Nm: o.Nm, Start: now() + 45 * 6e4, Q: o.Name, Stars: o.Stars || 0 })))]
       .sort((a, b) => T(a.Tot) - T(b.Tot));
     const l = all.filter(r => (!of.typ || r.Type === of.typ) && (!of.art || (ART[of.art] ? ART[of.art].includes(r.Task) : r.Task === of.art)) && (!of.src || (of.src === 'neu') === !!r.o)
-        && (!of.base || r.Base === of.base) && (!of.t || r.Start - now() <= of.t * 6e4) && (!of.q || qs(r).includes(of.q.toLowerCase())))
-      .sort(of.sort === 'nah' ? (a, b) => a.Nm - b.Nm : of.sort === 'typ' ? (a, b) => typ(a.Type).localeCompare(typ(b.Type)) : () => 0);
+        && (!of.base || r.Base === of.base) && (!of.t || r.Start - now() <= of.t * 6e4) && (!of.dif || r.Stars === +of.dif)
+        && (!of.q || qs(r).includes(of.q.toLowerCase())))
+      .sort(of.sort === 'nah' ? (a, b) => a.Nm - b.Nm : of.sort === 'typ' ? (a, b) => typ(a.Type).localeCompare(typ(b.Type))
+        : of.sort === 'dif' ? (a, b) => a.Stars - b.Stars : of.sort === 'difa' ? (a, b) => b.Stars - a.Stars : () => 0);
     const opt = (k, list) => `<select data-chg="of" data-k="${k}">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === String(of[k]) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
     h += '<div class="row">' + opt('typ', [['', 'all aircraft'], ...[...new Set(all.map(r => r.Type))].map(t => [t, typ(t)])])
       + opt('src', [['', 'planned + new'], ['planned', 'planned flights'], ['neu', 'new tasks']])
       + opt('art', [['', 'all tasks'], ...Object.keys(ART).map(a => [a, a]), ...[...new Set(all.map(r => r.Task))].map(t => [t, t])])
       + opt('base', [['', 'all bases'], ...[...new Set(all.map(r => r.Base))].filter(Boolean).sort().map(b => [b, b])])
       + opt('t', [['', 'any start time'], ['30', 'start ≤ 30 min'], ['60', 'start ≤ 1 h'], ['120', 'start ≤ 2 h']])
-      + opt('sort', [['', 'sort by TOT'], ['nah', 'sort by distance'], ['typ', 'sort by aircraft']])
+      + opt('dif', [['', 'any difficulty'], ...[1, 2, 3, 4].map(n => [String(n), `${'★'.repeat(n)} ${n}`])])
+      + opt('sort', [['', 'sort by TOT'], ['nah', 'sort by distance'], ['typ', 'sort by aircraft'], ['dif', 'sort by difficulty ↑'], ['difa', 'sort by difficulty ↓']])
       + `<input type="search" data-chg="of" data-k="q" placeholder="search: target, callsign, base" value="${esc(of.q)}" style="flex:1;min-width:140px">`
       + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '') + `<span class="dim">${l.length}/${all.length}</span></div>`;
     h += l.length ? `<table class="ftbl"><tr><th>TOT</th><th>Type</th><th>Task · target</th><th></th></tr>${l.map(fragRow).join('')}</table>`
