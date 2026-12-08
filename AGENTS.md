@@ -124,6 +124,6 @@ is never rebased.
 
 - A maintained map of the codebase (which file owns which subsystem, the simulation
   invariants, the reading order) lives in the managed skill `dcsfront-codebase-tour`.
-  Load it (`skill://dcsfront-codebase-tour`) before answering architecture questions,
-  writing documentation, or changing a subsystem you have not read yet; update it with
-  `manage_skill` when a refactor makes a line of it wrong.
+  **Load it (`skill://dcsfront-codebase-tour`) as the first action of every task in this
+  repository** - before the first read, search or edit, whatever the task is. Then update
+  it with `manage_skill` whenever a refactor makes a line of it wrong.
