@@ -11,7 +11,7 @@ static class MpTest
     internal static void Run(Theater th, Action<bool, string> check)
     {
         var w = Web.W = OrbatBuild.Create(th, 5);
-        Sim.Advance(w, w.Time.AddMinutes(30));
+        War.Advance(w, w.Time.AddMinutes(30));
         var pk = w.Flights.Where(f => f.Side == w.Player && f.Status == "planned" && w.Sqns.First(q => q.Id == f.Sqn).Player).GroupBy(f => f.Pkg).MaxBy(g => g.Count());
         if (pk == null || pk.Count() < 2) { check(false, "multiplayer: no package with two playable flights"); return; }
         var q0 = new System.Collections.Specialized.NameValueCollection();

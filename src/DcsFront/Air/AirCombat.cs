@@ -4,6 +4,14 @@ namespace DcsFront;
 
 class AirCombat
 {
+    /// What a resolved engagement asks of the sortie; the lifecycle (FlightOps) carries it out.
+    /// One entry per engagement, so an aborted flight is reported in the order it happened.
+    public record struct Outcome(bool Photo, bool Rescue, bool Drop, string? Abort, List<int>? Credit)
+    {
+        public static readonly Outcome None = new(false, false, false, null, null);
+        public static Outcome Aborted(string why) => new(false, false, false, why, null);
+    }
+
 
     /// Aim point of the AI: at airfields block the runway first, then aircraft in the shelters; depots the fuller one; factories the halls.
     public static int AutoPart(World w, Obj o) => o.Kind switch
@@ -48,27 +56,27 @@ class AirCombat
 
     internal static double Wx(World w, string load) => Loadout.Laser(load) && w.Wx.Cloud > 0.75 && w.Wx.Base < 3500 ? 0.35 : w.Wx.Rain ? 0.7 : 1;
 
-    internal static void Strike(World w, Flight f)
+    internal static Outcome Strike(World w, Flight f)
     {
-        if (f.Task == "CSAR") { Sar.Rescue(w, f); return; }
-        if (f.Task == "Recon") { FlightOps.Photo(w, f); return; }
-        if (f.TargetKind == "drop" && f.Task == "Transport") { Sim.Drop(w, f); return; }
-        if (f.Task is "CAS" or "SEAD" or "Escort" or "CAP" or "Sweep" or "AWACS" or "Tanker" or "Transport") return;
+        if (f.Task == "CSAR") return new(false, true, false, null, null);
+        if (f.Task == "Recon") return new(true, false, false, null, null);
+        if (f.TargetKind == "drop" && f.Task == "Transport") return new(false, false, true, null, null);
+        if (f.Task is "CAS" or "SEAD" or "Escort" or "CAP" or "Sweep" or "AWACS" or "Tanker" or "Transport") return Outcome.None;
         var (ps, pv) = Loadout.Punch(f.Load);
         double wf = Wx(w, f.Load) * (0.7 + 0.6 * w.Rnd());
         var know = w.Intel(f.Side);
         PointDefense(w, f);
-        if (f.Alive <= 0) return;
+        if (f.Alive <= 0) return Outcome.None;
         if (f.TargetKind == "obj" && w.Objs.FirstOrDefault(o => o.Id == f.Target) is { } o)
         {
-            if (o.Health <= 0.05) { f.Result = "Target already destroyed"; return; }
+            if (o.Health <= 0.05) { f.Result = "Target already destroyed"; return Outcome.None; }
             if (o.Kind is OK.Sam or OK.Tel && f.Route.FirstOrDefault(r => r.Kind == "target") is { } tp && Geo.Dist(o.X, o.Z, tp.X, tp.Z) > 3000
                 && !(o.Kind == OK.Tel && Geo.Dist(o.X, o.Z, tp.X, tp.Z) < 15000 && w.Chance(0.4)))   // launcher: nearby still a 40 % chance of finding it while sweeping
             {
                 know.Remove($"O{o.Id}");                                   // site empty: sighting discarded until it is re-reconnoitred
                 f.Result = o.Kind == OK.Tel ? $"{o.Name}: launcher gone – it moved." : $"{o.Name}: site empty – relocated.";
                 w.Log(f.Side, "air", $"{f.Callsign}: {o.Name} no longer at the reported position – relocated.", tp.X, tp.Z);
-                return;
+                return Outcome.None;
             }
             double dmg = ps * f.Alive * wf * (o.Kind == OK.Bridge ? 0.8 : o.Kind is OK.Airbase or OK.Depot ? 0.5 : 1);
             double before = o.Health;
@@ -95,7 +103,7 @@ class AirCombat
             if (n == 0)                                                     // bombs only: right over the ships, into the middle of the air defence
             {
                 for (int i = f.Alive; i > 0; i--) if (w.Chance(big ? 0.3 : 0.15)) Loss(w, f, $"ship air defense ({nv.Name})", nv.Side);
-                if (f.Alive <= 0) return;
+                if (f.Alive <= 0) return Outcome.None;
             }
             string name = nv.Name, ms = n > 0 ? $"{n} anti-ship missiles" : "bombs";
             int hits = Enumerable.Range(0, n > 0 ? n : f.Alive).Count(_ => w.Chance(n > 0 ? (big ? 0.15 : 0.3) : 0.12 * wf));
@@ -118,6 +126,7 @@ class AirCombat
         }
         else if (f.TargetKind is "unit" or "node") Cas(w, f);
         else f.Result = "Target not found";
+        return Outcome.None;
     }
 
     internal static void Cas(World w, Flight f)
@@ -154,10 +163,12 @@ class AirCombat
     public static bool Up(Flight f) => !f.Done && f.Alive > 0 && f.Status is "airborne" or "on task" or "RTB" or "aborted";
     internal static bool Airborne(Flight f) => Up(f) && !f.InDcs;
 
-    internal static void Engage(World w)
+    /// Air defence and air battle for one minute. Returns what each engagement asks of the flights involved.
+    internal static List<(Flight Flight, Outcome Outcome)> Engage(World w)
     {
         var air = w.Flights.Where(Airborne).ToList();
-        if (air.Count == 0) return;
+        var res = new List<(Flight, Outcome)>();
+        if (air.Count == 0) return res;
         // air defence
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles > 0 && o.QuietUntil <= w.Time && !o.InDcs))
             foreach (var f in air.Where(f => f.Side != o.Side && f.Alive > 0))
@@ -187,7 +198,7 @@ class AirCombat
                 o.QuietUntil = w.Time.AddMinutes(5);                       // re-aim / reload
                 double pk = (big ? 0.15 : o.Sys is "SA-11" or "Hawk" ? 0.12 : 0.1) * (f.Task == "SEAD" ? 0.5 : 0.7) * (jam ? 0.6 : 1);   // countermeasures, maneuvering, jamming: most shots miss
                 for (int i = 0; i < shots && f.Alive > 0; i++) if (w.Chance(pk)) Loss(w, f, $"{o.Sys} ({o.Name})", o.Side);
-                if (f.Alive > 0 && Loadout.Attack.Contains(f.Task) && !f.Struck && w.Chance(0.25)) FlightOps.Abort(w, f, $"aborted after {o.Sys} fire");
+                if (f.Alive > 0 && Loadout.Attack.Contains(f.Task) && !f.Struck && w.Chance(0.25)) res.Add((f, Outcome.Aborted($"aborted after {o.Sys} fire")));
                 break;
             }
         foreach (var u in w.Units.Where(u => u.Kind == UK.Shorad && !u.InDcs && u.Str > 0.2))
@@ -222,8 +233,11 @@ class AirCombat
             var esc = air.FirstOrDefault(e => e.Pkg == best.Pkg && e.Task == "Escort" && e.Alive > 0 && e.Missiles > 0 && e.Busy <= w.Time && Geo.Dist(e.X, e.Z, best.X, best.Z) < 40000);
             if (esc != null && esc != best) best = esc;
             a.Busy = best.Busy = w.Time.AddMinutes(20);
-            Dogfight(w, a, best);
+            var (oa, ob) = Dogfight(w, a, best);
+            if (oa.Credit != null || oa.Abort != null) res.Add((a, oa));
+            if (ob.Drop || ob.Abort != null || ob.Credit != null) res.Add((best, ob));
         }
+        return res;
     }
 
     internal static double Skill(World w, Flight f)
@@ -232,7 +246,7 @@ class AirCombat
         return f.Pilots.Count == 0 ? 1.5 : f.Pilots.Average(i => q.Pilots[i].Skill);
     }
 
-    internal static void Dogfight(World w, Flight a, Flight b)
+    internal static (Outcome A, Outcome B) Dogfight(World w, Flight a, Flight b)
     {
         double ka = Skill(w, a), kb = Skill(w, b);
         bool bFighter = Loadout.A2A.Contains(b.Task) || b.Missiles > 0;
@@ -250,10 +264,11 @@ class AirCombat
         }
         if (hitsA > 0) a.Result += $" {hitsA} kill(s).";
         if (hitsB > 0) b.Result += $" {hitsB} kill(s).";
-        if (a.Alive > 0 && hitsA > 0) foreach (var i in a.Pilots.Take(hitsA)) FlightOps.Credit(w, Sar.SqnOf(w, a), i);
-        if (b.Alive > 0 && hitsB > 0) foreach (var i in b.Pilots.Take(hitsB)) FlightOps.Credit(w, Sar.SqnOf(w, b), i);
+        var ca = a.Alive > 0 && hitsA > 0 ? a.Pilots.Take(hitsA).ToList() : null;
+        var cb = b.Alive > 0 && hitsB > 0 ? b.Pilots.Take(hitsB).ToList() : null;
         w.Log(Side.None, "air", $"Air combat: {a.Callsign} ({a.Side.Label()}, {a.Type}) vs. {b.Callsign} ({b.Side.Label()}, {b.Type}) – losses {b.Callsign}: {hitsA}, {a.Callsign}: {hitsB}.", b.X, b.Z);
-        if (b.Alive > 0 && Loadout.Attack.Contains(b.Task) && !b.Struck && w.Chance(0.45)) FlightOps.Abort(w, b, $"aborted after intercept by {a.Callsign}");
+        bool run = b.Alive > 0 && Loadout.Attack.Contains(b.Task) && !b.Struck && w.Chance(0.45);
+        return (new(false, false, false, null, ca), new(false, false, false, run ? $"aborted after intercept by {a.Callsign}" : null, cb));
     }
 
     /// HARM against an emitting site. With flight = SEAD searches itself, without flight = reaction to emission by o.

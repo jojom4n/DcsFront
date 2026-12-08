@@ -51,7 +51,8 @@ release work.
   (`Weapons-wsType.txt` in the data folder, written by the DCS hook at DCS start). On a
   machine without DCS the self-test writes its own list there for the duration of the
   check and restores the folder afterwards; without it `Warehouses` leaves the base stock
-  unlimited and the reconciliation has nothing to reconcile.
+  unlimited and the reconciliation has nothing to reconcile. That case now prints an
+  `ERROR` line instead of throwing `InvalidOperationException` out of `WhStart.First`.
 
 ## Language and style
 

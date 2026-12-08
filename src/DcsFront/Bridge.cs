@@ -108,7 +108,7 @@ static class Bridge
             if (p[1] == "KILL" && p.Length > 4) p[4] = Real(w, p[4]);
             if (!w.MissionLive) { w.MissionLive = true; w.Log(w.Player, "dcs", "DCS mission running – the war clock now follows DCS."); }
             var t = w.MissionStart.Date.AddSeconds(N(p[2]));
-            if (t > w.Time) Sim.Advance(w, t);
+            if (t > w.Time) War.Advance(w, t);
             switch (p[1])
             {
                 case "POS" when p.Length >= 7:

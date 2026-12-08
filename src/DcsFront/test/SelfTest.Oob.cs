@@ -19,7 +19,7 @@ static class OobTest
         var w = OrbatBuild.Create(th, 1, set.Id, "", set with { Sqns = [.. js.Select(x => Scenario.Sqn(set, x!))] });
         var (av, ka) = (w.Sqns.First(q => q.Type == "AV8BNA"), w.Sqns.First(q => q.Type == "Ka-50_3"));
         var kb = w.Objs.First(o => o.Id == ka.Base);
-        Sim.Advance(w, w.Time.AddHours(6));
+        War.Advance(w, w.Time.AddHours(6));
         var f = w.Flights.FirstOrDefault(f => f.Sqn == av.Id);
         bool bad; try { Scenario.Sqn(set, new System.Text.Json.Nodes.JsonObject { ["Type"] = "X-99" }); bad = false; } catch (ArgumentException) { bad = true; }
         check(av.Player && !av.Roles.Contains("CAP") && av.Roles.Contains("CAS") && ka.Size == 24 && ka.Name == "Ka-50_3 Squadron" && kb.Side == Side.Blue && kb.BaseId > 0

@@ -47,7 +47,7 @@ class Sar
         if (q == null) return false;
         var pk = Packages.NewPkg(w, d.Side, "CSAR", "pilot", d.Id, p.Name, $"CSAR: {p.Name} ejected beyond the front line – extract");
         pk.Tot = Airframe.Round5(w.Time.AddMinutes(20).AddSeconds(Dist(q) * 1.15 / Airframe.PerfOf(q.Type).Spd));
-        var f = Packages.NewFlight(w, pk, q, "CSAR", 2, new(d.X, d.Z), pk.Tot, 100);
+        var f = FlightOps.NewFlight(w, pk, q, "CSAR", 2, new(d.X, d.Z), pk.Tot, 100);
         f.Why = pk.Why;
         w.Log(d.Side, "ato", $"CSAR: {f.Callsign} ({q.Type}) en route to {p.Name}, arrival {pk.Tot:HH:mm}.", d.X, d.Z);
         return true;

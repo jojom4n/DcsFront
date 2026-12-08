@@ -42,12 +42,12 @@ class Packages
         var p = NewPkg(w, s, task, kind, id, name, why);
         p.Tot = t0;
         int n = task is "Strike" or "OCA" or "DEAD" or "Antiship" && Stations.Free(w, q) >= (q.Player ? 6 : 4) && sqnId == null ? 4 : 2;
-        var core = NewFlight(w, p, q, task, n, tgt, t0, alt, task == "CAS" ? 30 : 0, grid);
+        var core = FlightOps.NewFlight(w, p, q, task, n, tgt, t0, alt, task == "CAS" ? 30 : 0, grid);
         if ((risk > 15 || task == "DEAD") && jet)
         {
             var sq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("SEAD") && Stations.Usable(w, x, 2) && Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
                 .OrderBy(x => Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (sq != null) { var f = NewFlight(w, p, sq, "SEAD", 2, tgt, t0.AddMinutes(-2), 7500, task == "CAS" ? 32 : 0, grid); f.Why = task == "CAS" ? $"SEAD for {p.Name}: suppresses air defenses for the whole station" : $"SEAD for {p.Name}: threat along the route {risk:0}"; }
+            if (sq != null) { var f = FlightOps.NewFlight(w, p, sq, "SEAD", 2, tgt, t0.AddMinutes(-2), 7500, task == "CAS" ? 32 : 0, grid); f.Why = task == "CAS" ? $"SEAD for {p.Name}: suppresses air defenses for the whole station" : $"SEAD for {p.Name}: threat along the route {risk:0}"; }
             else if ((task == "DEAD" || risk > 40) && sqnId == null) { Cancel(w, p, "no SEAD available, risk too high"); return null; }   // ordered: flies without SEAD too
             else why += $" · ⚠ air defenses on the route (risk {risk:0}), no SEAD available";
             var jq = risk > 25 ? w.Sqns.Where(x => x.Side == s && x.Roles.Contains("SEAD") && Stations.Free(w, x) >= 2 && Stations.Usable(w, x, 2) && Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
@@ -56,7 +56,7 @@ class Packages
             {
                 var jb = Stations.BaseOf(w, jq); double hb = Geo.Brg(tgt, new P(jb.X, jb.Z));
                 var sp = new[] { 40000, 55000, 70000, 85000 }.SelectMany(d => new[] { 0, -35, 35 }.Select(o => (d, p: Geo.Move(tgt, (hb + o + 360) % 360, d)))).MinBy(c => grid.CostAt(c.p, 7500) * 1e6 + c.d).p;
-                var f = NewFlight(w, p, jq, "Jammer", 2, sp, t0.AddMinutes(-8), 7500, 20, grid);
+                var f = FlightOps.NewFlight(w, p, jq, "Jammer", 2, sp, t0.AddMinutes(-8), 7500, 20, grid);
                 f.Why = $"Stand-off jamming for {p.Name}: enemy radars see the package only inside burn-through range";
             }
         }
@@ -66,14 +66,14 @@ class Packages
         {
             var eq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("Escort") && x.Id != q.Id && Stations.Usable(w, x, 2) && Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
                 .OrderBy(x => Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (eq != null) { var f = NewFlight(w, p, eq, "Escort", 2, tgt, t0, alt + 1500, 0, grid); f.Why = $"Escort for {p.Name}: enemy fighters expected"; }
+            if (eq != null) { var f = FlightOps.NewFlight(w, p, eq, "Escort", 2, tgt, t0, alt + 1500, 0, grid); f.Why = $"Escort for {p.Name}: enemy fighters expected"; }
         }
         if (arisk > 10 && task is not "CAS" && jet)                                // fighters on the route: a fighter sweep clears 8 min before the package
         {
             var used = w.Flights.Where(f => f.Pkg == p.Id).Select(f => f.Sqn).ToHashSet();
             var sq = w.Sqns.Where(x => x.Side == s && x.Roles.Contains("Sweep") && !used.Contains(x.Id) && Stations.Usable(w, x, 2) && Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z) < Airframe.PerfOf(x.Type).Radius * 1000)
                 .OrderBy(x => Geo.Dist(Stations.BaseOf(w, x).X, Stations.BaseOf(w, x).Z, tgt.X, tgt.Z)).FirstOrDefault();
-            if (sq != null) { var sb = Stations.BaseOf(w, sq); var f = NewFlight(w, p, sq, "Sweep", 2, tgt, t0.AddMinutes(-8), alt + 2500, 0, new ThreatGrid(new(sb.X, sb.Z), tgt, ThreatModel.Threats(w, s), Routing.Plans(w, sb, tgt, alt + 2500, sq.Type), w.Th)); f.Why = $"Loadout.Fighter sweep ahead of {p.Name}: enemy fighters on the route"; }
+            if (sq != null) { var sb = Stations.BaseOf(w, sq); var f = FlightOps.NewFlight(w, p, sq, "Sweep", 2, tgt, t0.AddMinutes(-8), alt + 2500, 0, new ThreatGrid(new(sb.X, sb.Z), tgt, ThreatModel.Threats(w, s), Routing.Plans(w, sb, tgt, alt + 2500, sq.Type), w.Th)); f.Why = $"Loadout.Fighter sweep ahead of {p.Name}: enemy fighters on the route"; }
             else why += " · ⚠ fighters on the route, no fighter sweep available";
         }
         core.Why = why;
@@ -123,29 +123,4 @@ class Packages
         w.Pkgs.Remove(p);
     }
 
-
-    public static Flight NewFlight(World w, Pkg p, Sqn q, string task, int n, P tgt, DateTime tot, double alt, double station = 0, ThreatGrid? grid = null)
-    {
-        var f = new Flight { Id = w.NewId(), Pkg = p.Id, Side = q.Side, Sqn = q.Id, Type = q.Type, N = n, Alive = n, Task = task, Tot = tot, Target = p.Target, TargetKind = p.TargetKind };
-        int k = f.Id;
-        bool shell = p.Name == "Shell";                                     // tanker to station (radio plan: Texaco 270/51X, Shell 271/52X), relief counts up
-        string sc = task == "AWACS" ? "Magic" : shell ? "Shell" : "Texaco";
-        if (task is "AWACS" or "Tanker" && q.Side == Side.Blue)
-            f.Callsign = $"{sc} {1 + w.Flights.Count(o => !o.Done && o.Side == Side.Blue && o.Task == task && o.Callsign.StartsWith(sc)) % 9}";
-        else f.Callsign = q.Side == Side.Blue ? $"{BlueCs[k % 8]} {k / 8 % 9 + 1}" : $"{200 + k % 700}";
-        f.Freq = task switch { "AWACS" => 251.0, "Tanker" => shell ? 271.0 : 270.0, _ => 300 + (f.Id % 79) * 1.25 };
-        f.Tacan = task == "Tanker" ? (shell ? 52 : 51) : 0;
-        f.Load = task is "AWACS" or "Tanker" ? "" : Loadout.PickLoad(w, q, task, n);
-        f.Missiles = Loadout.A2aCount(f.Load) * n;
-        f.Arm = Loadout.ArmCount(f.Load) * n;
-        var b0 = Stations.BaseOf(w, q);
-        f.Route = Routing.BuildRoute(w, f, b0, tgt, tot, alt, station, grid ?? new ThreatGrid(new(b0.X, b0.Z), tgt, ThreatModel.Threats(w, q.Side), Routing.Plans(w, b0, tgt, alt, q.Type), w.Th));
-        f.Takeoff = f.Route[0].T; f.Land = f.Route[^1].T;
-        f.X = f.Route[0].X; f.Z = f.Route[0].Z;
-        p.Flights.Add(f.Id);
-        w.Flights.Add(f);
-        return f;
-    }
-
-    public static readonly string[] BlueCs = ["Enfield", "Springfield", "Uzi", "Colt", "Dodge", "Ford", "Chevy", "Pontiac"];
 }

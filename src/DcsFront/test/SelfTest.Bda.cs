@@ -11,7 +11,7 @@ static class BdaTest
     internal static void Run(Theater th, Action<bool, string> check)
     {
         var w = OrbatBuild.Create(th, 4);
-        Sim.Advance(w, w.Time.AddHours(24));
+        War.Advance(w, w.Time.AddHours(24));
         var claims = w.Intel(Side.Blue).Count(k => k.Value.Claim);
         var recon = w.Flights.Where(f => f.Task == "Recon").ToList();
         var photos = w.Events.Where(e => e.Text.Contains(" recon: Photos of ")).ToList();
@@ -44,8 +44,8 @@ static class BdaTest
         var a = OrbatBuild.Create(th, 6, at: SelfTest.Dawn);
         string Ag(Flight f) => Loadout.Need(f.Load).Keys.FirstOrDefault(k => !k.StartsWith("AAM")) ?? "";   // air-to-ground class of the loadout
         List<Flight> Cands() => a.Flights.Where(f => f.Status == "planned" && Ag(f) != "" && f.Takeoff > a.Time.AddMinutes(20)).ToList();
-        Sim.Advance(a, a.Time.AddHours(4));
-        for (int i = 0; i < 16 && Cands().Count < 2; i++) Sim.Advance(a, a.Time.AddMinutes(30));
+        War.Advance(a, a.Time.AddHours(4));
+        for (int i = 0; i < 16 && Cands().Count < 2; i++) War.Advance(a, a.Time.AddMinutes(30));
         var sf = Cands();
         check(sf.Count >= 2, $"weapons: {sf.Count} planned flights with air-to-ground weapons");
         if (sf.Count < 2) return;
@@ -64,7 +64,7 @@ static class BdaTest
         int back = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value) - (aam - out_);
         bool kept = !plOk && pl.Status == "planned" && pl.Result.Contains($"{c2} 0/");
         string pr = pl.Result;
-        Sim.Advance(a, a.Time.AddMinutes(61));
+        War.Advance(a, a.Time.AddMinutes(61));
         check((aiOk ? !Loadout.Need(ai.Load).ContainsKey(c1) : ai.Status == "cancelled" && ai.Result.Contains(c1)) && kept
               && out_ > 2 && back == out_ - 2 && Loadout.Stores(a, ib)[c1] > 0,
             $"weapons: AI without {c1}: {(aiOk ? $"{l0} -> {ai.Load}" : ai.Result)}; player without {c2}: \"{pr}\", flight stays planned; CAP launches with {out_} air-to-air, 2 fired, {back} back; resupply {c1} {Loadout.Stores(a, ib)[c1]}");

@@ -85,7 +85,7 @@ static class Mission
         if (t0 < w.Time) t0 = w.Time;
         t0 = t0.AddTicks(-(t0.Ticks % TimeSpan.TicksPerMinute));
         foreach (var m in mine) m.InDcs = true;                           // when fast-forwarding, do not keep flying abstractly
-        try { Sim.Advance(w, t0); } finally { foreach (var m in mine) m.InDcs = false; }
+        try { War.Advance(w, t0); } finally { foreach (var m in mine) m.InDcs = false; }
         foreach (var m in mine)
         {
             if (m.Done || m.Status == "cancelled") throw new ArgumentException($"{m.Callsign} has been cancelled in the meantime: " + m.Result);

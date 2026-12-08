@@ -113,7 +113,7 @@ static class Web
                 if (W == null) continue;
                 double speed = Rate(W);                                  // during a DCS mission Bridge drives the clock (DCS time)
                 acc += dt * speed;
-                for (int n = 0; acc >= 60 && n < 300; n++) { Sim.Advance(W, W.Time.AddMinutes(1)); acc -= 60; }
+                for (int n = 0; acc >= 60 && n < 300; n++) { War.Advance(W, W.Time.AddMinutes(1)); acc -= 60; }
                 if (acc >= 60) acc = 0;
                 if ((DateTime.UtcNow - lastSave).TotalSeconds > 60) Save();
             }

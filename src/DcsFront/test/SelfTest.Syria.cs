@@ -20,7 +20,7 @@ static class SyriaTest
               && !Scenario.All.Any(s => s.Id == "auto-Syria"),
             $"{set.Name}: {w.Th.Bases.Count} ramps (Damascus {Side0(7)}, Hmeimim {Side0(21)}, Ramat David {Side0(30)}, Incirlik {Side0(16)}, Beirut {Side0(6)}), {w.Nodes.Count} places, {w.Objs.Count} targets, {w.Units.Count} units, {w.Sqns.Count} squadrons, axes {string.Join(", ", w.Axes.Select(a => $"{a.Name} {(Sim.Front(w, a) is var (r, b) ? w.Nodes[r].Name + "/" + w.Nodes[b].Name : "-")}"))}");
         var sw = Stopwatch.StartNew();
-        Sim.Advance(w, w.Time.AddDays(2));
+        War.Advance(w, w.Time.AddDays(2));
         check(w.Over == "" && w.Events.Count(e => e.Kind == "front") > 10 && w.Sqns.Where(q => q.Country == "Turkey").Any(q => q.Pilots[0].Name.Split(' ')[^1] is "Yilmaz" or "Kaya" or "Demir" or "Sahin" or "Celik" or "Yildiz" or "Aydin" or "Ozturk" or "Arslan" or "Dogan" or "Kilic" or "Aslan" or "Cetin" or "Kurt" or "Koc" or "Ozdemir"),
             $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports, e.g. {w.Events.LastOrDefault(e => e.Kind == "front")?.Text}{(w.Over == "" ? "" : " - " + w.Over)}");
         var pf = w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(w, f).Player && f.Task is not ("Antiship" or "CAS") && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)

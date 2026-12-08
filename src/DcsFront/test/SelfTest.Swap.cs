@@ -12,7 +12,7 @@ static class SwapTest
     internal static void Run(Theater th, Action<bool, string> check)
     {
         var w = OrbatBuild.Create(th, 3);
-        Sim.Advance(w, w.Time.AddMinutes(30));
+        War.Advance(w, w.Time.AddMinutes(30));
         var q = w.Sqns.First(q => q.Type == "F-16C_50" && q.Side == Side.Blue);
         var fly = w.Sqns.Where(x => x.Side == Side.Blue && x.Player).Select(x => x.Type).Distinct().ToList();
         foreach (var f in w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && f.Sqn != q.Id && q.Roles.Contains(f.Task == "DEAD" ? "Strike" : f.Task)).ToList())

@@ -19,7 +19,7 @@ static class CarrierTest
                 var cv = w.Objs.First(o => o.Kind == OK.Airbase && o.BaseId < 0);
                 double sam = w.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Sam).Min(o => Geo.Dist(o.X, o.Z, cv.X, cv.Z) - o.Range) / 1000;
                 var navy = w.Sqns.Where(q => q.Base == cv.Id).Select(q => q.Type).ToList();
-                Sim.Advance(w, w.Time.AddHours(3));
+                War.Advance(w, w.Time.AddHours(3));
                 var of = MissionBoard.Offers(w).FirstOrDefault(o => o.Kind != "station" && w.Sqns.First(q => q.Id == o.Sqn).Base == cv.Id);   // like the player: task from the list
                 var pf = of == null ? null : MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn);
                 string ms = "";

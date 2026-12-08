@@ -57,7 +57,7 @@ class MissionPlan
             .OrderBy(q => Geo.Dist(Stations.BaseOf(w, q).X, Stations.BaseOf(w, q).Z, st.Pos.X, st.Pos.Z)).FirstOrDefault(q => Geo.Dist(Stations.BaseOf(w, q).X, Stations.BaseOf(w, q).Z, st.Pos.X, st.Pos.Z) < Airframe.PerfOf(q.Type).Radius * 1000);
         if (q == null) return;
         var p = Packages.NewPkg(w, s, st.Task, key, -1, st.Name, st.Task == "CAP" ? $"{st.Name}: protect the airspace over the front" : $"{st.Name}: continuous support");
-        var f = Packages.NewFlight(w, p, q, st.Task, st.Task == "CAP" ? 2 : 1, st.Pos, start, st.Alt, minutes);
+        var f = FlightOps.NewFlight(w, p, q, st.Task, st.Task == "CAP" ? 2 : 1, st.Pos, start, st.Alt, minutes);
         f.TargetKind = key;
     }
 
@@ -97,7 +97,7 @@ class MissionPlan
             if (d == null) continue;
             var p = Packages.NewPkg(w, s, "Transport", "lift", d.Id, d.Name, $"Airlift: ammo and fuel to {d.Name} ({Math.Min(d.Stock, d.Fuel):0} t on hand)");
             p.Tot = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(Dist(d) * 1.1 / Airframe.PerfOf(q.Type).Spd));
-            Packages.NewFlight(w, p, q, "Transport", 1, new(d.X, d.Z), p.Tot, 6000).Why = p.Why;
+            FlightOps.NewFlight(w, p, q, "Transport", 1, new(d.X, d.Z), p.Tot, 6000).Why = p.Why;
         }
     }
 
@@ -120,11 +120,11 @@ class MissionPlan
             var p = Packages.NewPkg(w, s, "Transport", "drop", n.Id, n.Name, $"Air assault: seize {n.Name} behind the enemy front ({ax.Name} offensive)");
             p.Tot = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(To(q) * 1.1 / Airframe.PerfOf(q.Type).Spd));
             var tgt = new P(n.X, n.Z);
-            Packages.NewFlight(w, p, q, "Transport", 2, tgt, p.Tot, helo ? 100 : 3000).Why = p.Why;
+            FlightOps.NewFlight(w, p, q, "Transport", 2, tgt, p.Tot, helo ? 100 : 3000).Why = p.Why;
             void Guard(string task, bool rotor, double alt)
             {
                 var e = w.Sqns.Where(x => x.Side == s && x.Id != q.Id && x.Roles.Contains(task) && Airframe.Helo(x.Type) == rotor && Stations.Usable(w, x, 2) && To(x) < Airframe.PerfOf(x.Type).Radius * 1000 && Air.Reach(w, x, new(n.X, n.Z))).MinBy(To);
-                if (e != null) Packages.NewFlight(w, p, e, task, 2, tgt, p.Tot, alt).Why = $"Escort for the air assault on {n.Name}";
+                if (e != null) FlightOps.NewFlight(w, p, e, task, 2, tgt, p.Tot, alt).Why = $"Escort for the air assault on {n.Name}";
             }
             Guard("Escort", false, 4500);
             if (helo) Guard("CAS", true, 100);

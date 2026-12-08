@@ -26,7 +26,7 @@ static class WarTest
         check(lf != null && w.Nodes[lf.Target].Owner == Side.Blue && w.Units.Any(u => u.Name.StartsWith("Air assault")),
             $"air assault: {lf?.Callsign} ({lf?.Type}) at {(lf != null ? w.Nodes[lf.Target].Name : "-")}, {w.Flights.Count(f => f.TargetKind == "drop")} flights in the package");
         Sim.Escalate(w, 2, "Test");
-        Sim.Advance(w, w.Time.AddHours(24));
+        War.Advance(w, w.Time.AddHours(24));
         var launch = w.Events.FirstOrDefault(e => e.Text.Contains("launcher") && e.Text.StartsWith("Missile"));
         check(w.JoinBlue >= 0 && w.Events.Any(e => e.Text.Contains("Turkish 1st Armored")) && launch != null,
             $"ally from hour {w.JoinBlue}, Turkey moves in; launchers: {launch?.Text ?? "no launch"}");

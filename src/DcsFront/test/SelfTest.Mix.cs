@@ -14,7 +14,7 @@ static class MixTest
         var seen = new Dictionary<int, string>();
         for (int h = 0; h < 72; h++)
         {
-            Sim.Advance(w, w.Time.AddHours(1));
+            War.Advance(w, w.Time.AddHours(1));
             foreach (var p in w.Pkgs.Where(p => !seen.ContainsKey(p.Id) && Loadout.Attack.Contains(p.Task)))
                 seen[p.Id] = p.TargetKind == "obj" && w.Objs.FirstOrDefault(o => o.Id == p.Target) is { } o ? o.Kind.ToString() : p.Task;
         }

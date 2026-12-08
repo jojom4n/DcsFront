@@ -230,13 +230,17 @@ static class MizTest
         {
             Mission.Fly(ab, dir);
             int at0 = (int)(ab.MissionStart - ab.MissionStart.Date).TotalSeconds;
-            var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // warehouse reconciliation: DCS reports 5 t of kerosene and 3 weapons less than planned
-            var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
-            double wf = wo.Fuel; int wa = Loadout.Stores(ab, wo).GetValueOrDefault(wc);
-            Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
-            check(ab.Mission == "" && af.Status == "planned" && af.Player && !af.InDcs, $"abort before takeoff: {af.Callsign} stays planned ({af.Status})");
-            check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Loadout.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
-                $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Loadout.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
+            var wq = ab.WhStart.Where(kv => kv.Value.Keys.Any(k => k.Contains('@'))).ToList();   // the hook only reports weapon stock when its weapon list reached the data folder
+            if (wq.Count == 0) check(false, "warehouse reconciliation: DCS reports no weapon stock");
+            else
+            {
+                var (wid, w0) = wq[0]; var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
+                double wf = wo.Fuel; int wa = Loadout.Stores(ab, wo).GetValueOrDefault(wc);
+                Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
+                check(ab.Mission == "" && af.Status == "planned" && af.Player && !af.InDcs, $"abort before takeoff: {af.Callsign} stays planned ({af.Status})");
+                check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Loadout.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
+                    $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Loadout.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
+            }
         }
         finally { if (wsv == null) File.Delete(wsh); else File.WriteAllText(wsh, wsv); }
 

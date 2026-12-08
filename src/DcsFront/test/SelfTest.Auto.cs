@@ -34,7 +34,7 @@ static class AutoTest
             check(sides == 2 && w.Sqns.Select(q => q.Side).Distinct().Count() == 2 && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null) && w.Objs.Count(o => o.Kind == OK.Sam) >= 6,
                 $"{set.Name}: {w.Nodes.Count} places, {w.Axes.Count} axes ({string.Join(", ", w.Axes.Select(a => a.Name))}), {w.Units.Count} units, {w.Objs.Count} targets, {w.Sqns.Count} squadrons at {w.Sqns.Select(q => q.Base).Distinct().Count()} places, ports {w.Objs.Count(o => o.Kind == OK.Port)}, sea routes {set.Sea.Length}");
             var sw = Stopwatch.StartNew();
-            Sim.Advance(w, w.Time.AddDays(2));
+            War.Advance(w, w.Time.AddDays(2));
             check(w.Over == "" && w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z)) && w.Events.Count(e => e.Kind == "air") > 10,
                 $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports{(w.Over == "" ? "" : " - " + w.Over)}");
             var pf = w.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(w, f).Player && f.Task is not ("Antiship" or "CAS") && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)

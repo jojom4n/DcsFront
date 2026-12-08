@@ -155,7 +155,7 @@ static class MissionAir
     {
         var p = f.Callsign.Split(' ');
         if (f.Side == Side.Red || p.Length < 2 || !int.TryParse(p[1], out var fl)) return (int.TryParse(p[0], out var c) ? c : 100) * 10 + n;
-        int i = f.Task switch { "AWACS" => Array.IndexOf(AwacsCs, p[0]), "Tanker" => Array.IndexOf(TankerCs, p[0]), _ => Array.IndexOf(Packages.BlueCs, p[0]) } + 1;
+        int i = f.Task switch { "AWACS" => Array.IndexOf(AwacsCs, p[0]), "Tanker" => Array.IndexOf(TankerCs, p[0]), _ => Array.IndexOf(FlightOps.BlueCs, p[0]) } + 1;
         return new Dictionary<object, object?> { [1] = Math.Max(1, i), [2] = fl, [3] = n, ["name"] = $"{p[0]}{fl}{n}" };
     }
     public static Base Home(World w, Flight f) => MissionEnv.BaseAt(w, f.Route[0].X, f.Route[0].Z);

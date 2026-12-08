@@ -141,7 +141,7 @@ static class Tasking
         var p = Pkg(w, f, x, "Next sortie after landing");
         double alt = x.Task is "CAS" or "BAI" or "Interdiction" ? 5000 : 7000;
         var tot = w.Time.AddMinutes(20).AddSeconds(Geo.Dist(b.X, b.Z, x.Pos.X, x.Pos.Z) * 1.15 / Airframe.PerfOf(q.Type).Spd);   // 20 min nachtanken, aufmunitionieren, rollen
-        var nf = Packages.NewFlight(w, p, q, x.Task, 1, x.Pos, tot, alt, x.Task == "CAS" ? 30 : 0);
+        var nf = FlightOps.NewFlight(w, p, q, x.Task, 1, x.Pos, tot, alt, x.Task == "CAS" ? 30 : 0);
         (nf.Callsign, nf.Freq, nf.Player, nf.InDcs, nf.Status, nf.Crew, nf.Why, p.Tot) = (f.Callsign, f.Freq, true, true, "airborne", "P", p.Why, nf.Tot);
         if (pilot >= 0) { nf.Pilots = [pilot]; w.DcsNotes.Add($"pilot:F{nf.Id}-1={pilot}"); }
         b.Fuel = Math.Max(0, b.Fuel - Loadout.PolOf(q.Type)); b.Stock = Math.Max(0, b.Stock - Loadout.MunOf(x.Task));

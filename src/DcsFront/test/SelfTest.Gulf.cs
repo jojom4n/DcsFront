@@ -24,13 +24,13 @@ static class GulfTest
                 .Concat(set.Sea.Where(g => !th.Water(g.X, g.Z)).Select(g => $"inflow {g.X:0}/{g.Z:0}")).ToList();
             int nv0 = w.Convoys.Count(c => c.Navy);
             var sw = Stopwatch.StartNew();
-            Sim.Advance(w, w.Time.AddDays(2));
+            War.Advance(w, w.Time.AddDays(2));
             check(dry.Count == 0 && w.Over == "" && w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z)) && w.Events.Count(e => e.Kind == "air") > 10 && w.Events.Any(e => e.Text.Contains("Freighter") || e.Kind == "logistik"),
                 $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports{(w.Over == "" ? "" : " - " + w.Over)}{(dry.Count == 0 ? "" : ", sea route over land: " + string.Join(", ", dry))}");
             check(nv0 == 2 && w.Convoys.Where(c => c.Navy).All(c => th.Water(c.X, c.Z)),
                 $"{set.Name}: {nv0} fleet units, after 2 days: {string.Join(", ", w.Convoys.Where(c => c.Navy).Select(c => $"{c.Name} {c.Trucks} ships/{c.Missiles} FK"))}, {w.Events.Count(e => e.Kind == "sea")} sea events");
             if (set != Gulf.Landing) continue;
-            var m = OrbatBuild.Create(th, 5, set.Id); Sim.Advance(m, m.Time.AddHours(3));
+            var m = OrbatBuild.Create(th, 5, set.Id); War.Advance(m, m.Time.AddHours(3));
             var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
                 ?? (MissionBoard.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? MissionBoard.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // the AI happened not to plan one: take it from the task list
             if (pf == null) { check(false, "Gulf: a playable strike flight"); continue; }

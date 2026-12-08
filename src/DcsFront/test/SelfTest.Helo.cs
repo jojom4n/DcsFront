@@ -20,7 +20,7 @@ static class HeloTest
         foreach (var seed in new[] { 1, 2, 3 })
         {
             var x = seed == 1 ? w : OrbatBuild.Create(th, seed);
-            for (int h = 0; h < 16; h++) { Sim.Advance(x, x.Time.AddMinutes(30)); over += SelfTest.Over(x, seen, f => Airframe.Helo(f.Type) && f.Task == "CAS"); }
+            for (int h = 0; h < 16; h++) { War.Advance(x, x.Time.AddMinutes(30)); over += SelfTest.Over(x, seen, f => Airframe.Helo(f.Type) && f.Task == "CAS"); }
             hc = x.Flights.Where(f => Airframe.Helo(f.Type) && f.Task == "CAS" && f.Route.Any(r => r.Kind == "orbit")).ToList();
             w = x;
             if (hc.Count > 0) break;
@@ -44,9 +44,9 @@ static class HeloTest
         var dq = c.Sqns.First(q => q.Side == Side.Blue && q.Type == "F-16C_50");
         var dn = new Downed { Id = c.NewId(), Side = Side.Blue, Sqn = dq.Id, Pilot = 0, X = en.X, Z = en.Z, T = c.Time };
         dq.Pilots[0].Status = "missing"; c.Downed.Add(dn);
-        Sim.Advance(c, c.Time.AddHours(1));
+        War.Advance(c, c.Time.AddHours(1));
         var cf = c.Flights.FirstOrDefault(f => f.Task == "CSAR" && f.Target == dn.Id);
-        Sim.Advance(c, c.Time.AddHours(3));
+        War.Advance(c, c.Time.AddHours(3));
         var pn = dq.Pilots[0];
         check(cf != null && Airframe.Helo(cf.Type) && (pn.Status == "active" && cf.Result.Contains("rescued") || cf.Alive < cf.N),
             $"CSAR task: {cf?.Callsign} ({cf?.Type}) to {pn.Name} at {en.Name} - {pn.Status}, {cf?.Result}");

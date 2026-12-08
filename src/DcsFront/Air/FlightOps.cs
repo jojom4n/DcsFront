@@ -8,8 +8,19 @@ class FlightOps
     public static void Tick(World w)
     {
         foreach (var f in w.Flights.Where(f => !f.Done && !f.InDcs).ToList()) Step(w, f);
-        AirCombat.Engage(w);
+        foreach (var (f, o) in AirCombat.Engage(w)) Apply(w, f, o);
         Qra(w);
+    }
+
+    /// AirCombat resolves the fight and reports what it needs of the sortie; the lifecycle
+    /// carries it out (photo run, rescue, cargo, pilot credit, abort). Combat never tasks a flight.
+    static void Apply(World w, Flight f, AirCombat.Outcome o)
+    {
+        if (o.Rescue) Sar.Rescue(w, f);
+        if (o.Photo) Photo(w, f);
+        if (o.Drop) Sim.Drop(w, f);
+        if (o.Credit is { } cs) foreach (var i in cs) Credit(w, Sar.SqnOf(w, f), i);
+        if (o.Abort is { } why) Abort(w, f, why);
     }
 
     /// Quick reaction alert: enemy in own airspace, picked up by radar, under 40 km in front of a base with fighters -> 2 fighters launch against the contact.
@@ -25,7 +36,7 @@ class FlightOps
                 if (d > 40000 || w.Flights.Any(f => f.TargetKind == $"qra:{b.Id}" && !f.Done) || !Stations.Usable(w, q, 2)
                     || Sar.OwnerAt(w, e.X, e.Z) != s || Sim.Radar(w, s, e.X, e.Z, e.Alt) == null) continue;
                 var p = Packages.NewPkg(w, s, "CAP", $"qra:{b.Id}", -1, $"QRA {b.Name}", $"Scramble: contact {d / 1000:0} km from {b.Name}");
-                var f = Packages.NewFlight(w, p, q, "CAP", 2, new(e.X, e.Z), w.Time.AddMinutes(10).AddSeconds(1.3 * d / Airframe.PerfOf(q.Type).Spd), 6000, 20);
+                var f = NewFlight(w, p, q, "CAP", 2, new(e.X, e.Z), w.Time.AddMinutes(10).AddSeconds(1.3 * d / Airframe.PerfOf(q.Type).Spd), 6000, 20);
                 f.Why = p.Why;
                 w.Log(s, "air", $"QRA {b.Name}: {f.Callsign} ({q.Type}) scrambles against a contact {d / 1000:0} km from the field.", b.X, b.Z);
                 break;
@@ -48,7 +59,7 @@ class FlightOps
         else if (f.Status == "on task") f.Status = "RTB";
         if (f.Task == "CAP" && f.Missiles == 0 && f.Status == "on task") Abort(w, f, "missiles expended");
         var tw = f.Route.FirstOrDefault(r => r.Kind == "target");
-        if (tw != null && !f.Struck && w.Time >= tw.T && f.Status != "aborted") { f.Struck = true; AirCombat.Strike(w, f); }
+        if (tw != null && !f.Struck && w.Time >= tw.T && f.Status != "aborted") { f.Struck = true; Apply(w, f, AirCombat.Strike(w, f)); }
         if (f.Struck && f.Status == "airborne") f.Status = "RTB";
         if (f.Task == "CAS" && f.Status == "on task" && w.Time.Minute % 10 == 0 && f.Passes < 2) { f.Passes++; AirCombat.Cas(w, f); }
         if (f.Task == "SEAD" && (tw ?? o1) is { } sw && w.Time >= sw.T.AddMinutes(-6) && w.Time <= (o2?.T ?? sw.T.AddMinutes(8)) && (tw != null || w.Time.Minute % 10 == 0)) AirCombat.Harm(w, f, null);   // on station: every 10 min
@@ -195,6 +206,32 @@ class FlightOps
         }
         f.Struck = true;
     }
+
+
+    public static Flight NewFlight(World w, Pkg p, Sqn q, string task, int n, P tgt, DateTime tot, double alt, double station = 0, ThreatGrid? grid = null)
+    {
+        var f = new Flight { Id = w.NewId(), Pkg = p.Id, Side = q.Side, Sqn = q.Id, Type = q.Type, N = n, Alive = n, Task = task, Tot = tot, Target = p.Target, TargetKind = p.TargetKind };
+        int k = f.Id;
+        bool shell = p.Name == "Shell";                                     // tanker to station (radio plan: Texaco 270/51X, Shell 271/52X), relief counts up
+        string sc = task == "AWACS" ? "Magic" : shell ? "Shell" : "Texaco";
+        if (task is "AWACS" or "Tanker" && q.Side == Side.Blue)
+            f.Callsign = $"{sc} {1 + w.Flights.Count(o => !o.Done && o.Side == Side.Blue && o.Task == task && o.Callsign.StartsWith(sc)) % 9}";
+        else f.Callsign = q.Side == Side.Blue ? $"{BlueCs[k % 8]} {k / 8 % 9 + 1}" : $"{200 + k % 700}";
+        f.Freq = task switch { "AWACS" => 251.0, "Tanker" => shell ? 271.0 : 270.0, _ => 300 + (f.Id % 79) * 1.25 };
+        f.Tacan = task == "Tanker" ? (shell ? 52 : 51) : 0;
+        f.Load = task is "AWACS" or "Tanker" ? "" : Loadout.PickLoad(w, q, task, n);
+        f.Missiles = Loadout.A2aCount(f.Load) * n;
+        f.Arm = Loadout.ArmCount(f.Load) * n;
+        var b0 = Stations.BaseOf(w, q);
+        f.Route = Routing.BuildRoute(w, f, b0, tgt, tot, alt, station, grid ?? new ThreatGrid(new(b0.X, b0.Z), tgt, ThreatModel.Threats(w, q.Side), Routing.Plans(w, b0, tgt, alt, q.Type), w.Th));
+        f.Takeoff = f.Route[0].T; f.Land = f.Route[^1].T;
+        f.X = f.Route[0].X; f.Z = f.Route[0].Z;
+        p.Flights.Add(f.Id);
+        w.Flights.Add(f);
+        return f;
+    }
+
+    public static readonly string[] BlueCs = ["Enfield", "Springfield", "Uzi", "Colt", "Dodge", "Ford", "Chevy", "Pontiac"];
 
     /// Airfield open: runway at least that intact (other targets: overall state)
     public static bool Open(Obj b, double min = 0.4) => b.P("Runway") >= min;

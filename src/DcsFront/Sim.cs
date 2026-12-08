@@ -16,19 +16,6 @@ static class Sim
     public static Side Enemy(this Side s) => s == Side.Red ? Side.Blue : Side.Red;
     public static string Label(this Side s) => s == Side.Red ? "Red" : s == Side.Blue ? "Blue" : "neutral";   // display name (English)
 
-    public static void Advance(World w, DateTime until)
-    {
-        while (w.Time.AddMinutes(1) <= until) { w.Time = w.Time.AddMinutes(1); Tick(w); }
-    }
-
-    public static void Tick(World w)
-    {
-        Move(w, 1 / 60.0);
-        FlightOps.Tick(w);
-        if (w.Time.Minute % 10 == 0) { Combat(w); Intel(w); }
-        if (w.Time.Minute % 30 == 0) MissionPlan.Plan(w);
-        if (w.Time.Minute == 0) Hourly(w);
-    }
 
     // ---------- Helpers ----------
 
@@ -108,7 +95,7 @@ static class Sim
 
     // ---------- Bewegung ----------
 
-    static void Move(World w, double hours)
+    internal static void Move(World w, double hours)
     {
         foreach (var u in w.Units.ToList())                                // street fighting during the advance can wear units down
         {
@@ -298,7 +285,7 @@ static class Sim
 
     // ---------- Gefecht ----------
 
-    static void Combat(World w)
+    internal static void Combat(World w)
     {
         foreach (var ax in w.Axes)
         {
@@ -420,7 +407,7 @@ static class Sim
 
     static double Sup(World w, Side s) => s == w.Player ? 1 : w.SupplyPct / 100.0;   // enemy supply according to difficulty
 
-    static void Hourly(World w)
+    internal static void Hourly(World w)
     {
         Weather(w);
         int hour = (int)Math.Round((w.Time - w.Start).TotalHours);
@@ -434,7 +421,6 @@ static class Sim
         Ops(w);
         foreach (var ax in w.Axes) Operate(w, ax);
         Logistics(w);
-        Sar.Csar(w);
         w.Wrecks.RemoveAll(k => k.T < w.Time.AddDays(-4));
         if (w.Time.Hour == 6) { Report(w); if (w.History.Count == 0 || w.Time - w.History[^1].T > TimeSpan.FromHours(12)) Snapshot(w); }
         foreach (var u in w.Units.ToList())
@@ -1158,7 +1144,7 @@ static class Sim
 
     // ---------- Reconnaissance (Fog of War) ----------
 
-    static void Intel(World w)
+    internal static void Intel(World w)
     {
         foreach (var s in new[] { Side.Red, Side.Blue })
         {

@@ -17,7 +17,7 @@ static class Balance
             for (int d = 1; d <= days; d++)
             {
                 var t0 = w.Time;
-                Sim.Advance(w, w.Time.AddDays(1));
+                War.Advance(w, w.Time.AddDays(1));
                 var ev = w.Events.Where(e => e.T > t0).ToList();
                 foreach (var s in new[] { Side.Red, Side.Blue })
                 {

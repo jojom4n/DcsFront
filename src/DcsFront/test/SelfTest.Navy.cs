@@ -53,7 +53,7 @@ static class NavyTest
         }
         check(lost > 0, $"ship air defence {red.Name}: {lost} kills in 200 minutes");
         var w2 = OrbatBuild.Create(th, 7);
-        Sim.Advance(w2, w2.Time.AddDays(2));
+        War.Advance(w2, w2.Time.AddDays(2));
         var see = w2.Events.Where(e => e.Kind == "sea").ToList();
         int ash = w2.Events.Count(e => e.Kind == "air" && e.Text.Contains(" attacks ") && e.Text.Contains(" anti-ship missiles"));
         check(ash > 0 && see.Count > 0, $"2 days of war: {ash} anti-ship attacks, {see.Count} sea events, e.g. \"{see.LastOrDefault()?.Text}\"; fleets: {string.Join(", ", w2.Convoys.Where(c => c.Navy).Select(c => $"{c.Name} {c.Trucks} ships/{c.Missiles} AShM"))}");
