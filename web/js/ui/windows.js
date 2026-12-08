@@ -2,7 +2,7 @@ import { info, screen } from './forms.js';
 import { flights } from './../map/layers.js';
 import { atoPlay, evKind, spdOpen, tplus } from './../main.js';
 import { actionFit, BMN, map, redraw } from './../map/map.js';
-import { $, C, COL, FT, KIND, KT, S, SKILL, T, TASKC, UP, W, WINS, ago, api, assess, bar, baseName, chip, day, dtg, editable, esc, fname, hm, hostOnly, iso, join, kprof, kv, lay, mapEntered, now, open, own, pad, pct, put, recall, ruler, rt, saveSt, sel, setAssess, setKprof, setMapEntered, st, store, typ, wpk } from './../state.js';
+import { $, C, COL, FT, KIND, KT, S, SKILL, T, TASKC, UP, W, WINS, ago, api, assess, bar, baseName, chip, day, dtg, editable, esc, fname, hm, hostOnly, iso, join, kprof, kv, lay, mapEntered, now, open, own, pad, pct, put, ruler, rt, saveSt, sel, setAssess, setKprof, setMapEntered, st, typ, wpk } from './../state.js';
 // ---------- Kopfleiste, Leiste, Ebenen ----------
 
 export function render() {
@@ -292,9 +292,11 @@ export function fragRow(r) {
     + `<td class="n"><button data-act="offer" data-i="${r.i}">${W.Mp ? '+ add' : 'Select'}</button></td></tr>`;
 }
 
-/// Filter of the tasking list (stays saved in the browser); search text per row
-export const of = Object.assign({ typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '', q: '' }, recall('of') || {});
-export const ofSet = (k, v) => { of[k] = v; store('of', of); render(); };
+/// Filter of the tasking list; the search text is matched per row
+// session only: every app start shows the whole list again
+export const of = { typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '', q: '' };
+export const ofSet = (k, v) => { of[k] = v; render(); };
+export const ofClear = () => { for (const k in of) of[k] = ''; render(); };
 export const qs = r => [typ(r.Type), r.Task, r.Base, r.Q].join(' ').toLowerCase();
 export const tgtWp = x => x.Route.find(p => p.Kind === 'target' || p.Kind === 'orbit') || x.Route[x.Route.length - 1];
 /// Multiplayer: the host invites players (link + code), a player sees who they are in
