@@ -86,6 +86,6 @@ This publishes a self-contained single-file exe, runs the self-test (`DcsFront.e
 
 ## License
 
-GPL 3.0 – see [LICENSE](LICENSE). Third-party notices: [installer/THIRD-PARTY-NOTICES.txt](installer/THIRD-PARTY-NOTICES.txt).
+GPL 3.0 – see [LICENSE](LICENSE). Third-party notices: [LICENSE-THIRD-PARTY.md](LICENSE-THIRD-PARTY.md).
 
 DcsFront is an unofficial fan project and not affiliated with Eagle Dynamics. DCS World is a trademark of Eagle Dynamics SA. Warclock and its code are the work of Iceman1991 and remain GPL 3.0.
