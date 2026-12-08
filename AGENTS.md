@@ -102,6 +102,11 @@ branch is cut from `develop`, upstream is no longer the base of our work.
 from `develop` (`fix-*`, `feat-*`) before the first edit; commit there as you go.
 Squashing a branch into one commit is done **only on request** - the maintainer decides.
 
+**Inside a branch: one commit per substantial feature.** A branch that delivers three
+things makes three commits (package codes, the ATO grouped by package, the map zoom
+floor), each committed when that piece is done and its check is green - never one commit
+with several features mixed in, and never a branch finished and then committed whole.
+
 | branch | role | rule |
 |---|---|---|
 | `develop` | integration branch, everything lands here | the base of every new branch; keep it building and green |
