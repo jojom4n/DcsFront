@@ -39,5 +39,5 @@ static class Stations
     public static int Free(World w, Sqn q) => q.Ac - w.Flights.Where(f => f.Sqn == q.Id && f.Status == "planned").Sum(f => f.N);   // Ac = aircraft on the ground, launched ones are already deducted
     internal static Obj BaseOf(World w, Sqn q) => w.Objs.First(o => o.Id == q.Base);
     /// ai: the AI keeps two aircraft per playable squadron standing for the player task list.
-    internal static bool Usable(World w, Sqn q, int n, bool ai = true) { var b = BaseOf(w, q); return Air.Open(b) && b.Side == q.Side && b.Fuel > Loadout.PolOf(q.Type) * n && b.Stock > 0.4 * n && Free(w, q) >= n + (ai && q.Player ? 2 : 0); }
+    internal static bool Usable(World w, Sqn q, int n, bool ai = true) { var b = BaseOf(w, q); return FlightOps.Open(b) && b.Side == q.Side && b.Fuel > Loadout.PolOf(q.Type) * n && b.Stock > 0.4 * n && Free(w, q) >= n + (ai && q.Player ? 2 : 0); }
 }

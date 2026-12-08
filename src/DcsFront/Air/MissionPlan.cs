@@ -26,7 +26,7 @@ class MissionPlan
     {
         var c = w.CmdOf(s);
         var know = w.Intel(s);
-        int Fighters(Side x) => w.Sqns.Where(q => q.Side == x && q.Roles.Contains("CAP")).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && Air.Up(f)).Sum(f => f.Alive));   // aircraft present incl. airborne
+        int Fighters(Side x) => w.Sqns.Where(q => q.Side == x && q.Roles.Contains("CAP")).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && AirCombat.Up(f)).Sum(f => f.Alive));   // aircraft present incl. airborne
         int ef = Fighters(s.Enemy()), of = Fighters(s);
         int sams = w.Objs.Count(o => o.Side == s.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"));
         double og = w.Units.Where(u => u.Side == s).Sum(u => u.Str * Sim.Pow[u.Kind]);

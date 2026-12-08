@@ -28,7 +28,7 @@ static class HeloTest
         int high = hc.Count(f => f.Route.Max(r => r.Alt) > 4000);                                   // not over the main ridge
         int sead = w.Flights.Count(x => x.Task == "SEAD" && hc.Any(f => f.Pkg == x.Pkg));
         check(hc.Count > 0 && over + high + sead == 0, $"helicopter CAS: {hc.Count} flights ({string.Join(", ", hc.Select(f => f.Type).Distinct())}) low ({high} above 4000 m) on one's own side ({over} beyond it), without SEAD ({sead})");
-        if (hc.Where(f => !f.Done).OrderBy(f => Air.SqnOf(w, f).Player ? 0 : 1).FirstOrDefault() is { } pf)
+        if (hc.Where(f => !f.Done).OrderBy(f => Sar.SqnOf(w, f).Player ? 0 : 1).FirstOrDefault() is { } pf)
         {
             pf.Player = true;
             var dir = Path.Combine(Path.GetTempPath(), "DcsFront-Heli");

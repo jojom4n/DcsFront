@@ -43,7 +43,7 @@ static class SwapTest
             Packages.Swap(w, g, q.Id);
             var moved = before.FirstOrDefault(x => !w.Flights.Contains(x) || x.Sqn != q.Id);
             check(ai != g && g.Sqn == q.Id && moved != null && Stations.Free(w, q) >= 0,
-                $"replan to free: {g.Callsign} {g.Task} takes the fully booked {q.Name}, {moved?.Callsign} {moved?.Task} -> {(moved == null ? "-" : w.Flights.Contains(moved) ? Air.SqnOf(w, moved).Name : "cancelled")}");
+                $"replan to free: {g.Callsign} {g.Task} takes the fully booked {q.Name}, {moved?.Callsign} {moved?.Task} -> {(moved == null ? "-" : w.Flights.Contains(moved) ? Sar.SqnOf(w, moved).Name : "cancelled")}");
             return;
         }
         check(false, "switch pattern: no flight found for the F-16C");

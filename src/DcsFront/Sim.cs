@@ -24,7 +24,7 @@ static class Sim
     public static void Tick(World w)
     {
         Move(w, 1 / 60.0);
-        Air.Tick(w);
+        FlightOps.Tick(w);
         if (w.Time.Minute % 10 == 0) { Combat(w); Intel(w); }
         if (w.Time.Minute % 30 == 0) MissionPlan.Plan(w);
         if (w.Time.Minute == 0) Hourly(w);
@@ -413,7 +413,7 @@ static class Sim
     public static void Snapshot(World w)
     {
         double G(Side s) => Math.Round(w.Units.Where(u => u.Side == s).Sum(u => u.Str * Pow[u.Kind]), 1);
-        int A(Side s) => w.Sqns.Where(q => q.Side == s && q.Roles.Any(r => r is not ("AWACS" or "Tanker" or "Transport" or "CSAR"))).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && Air.Up(f)).Sum(f => f.Alive));
+        int A(Side s) => w.Sqns.Where(q => q.Side == s && q.Roles.Any(r => r is not ("AWACS" or "Tanker" or "Transport" or "CSAR"))).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && AirCombat.Up(f)).Sum(f => f.Alive));
         int M(Side s) => w.Objs.Count(o => o.Side == s && o.Kind == OK.Sam && !o.Decoy && o.Health > 0.3);
         w.History.Add(new Snap { T = w.Time, RedG = G(Side.Red), BlueG = G(Side.Blue), RedA = A(Side.Red), BlueA = A(Side.Blue), RedS = M(Side.Red), BlueS = M(Side.Blue) });
     }
@@ -434,7 +434,7 @@ static class Sim
         Ops(w);
         foreach (var ax in w.Axes) Operate(w, ax);
         Logistics(w);
-        Air.Csar(w);
+        Sar.Csar(w);
         w.Wrecks.RemoveAll(k => k.T < w.Time.AddDays(-4));
         if (w.Time.Hour == 6) { Report(w); if (w.History.Count == 0 || w.Time - w.History[^1].T > TimeSpan.FromHours(12)) Snapshot(w); }
         foreach (var u in w.Units.ToList())
@@ -468,10 +468,10 @@ static class Sim
             double rep = o.Kind switch { OK.Airbase => o.Stock > 20 ? 0.06 : 0.01, OK.Depot => 0.03, OK.Sam or OK.Ewr => o.Health >= 0.1 ? 0.02 : 0, OK.Bridge or OK.Tel => 0.0, _ => 0.01 };
             if (o.Health < 1)
             {
-                bool was = Air.Open(o, 0.35);
+                bool was = FlightOps.Open(o, 0.35);
                 o.Fix(rep);                                                   // piece by piece, runway first
                 if (o.Kind == OK.Airbase && o.Stock > 20) { o.Stock -= 4; Fl(o.Side, "- engineers", 4); }
-                if (o.Kind == OK.Airbase && !was && Air.Open(o, 0.35)) w.Log(o.Side, "supply", $"Runway at {o.Name} repaired – airfield open again.", o.X, o.Z);
+                if (o.Kind == OK.Airbase && !was && FlightOps.Open(o, 0.35)) w.Log(o.Side, "supply", $"Runway at {o.Name} repaired – airfield open again.", o.X, o.Z);
             }
             if (o.Kind == OK.Sam && o.Health > 0.3 && o.Missiles < Scenario.Sams[o.Sys].Missiles && w.Time.Hour % 6 == 0) o.Missiles = Scenario.Sams[o.Sys].Missiles;
             if (o.Kind == OK.Airbase && o.Arms != null && o.Stock > 40 && o.P("Ammo dump") > 0.3)   // weapons from the airfield's own material: ~3 % of the establishment per hour, 0.2 t per piece
@@ -486,7 +486,7 @@ static class Sim
         // Engineers: the side that owns the terrain rebuilds the bridge – 10 t of material per hour from a depot within 60 km.
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Bridge && o.Health < 1 && !o.InDcs))
         {
-            var s = Air.OwnerAt(w, o.X, o.Z);
+            var s = Sar.OwnerAt(w, o.X, o.Z);
             var d = w.Objs.Where(d => d.Kind == OK.Depot && d.Side == s && d.Health > 0.2 && d.Stock > 30 && Geo.Dist(d.X, d.Z, o.X, o.Z) < 60000).MinBy(d => Geo.Dist(d.X, d.Z, o.X, o.Z));
             if (d == null) continue;
             double before = o.Health;
@@ -498,7 +498,7 @@ static class Sim
             if (w.Intel(o.Side.Enemy()).TryGetValue($"O{o.Id}", out var k) && Geo.Dist(k.X, k.Z, o.X, o.Z) < 500 && w.Chance(0.15))
             {
                 var (nx, nz) = Scenario.Near(w, o.X, o.Z, 6000);
-                if (Air.OwnerAt(w, nx, nz) != o.Side) continue;
+                if (Sar.OwnerAt(w, nx, nz) != o.Side) continue;
                 o.X = nx; o.Z = nz; o.QuietUntil = w.Time.AddHours(1);
                 w.Log(o.Side, "air defense", $"{o.Name} relocates – the enemy had located it.", o.X, o.Z);
             }
@@ -507,7 +507,7 @@ static class Sim
             int due = q.Repair.RemoveAll(t => t <= w.Time);
             q.Ac += due;
             // replacement from the homeland: 1 aircraft + pilot per day up to the establishment
-            int have = q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && Air.Up(f)).Sum(f => f.Alive);
+            int have = q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && AirCombat.Up(f)).Sum(f => f.Alive);
             if (w.Time.Hour == 6 && have < q.Size)
             {
                 q.Ac++;
@@ -572,7 +572,7 @@ static class Sim
             if (w.Time >= o.QuietUntil && foe.TryGetValue($"O{o.Id}", out var k) && Geo.Dist(k.X, k.Z, o.X, o.Z) < 500)
             {
                 var (nx, nz) = Scenario.Near(w, o.X, o.Z, 15000);
-                if (Air.OwnerAt(w, nx, nz) != o.Side) continue;
+                if (Sar.OwnerAt(w, nx, nz) != o.Side) continue;
                 (o.X, o.Z, o.QuietUntil) = (nx, nz, w.Time.AddHours(1));
                 w.Log(o.Side, "air", $"{o.Name} moved to a new hide – the enemy had located it.", o.X, o.Z);
                 continue;
@@ -1164,7 +1164,7 @@ static class Sim
         {
             var know = w.Intel(s);
             var eyes = w.Units.Where(u => u.Side == s).Select(u => (u.X, u.Z, R: 12000.0, Src: "Ground contact")).ToList();
-            eyes.AddRange(w.Flights.Where(f => f.Side == s && Air.Up(f) && f.Alt < 9000 && f.Task is "CAS" or "BAI" or "Recon" or "Interdiction" or "Strike")
+            eyes.AddRange(w.Flights.Where(f => f.Side == s && AirCombat.Up(f) && f.Alt < 9000 && f.Task is "CAS" or "BAI" or "Recon" or "Interdiction" or "Strike")
                 .Select(f => (f.X, f.Z, R: f.Task == "Recon" ? 25000.0 : 12000.0, Src: $"Flight {f.Callsign}")));
             foreach (var u in w.Units.Where(u => u.Side != s))
                 foreach (var e in eyes)
@@ -1175,7 +1175,7 @@ static class Sim
                         break;
                     }
             foreach (var o in w.Objs.Where(o => o.Decoy && !o.Exposed && o.Side != s && o.Health > 0.3))   // recon at low level uncovers decoys
-                if (w.Flights.Any(f => f.Side == s && f.Task == "Recon" && Air.Up(f) && Geo.Dist(f.X, f.Z, o.X, o.Z) < 25000))
+                if (w.Flights.Any(f => f.Side == s && f.Task == "Recon" && AirCombat.Up(f) && Geo.Dist(f.X, f.Z, o.X, o.Z) < 25000))
                 {
                     o.Exposed = true; know.Remove($"O{o.Id}");
                     w.Log(s, "air", $"Recon: {o.Name} is a decoy – removed from the target list.", o.X, o.Z);
@@ -1189,7 +1189,7 @@ static class Sim
             foreach (var o in w.Objs.Where(o => o.Side != s && o.Kind == OK.Tel && o.Health > 0))   // missile launchers: only whoever is close enough sees them
                 foreach (var e in eyes)
                     if (Geo.Dist(o.X, o.Z, e.X, e.Z) < e.R * 0.5) { know[$"O{o.Id}"] = new Sight { X = o.X, Z = o.Z, T = w.Time, Src = e.Src, Str = o.Health }; break; }
-            foreach (var f in w.Flights.Where(f => f.Side != s && Air.Up(f)))
+            foreach (var f in w.Flights.Where(f => f.Side != s && AirCombat.Up(f)))
                 if (Radar(w, s, f.X, f.Z, f.Alt) is { } src) know[$"F{f.Id}"] = new Sight { X = f.X, Z = f.Z, T = w.Time, Src = src, Str = f.Alive };
         }
     }
@@ -1204,7 +1204,7 @@ static class Sim
         }
         foreach (var f in w.Flights.Where(f => f.Side == s && f.Task == "AWACS" && f.Status == "on task"))
             if (Geo.Dist(f.X, f.Z, x, z) < 320000) return $"AWACS {f.Callsign}";
-        foreach (var f in w.Flights.Where(f => f.Side == s && f.Missiles > 0 && Air.Up(f)))
+        foreach (var f in w.Flights.Where(f => f.Side == s && f.Missiles > 0 && AirCombat.Up(f)))
             if (Geo.Dist(f.X, f.Z, x, z) < 80000) return $"Radar {f.Callsign}";
         foreach (var c in w.Convoys.Where(c => c.Navy && c.Side == s))       // Schiffsradar, Mast 25 m
             if (Geo.Dist(c.X, c.Z, x, z) < Math.Min(150000, 4120 * (5 + Math.Sqrt(Math.Max(0, alt))))) return c.Name;

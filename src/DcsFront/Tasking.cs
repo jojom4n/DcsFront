@@ -34,11 +34,11 @@ static class Tasking
         var th = ThreatModel.Threats(w, f.Side, Math.Max(f.Alt, 3000)).Where(t => Geo.Dist(t.X, t.Z, at.X, at.Z) < t.R + 55000).OrderBy(t => Geo.Dist(t.X, t.Z, at.X, at.Z)).Take(4)
             .Select(t => $"{t.Name} {Brg(at, new P(t.X, t.Z))} {Nm(at, new P(t.X, t.Z))}").ToList();
         l.Add(th.Count == 0 ? "No known air defenses within 30 NM." : "Threats: " + string.Join(", ", th));
-        var sup = w.Flights.Where(o => o.Side == f.Side && Air.Up(o) && o.Task is "AWACS" or "Tanker").Select(o => $"{o.Callsign} {o.Freq:0.0}" + (o.Tacan > 0 ? $" TACAN {o.Tacan}X" : "")).ToList();
+        var sup = w.Flights.Where(o => o.Side == f.Side && AirCombat.Up(o) && o.Task is "AWACS" or "Tanker").Select(o => $"{o.Callsign} {o.Freq:0.0}" + (o.Tacan > 0 ? $" TACAN {o.Tacan}X" : "")).ToList();
         if (sup.Count > 0) l.Add("Support: " + string.Join(", ", sup));
         if (w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, at.X, at.Z)) is { } dn && Geo.Dist(dn.X, dn.Z, at.X, at.Z) < 185000)
         {
-            var dp = new P(dn.X, dn.Z); var name = Air.PilotOf(w, dn).Name;
+            var dp = new P(dn.X, dn.Z); var name = Sar.PilotOf(w, dn).Name;
             bool near = Airframe.Helo(f.Type) && Geo.Dist(dp.X, dp.Z, at.X, at.Z) < 10000;   // helicopter nearby: the pilot lights smoke
             l.Add($"Pilot down: {name} {Brg(at, dp)} {Nm(at, dp)}, location {{POS}}" + (near ? " - popping red smoke, land within 500 m to pick him up." : "."));
             Send(w, unit, string.Join("\n", l), dp, $"Pilot {name}", near);
@@ -81,7 +81,7 @@ static class Tasking
     /// Choice: pop-up targets in the area (divert) or tasks from the base the player is standing on (next sortie).
     static void Choices(World w, Flight f, string unit, bool next)
     {
-        var q = Air.SqnOf(w, f);
+        var q = Sar.SqnOf(w, f);
         P from;
         if (next)
         {
@@ -98,7 +98,7 @@ static class Tasking
 
     static IEnumerable<Cand> Cands(World w, Flight f, P from, double max)
     {
-        var q = Air.SqnOf(w, f);
+        var q = Sar.SqnOf(w, f);
         return Targeting.Targets(w, f.Side).Where(x => q.Roles.Contains(x.Task == "DEAD" ? "Strike" : x.Task) && Geo.Dist(from.X, from.Z, x.Pos.X, x.Pos.Z) < max)
             .OrderByDescending(x => x.Score * Targeting.Weight(w, f.Side, x.Task, x.Pos) / (1 + Geo.Dist(from.X, from.Z, x.Pos.X, x.Pos.Z) / 80000));
     }
@@ -131,7 +131,7 @@ static class Tasking
     /// From now on DCS reports the aircraft under the old name – Bridge translates via alias:F12-1=F57-1.
     static void Turnaround(World w, Flight f, string unit, Cand x)
     {
-        var q = Air.SqnOf(w, f);
+        var q = Sar.SqnOf(w, f);
         var b = Base(w, f);
         if (b == null) return;
         int n = int.Parse(Unit.Match(unit).Groups[2].Value);
@@ -171,7 +171,7 @@ static class Tasking
             th.Count == 0 ? "No known air defenses at target." : "Threats at target: " + string.Join(", ", th) + " - go low or bring SEAD.");
     }
 
-    static Obj? Base(World w, Flight f) => w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side && Air.Open(o) && Geo.Dist(o.X, o.Z, f.X, f.Z) < 6000).MinBy(o => Geo.Dist(o.X, o.Z, f.X, f.Z));
+    static Obj? Base(World w, Flight f) => w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side && FlightOps.Open(o) && Geo.Dist(o.X, o.Z, f.X, f.Z) < 6000).MinBy(o => Geo.Dist(o.X, o.Z, f.X, f.Z));
     static string Name(World w, Flight f) => Stations.TargetName(w, f.TargetKind, f.Target) is { Length: > 0 } n ? n : w.Pkgs.FirstOrDefault(p => p.Id == f.Pkg)?.Name ?? "";
     static string Brg(P a, P b) => $"{Math.Round(Geo.Brg(a, b)) % 360:000}°";
     static string Nm(P a, P b) => $"{Geo.Dist(a.X, a.Z, b.X, b.Z) / 1852:0} NM";

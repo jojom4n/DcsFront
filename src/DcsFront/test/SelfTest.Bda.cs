@@ -23,14 +23,14 @@ static class BdaTest
         var p = OrbatBuild.Create(th, 5);
         var ab = p.Objs.First(o => o.Kind == OK.Airbase && o.BaseId > 0 && p.Sqns.Any(q => q.Base == o.Id && q.Ac > 4));
         int ac = p.Sqns.Where(q => q.Base == ab.Id).Sum(q => q.Ac);
-        var rwy = Air.HitPart(p, ab, 0, 0.8);
-        bool shut = !Air.Open(ab) && ab.Health > 0.6 && Air.AutoPart(p, ab) == 1;
-        var shl = Air.HitPart(p, ab, 1, 0.9);
+        var rwy = AirCombat.HitPart(p, ab, 0, 0.8);
+        bool shut = !FlightOps.Open(ab) && ab.Health > 0.6 && AirCombat.AutoPart(p, ab) == 1;
+        var shl = AirCombat.HitPart(p, ab, 1, 0.9);
         int lost = ac - p.Sqns.Where(q => q.Base == ab.Id).Sum(q => q.Ac);
         double fuel0 = ab.Fuel;
-        Air.HitPart(p, ab, 3, 1);
+        AirCombat.HitPart(p, ab, 3, 1);
         for (int i = 0; i < 3; i++) ab.Fix(0.06);
-        bool first = Air.Open(ab, 0.35) && ab.P("Shelters") < 0.2;
+        bool first = FlightOps.Open(ab, 0.35) && ab.P("Shelters") < 0.2;
         ab.Health = ab.Health;                                                    // the setter spreads nothing when unchanged
         var dp = p.Objs.First(o => o.Kind == OK.Depot);
         double s0 = dp.Stock;
@@ -51,16 +51,16 @@ static class BdaTest
         if (sf.Count < 2) return;
         var (ai, pl) = (sf[0], sf[1]);
         string c1 = Ag(ai), c2 = Ag(pl);
-        var ib = a.Objs.First(o => o.Id == Air.SqnOf(a, ai).Base);
-        Loadout.Stores(a, ib)[c1] = 0; Loadout.Stores(a, a.Objs.First(o => o.Id == Air.SqnOf(a, pl).Base))[c2] = 0;
+        var ib = a.Objs.First(o => o.Id == Sar.SqnOf(a, ai).Base);
+        Loadout.Stores(a, ib)[c1] = 0; Loadout.Stores(a, a.Objs.First(o => o.Id == Sar.SqnOf(a, pl).Base))[c2] = 0;
         pl.Player = true;
         string l0 = ai.Load;
-        bool aiOk = Air.Launch(a, ai), plOk = Air.Launch(a, pl);
+        bool aiOk = FlightOps.Launch(a, ai), plOk = FlightOps.Launch(a, pl);
         var cap = a.Flights.First(f => f.Status == "planned" && f.Task == "CAP" && Loadout.A2aCount(f.Load) > 0);   // unfired missiles come back
-        var cb = a.Objs.First(o => o.Id == Air.SqnOf(a, cap).Base);
+        var cb = a.Objs.First(o => o.Id == Sar.SqnOf(a, cap).Base);
         int aam = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
-        Air.Launch(a, cap); int out_ = aam - Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
-        cap.Missiles -= 2; Air.LandFlight(a, cap);
+        FlightOps.Launch(a, cap); int out_ = aam - Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
+        cap.Missiles -= 2; FlightOps.LandFlight(a, cap);
         int back = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value) - (aam - out_);
         bool kept = !plOk && pl.Status == "planned" && pl.Result.Contains($"{c2} 0/");
         string pr = pl.Result;

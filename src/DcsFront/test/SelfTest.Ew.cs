@@ -26,7 +26,7 @@ static class EwTest
                     var p = Geo.Move(new P(o.X, o.Z), 90, d);
                     f.Done = false; f.Status = "airborne"; f.Task = task; f.Alive = f.N = 2; f.Missiles = 0; f.Arm = 0; f.InDcs = false; f.Busy = DateTime.MinValue; f.X = p.X; f.Z = p.Z; f.Alt = 7000;
                 }
-                Air.Engage(w); n += 8 - o.Missiles;
+                AirCombat.Engage(w); n += 8 - o.Missiles;
             }
             return n;
         }

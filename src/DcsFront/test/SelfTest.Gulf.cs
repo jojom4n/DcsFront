@@ -31,7 +31,7 @@ static class GulfTest
                 $"{set.Name}: {nv0} fleet units, after 2 days: {string.Join(", ", w.Convoys.Where(c => c.Navy).Select(c => $"{c.Name} {c.Trucks} ships/{c.Missiles} FK"))}, {w.Events.Count(e => e.Kind == "sea")} sea events");
             if (set != Gulf.Landing) continue;
             var m = OrbatBuild.Create(th, 5, set.Id); Sim.Advance(m, m.Time.AddHours(3));
-            var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
+            var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target")).MinBy(f => f.Takeoff)
                 ?? (MissionBoard.Offers(m).FirstOrDefault(o => o.Task is not ("CAS" or "CAP" or "Antiship")) is { } of ? MissionBoard.TakeOffer(m, of.Task, of.Kind, of.Id, of.Sqn) : null);   // the AI happened not to plan one: take it from the task list
             if (pf == null) { check(false, "Gulf: a playable strike flight"); continue; }
             pf.Player = true; pf.Start = "cold";

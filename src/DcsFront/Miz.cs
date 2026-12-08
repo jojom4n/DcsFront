@@ -106,7 +106,7 @@ static class Miz
         {
             if (m.Done || m.Status == "cancelled") throw new ArgumentException($"{m.Callsign} has been cancelled in the meantime: " + m.Result);
             if (starts[m] == "air start" && T(m) > t0.AddMinutes(10)) starts[m] = "cold";   // starts clearly later: waits at the place
-            if (m.Status == "planned" && !Air.Launch(w, m)) throw new ArgumentException($"{m.Callsign} cannot launch: " + m.Result);
+            if (m.Status == "planned" && !FlightOps.Launch(w, m)) throw new ArgumentException($"{m.Callsign} cannot launch: " + m.Result);
         }
         var f = mine[0];
 
@@ -389,7 +389,7 @@ static class Miz
             if (human) x.Seats.Add(u);
             units.Add(u);
         }
-        x.Add(f.Side, Air.SqnOf(w, f).Country, Cat(f.Type), Group(x, f, pts, units, x.Sec(ts)));
+        x.Add(f.Side, Sar.SqnOf(w, f).Country, Cat(f.Type), Group(x, f, pts, units, x.Sec(ts)));
         return (b, start);
     }
 
@@ -421,7 +421,7 @@ static class Miz
             pts.Add(Leg(x, r, "", tasks));
         }
         string? dep = c.TargetKind switch { "obj" => "O", "unit" => "U", "convoy" => "C", _ => null } is { } k && x.Gids.ContainsKey(k + c.Target) ? k + c.Target : null;
-        x.Dyn(Air.SqnOf(w, c).Country, Cat(c.Type), Group(x, c, pts, units, 0), $"F{c.Id}", Bubble(x, c), dep);
+        x.Dyn(Sar.SqnOf(w, c).Country, Cat(c.Type), Group(x, c, pts, units, 0), $"F{c.Id}", Bubble(x, c), dep);
     }
 
     /// At what distance to the player an AI flight appears in DCS: enemy fighters (BVR, radar picture), own package and
@@ -467,7 +467,7 @@ static class Miz
         if (!Loadout.Attack.Contains(c.Task) || c.Task == "CAS" || c.Route.FirstOrDefault(r => r.Kind == "target") is not { } tgt) return null;
         if (c.TargetKind == "obj" && x.W.Objs.FirstOrDefault(o => o.Id == c.Target) is { } po && Scenario.Parts.ContainsKey(po.Kind) && !(po.Kind == OK.Airbase && po.BaseId <= 0))
         {
-            int pi = c.Part >= 0 ? c.Part : Air.AutoPart(x.W, po);                 // target point: runway or the buildings of the part
+            int pi = c.Part >= 0 ? c.Part : AirCombat.AutoPart(x.W, po);                 // target point: runway or the buildings of the part
             if (po.Kind == OK.Airbase && pi == 0) return Tk("BombingRunway", Atk(("runwayId", po.BaseId)));
             var at = Spots(x, po).Where((_, i) => Scenario.PartAt(po.Kind, i) == pi).ToList();
             if (at.Count > 0) return Tk("Bombing", Atk(("x", at.Average(p => p.X)), ("y", at.Average(p => p.Z))));
@@ -512,7 +512,7 @@ static class Miz
         return $"{(k.Chaff < 0 ? chaff : k.Chaff)} / {(k.Flare < 0 ? flare : k.Flare)} / {k.Gun} %, internal fuel {k.Fuel} %";
     }
 
-    static string PilotSkill(Ctx x, Flight f, int n) => n <= f.Pilots.Count ? Skill[Math.Clamp(Air.SqnOf(x.W, f).Pilots[f.Pilots[n - 1]].Skill, 0, 3)] : "Average";
+    static string PilotSkill(Ctx x, Flight f, int n) => n <= f.Pilots.Count ? Skill[Math.Clamp(Sar.SqnOf(x.W, f).Pilots[f.Pilots[n - 1]].Skill, 0, 3)] : "Average";
 
     static object Callsign(Flight f, int n)
     {
@@ -1225,7 +1225,7 @@ static class Miz
             if (o.Kind != OK.Sam) return;
             e["iads"] = Math.Round(o.Range);                               // IADS in the script: dark until target in range, network = covering early-warning radars/AWACS
             e["net"] = x.W.Objs.Where(r => r.Side == o.Side && r.Kind == OK.Ewr && r.Health > 0.3 && Geo.Dist(r.X, r.Z, o.X, o.Z) < r.Range * 0.8).Select(r => (object?)$"O{r.Id}")
-                .Concat(x.W.Flights.Where(f => f.Side == o.Side && f.Task == "AWACS" && !f.Done && (Air.Up(f) || f.Status == "planned" && f.Takeoff < x.T0.AddHours(2)) && f.Route.Any(p => Geo.Dist(p.X, p.Z, o.X, o.Z) < 320000)).Select(f => (object?)$"F{f.Id}")).ToList();
+                .Concat(x.W.Flights.Where(f => f.Side == o.Side && f.Task == "AWACS" && !f.Done && (AirCombat.Up(f) || f.Status == "planned" && f.Takeoff < x.T0.AddHours(2)) && f.Route.Any(p => Geo.Dist(p.X, p.Z, o.X, o.Z) < 320000)).Select(f => (object?)$"F{f.Id}")).ToList();
         }
     }
 
@@ -1533,7 +1533,7 @@ options =
                     ("player", $"F{mine[0].Id}-1"), ("max", MaxGround[Math.Clamp(x.W.Perf, 0, 2)]), ("maxAir", MaxAir[Math.Clamp(x.W.Perf, 0, 2)]), ("spawn", x.Spawn),                                              // schedule + bubble
                     ("side", mine[0].Side == Side.Red ? 1 : 2), ("mp", x.W.Mp),
                     ("jam", L([.. x.W.Flights.Where(f => f.Task == "Jammer" && x.Gids.ContainsKey($"F{f.Id}")).Select(f => (object?)D(("n", Gn(f)), ("s", f.Side == Side.Red ? 1 : 2)))])),   // jammers: IADS only sees within burn-through
-                    ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Air.SqnOf(x.W, pg.F).Country])))),   // multiplayer: AI flies abandoned aircraft home
+                    ("homes", pages.ToDictionary(pg => $"F{pg.F.Id}", pg => (object?)D(("ad", pg.Home.Id), ("x", Math.Round(pg.Home.X)), ("z", Math.Round(pg.Home.Z)), ("c", Countries[Sar.SqnOf(x.W, pg.F).Country])))),   // multiplayer: AI flies abandoned aircraft home
                     ("awacs", x.Awacs), ("smoke", x.Smoke), ("craters", x.Craters),
                     ("wh", x.W.WhStart.ToDictionary(kv => kv.Key, kv => (object?)L([.. kv.Value.Keys.Where(k => k.Contains('@')).Select(k => (object?)L([.. k.Split('@')[1].Split(',').Select(s => (object?)int.Parse(s))]))]))))));   // base stock for reporting back
             Text("l10n/DEFAULT/DcsFront.lua", Lua.MissionScript());
@@ -1620,7 +1620,7 @@ options =
         if (f.Route.FirstOrDefault(r => r.Kind == "target") is { } tw)
         {
             d.Add("");
-            d.Add($"TARGET {Stations.TargetName(w, f.TargetKind, f.Target)}{Air.AimText(w, f)}");
+            d.Add($"TARGET {Stations.TargetName(w, f.TargetKind, f.Target)}{AirCombat.AimText(w, f)}");
             d.Add($"  {Geo.LLText(tw.X, tw.Z)} · MGRS {Geo.Mgrs(tw.X, tw.Z)} · elev {w.Th.Height(tw.X, tw.Z) / Geo.Ft:0} ft");
         }
         d.Add("");
@@ -1666,7 +1666,7 @@ options =
         using var small = new Font("Segoe UI", 9);
         using var mono = new Font("Consolas", 11);
         string name = Stations.TargetName(w, f.TargetKind, f.Target);
-        g.DrawString($"TARGET  {name}{Air.AimText(w, f)}", big, Brushes.Black, 10, 8);
+        g.DrawString($"TARGET  {name}{AirCombat.AimText(w, f)}", big, Brushes.Black, 10, 8);
         var k = w.Intel(f.Side).GetValueOrDefault($"{(f.TargetKind == "obj" ? "O" : f.TargetKind == "unit" ? "U" : "C")}{f.Target}");
         g.DrawString($"{f.Callsign} · {f.Task} · TOT {f.Tot:HH:mm}" + (k == null ? "" : $" · intel: {k.Src}, {(int)(x.T0 - k.T).TotalHours} h old{(f.TargetKind == "obj" ? $", condition {k.Str:P0}{(k.Claim ? " (claimed)" : "")}" : "")}"), small, Brushes.DimGray, 12, 44);
         g.FillRectangle(Brushes.White, ox, top, side, side);

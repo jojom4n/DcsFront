@@ -53,7 +53,7 @@ static class SelfTest
 
     /// Number of flights of one task that are still out, for the "what is flying" checks.
     internal static int Over(World w, HashSet<int> seen, Func<Flight, bool> which) =>
-        w.Flights.Count(f => which(f) && f.TargetKind == "node" && f.Route.FirstOrDefault(r => r.Kind == "orbit") is { } o && seen.Add(f.Id) && Air.OwnerAt(w, o.X, o.Z) != f.Side);
+        w.Flights.Count(f => which(f) && f.TargetKind == "node" && f.Route.FirstOrDefault(r => r.Kind == "orbit") is { } o && seen.Add(f.Id) && Sar.OwnerAt(w, o.X, o.Z) != f.Side);
 
 
     /// Target mix as in BMS: over three days both sides also hit factories, bridges, depots, ports, command posts and ramps, not only SAMs and troops.

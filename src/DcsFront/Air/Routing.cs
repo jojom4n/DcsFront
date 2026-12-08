@@ -103,7 +103,7 @@ static class Routing
         if (own == null) return en;
         double brg = Geo.Brg(en, new P(own.X, own.Z));
         for (double d = 2000; d <= 40000; d += 2000)
-            if (Air.OwnerAt(w, Geo.Move(en, brg, d).X, Geo.Move(en, brg, d).Z) == s) return Geo.Move(en, brg, d + 6000);
+            if (Sar.OwnerAt(w, Geo.Move(en, brg, d).X, Geo.Move(en, brg, d).Z) == s) return Geo.Move(en, brg, d + 6000);
         return Geo.Move(en, brg, 20000);
     }
     /// Route: takeoff – navigation (around threats) – push – IP – target – departure – navigation (same way back) – landing. Times backwards from the TOT.

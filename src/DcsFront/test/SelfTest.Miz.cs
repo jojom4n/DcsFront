@@ -164,7 +164,7 @@ static class MizTest
             $"F10 campaign: situation, JTAC with smoke and coordinates, pop-up target {dk} taken over ({pf.Task} {Stations.TargetName(m, pf.TargetKind, pf.Target)})");
         // A helicopter lands in the terrain beside a shot-down pilot: picked up, does not count as a landing; the situation names him with smoke
         var ty0 = pf.Type; pf.Type = "UH-1H";
-        var dq = Air.SqnOf(m, pf); var dn = new Downed { Id = m.NewId(), Side = pf.Side, Sqn = dq.Id, Pilot = 0, X = pf.X + 3000, Z = pf.Z, T = m.Time };
+        var dq = Sar.SqnOf(m, pf); var dn = new Downed { Id = m.NewId(), Side = pf.Side, Sqn = dq.Id, Pilot = 0, X = pf.X + 3000, Z = pf.Z, T = m.Time };
         dq.Pilots[0].Status = "missing"; m.Downed.Add(dn);
         Bridge.Feed(m, [Ln(2750, "MENU", $"F{pf.Id}-1|situation")]); var c5 = Last();
         Bridge.Feed(m, [Ln(2760, "LAND", $"F{pf.Id}-1||{dn.X + 200:0}|{dn.Z:0}")]);
@@ -174,7 +174,7 @@ static class MizTest
         lines.Clear();
         for (int n = 1; n <= pf.Alive; n++) lines.Add(Ln(4800, "LAND", $"F{pf.Id}-{n}|Kutaisi"));
         Bridge.Feed(m, lines);
-        var hb0 = m.Objs.First(o => o.Id == Air.SqnOf(m, pf).Base); (pf.X, pf.Z) = (hb0.X, hb0.Z);
+        var hb0 = m.Objs.First(o => o.Id == Sar.SqnOf(m, pf).Base); (pf.X, pf.Z) = (hb0.X, hb0.Z);
         Bridge.Feed(m, [Ln(4810, "MENU", $"F{pf.Id}-1|next")]);
         var nk = Regex.Match(Last(), "\\[\"k\"\\] = \"(N:[^\"]+)\"").Groups[1].Value;
         int nfl = m.Flights.Count;
@@ -196,7 +196,7 @@ static class MizTest
             $"logbook: {tp?.Rank} {tp?.Name}, {tp?.Sorties} sorties {tp?.Hours:0.0} h, {tp?.Air} air/{tp?.Ground} ground, medals: {string.Join(", ", tp?.Medals ?? [])}");
 
         // Shot down over enemy territory: missing -> CSAR rescues; then killed -> next sortie with a new pilot
-        var cw = World.FromJson(snap, m.Th); var cf = cw.Flights.First(f => f.Id == pf.Id); var cq = Air.SqnOf(cw, cf);
+        var cw = World.FromJson(snap, m.Th); var cf = cw.Flights.First(f => f.Id == pf.Id); var cq = Sar.SqnOf(cw, cf);
         Miz.Fly(cw, dir);
         int ct0 = (int)(cw.MissionStart - cw.MissionStart.Date).TotalSeconds;
         string Cn(int dt, string kind, string rest) => $"DCSFRONT|{cw.Mission}|{kind}|{ct0 + dt}|{rest}";
@@ -205,9 +205,9 @@ static class MizTest
         Bridge.Feed(cw, [Cn(0, "START", ""), Cn(100, "BIRTH", $"F{cf.Id}-1|Maverick"), Cn(200, "TAKEOFF", $"F{cf.Id}-1"), Cn(900, "EJECT", $"F{cf.Id}-1"),
             Cn(901, "KILL", $"F{cfoe.Id}-1|F{cf.Id}-1|R-77"), Cn(902, "DEAD", $"F{cf.Id}-1|{enemy.X:0}|{enemy.Z:0}")]);
         var mav = cw.Logbook.First(c => c.Name == "Maverick"); var dm = cw.Downed.FirstOrDefault(d => d.Pilot == ~mav.Id);
-        check(mav.Status == "missing" && dm != null && Air.PilotOf(cw, dm) == mav && mav.Medals.Any(x => x.StartsWith("Purple Heart")) && mav.Book[0].Result.Contains("MIA") && cq.Pilots[slot].Status == "active",
+        check(mav.Status == "missing" && dm != null && Sar.PilotOf(cw, dm) == mav && mav.Medals.Any(x => x.StartsWith("Purple Heart")) && mav.Book[0].Result.Contains("MIA") && cq.Pilots[slot].Status == "active",
             $"shot down over enemy territory: {mav.Name} missing, CSAR case created, Purple Heart, squadron pilot of the airfield stays ({cq.Pilots[slot].Status}) - {mav.Book[0].Result}");
-        Air.Saved(cw, dm!, "test rescue");
+        Sar.Saved(cw, dm!, "test rescue");
         bool home = mav.Status == "active";
         if (cf.Alive > 0)
         {
@@ -223,7 +223,7 @@ static class MizTest
         string wsh = Path.Combine(Program.Dir, "Weapons-wsType.txt"); string? wsv = File.Exists(wsh) ? File.ReadAllText(wsh) : null;
         File.WriteAllText(wsh, string.Join("\n", fake.Select(kv => $"{kv.Key};{kv.Value.Item1.Replace(",", ";")};{kv.Value.Item2}")));
         var ab = World.FromJson(snap, m.Th);
-        var af = ab.Flights.Where(f => f.Side == ab.Player && f.Status == "planned" && Air.SqnOf(ab, f).Player && f.Takeoff > ab.Time.AddMinutes(30)).MinBy(f => f.Takeoff)!;
+        var af = ab.Flights.Where(f => f.Side == ab.Player && f.Status == "planned" && Sar.SqnOf(ab, f).Player && f.Takeoff > ab.Time.AddMinutes(30)).MinBy(f => f.Takeoff)!;
         foreach (var f in ab.Flights) f.Player = false;
         af.Player = true; af.Start = "cold";
         try
@@ -242,7 +242,7 @@ static class MizTest
 
         // After-action review: player flight takes off, target hit hard, one ground kill -> grade "success" with a timeline
         var db = World.FromJson(snap, m.Th); Flight? sf = null;
-        foreach (var id in db.Flights.Where(f => f.Side == db.Player && f.Status == "planned" && Air.SqnOf(db, f).Player && f.TargetKind == "obj" && f.Task != "Recon" && f.Takeoff > db.Time.AddMinutes(3)).OrderBy(f => f.Takeoff).Select(f => f.Id).Take(6).ToList())
+        foreach (var id in db.Flights.Where(f => f.Side == db.Player && f.Status == "planned" && Sar.SqnOf(db, f).Player && f.TargetKind == "obj" && f.Task != "Recon" && f.Takeoff > db.Time.AddMinutes(3)).OrderBy(f => f.Takeoff).Select(f => f.Id).Take(6).ToList())
         {
             db = World.FromJson(snap, m.Th); sf = db.Flights.First(f => f.Id == id);
             foreach (var f in db.Flights) f.Player = false;
@@ -265,7 +265,7 @@ static class MizTest
         var mp = World.FromJson(snap, m.Th); var mf = mp.Flights.First(f => f.Id == pf.Id);
         check(mp.Pkgs.Count > 0 && mp.Pkgs.All(p => ThreatModel.Stars(mp, p) is >= 1 and <= 4), $"difficulty: {mp.Pkgs.Count} packages -> {string.Join(", ", mp.Pkgs.Select(p => ThreatModel.Stars(mp, p)))} stars");
         mp.Mp = true; mf.N = mf.Alive = 2; mf.Crew = "KP";
-        var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // second flight taking off later
+        var mf2 = mp.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(mp, f).Player && f.Id != mf.Id && f.Takeoff < mf.Takeoff.AddHours(2)).MaxBy(f => f.Takeoff);   // second flight taking off later
         if (mf2 != null) { mf2.Player = true; mf2.Crew = new string('P', mf2.N); mf2.Tot = mf2.Tot.AddMinutes(60); Routing.Retime(mf2); }   // takes off 1 h later: seat only then
         Miz.Fly(mp, dir);
         using var z = ZipFile.OpenRead(Directory.GetFiles(dir, "*.miz")[0]);

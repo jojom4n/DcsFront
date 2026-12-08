@@ -37,7 +37,7 @@ static class NavyTest
         {
             red.Trucks = n0; if (!w.Convoys.Contains(red)) w.Convoys.Add(red);
             core.Alive = core.N; core.X = tp.X; core.Z = tp.Z; core.Status = "on task";
-            Air.Strike(w, core); sunk += n0 - red.Trucks;
+            AirCombat.Strike(w, core); sunk += n0 - red.Trucks;
         }
         check(sunk > 0 && sunk < 20 * n0, $"anti-ship strike: 20 attacks -> {sunk} ships sunk");
         red.Trucks = n0; if (!w.Convoys.Contains(red)) w.Convoys.Add(red);
@@ -49,7 +49,7 @@ static class NavyTest
         {
             var p = Geo.Move(new P(red.X, red.Z), 90, Sim.NavyRange(red) * 0.5);
             bl.Done = false; bl.Status = "airborne"; bl.Task = "Escort"; bl.Alive = bl.N = 2; bl.InDcs = false; bl.Busy = DateTime.MinValue; bl.X = p.X; bl.Z = p.Z; bl.Alt = 6000;
-            Air.Engage(w); lost += 2 - bl.Alive;
+            AirCombat.Engage(w); lost += 2 - bl.Alive;
         }
         check(lost > 0, $"ship air defence {red.Name}: {lost} kills in 200 minutes");
         var w2 = OrbatBuild.Create(th, 7);

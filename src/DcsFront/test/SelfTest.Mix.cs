@@ -25,7 +25,7 @@ static class MixTest
         // force curve, new squadrons, pilots gain experience, aces
         int Ev(string s) => w.Events.Count(e => e.Text.Contains(s));
         var q = w.Sqns.First(x => x.Side == Side.Red && x.Roles.Contains("CAP"));
-        for (int i = 0; i < 5; i++) Air.Credit(w, q, 0);
+        for (int i = 0; i < 5; i++) FlightOps.Credit(w, q, 0);
         check(w.History.Count == 3 && w.History[^1].RedS < w.History[0].RedS && w.Sqns.Any(x => x.Name == "44th FS Vampire Bats") && w.Sqns.Any(x => x.Name == "277th Bomber Regiment")
               && Ev("gains experience") > 0 && Ev("is now an ace") > 0,
             $"curve {string.Join(" -> ", w.History.Select(h => $"{h.BlueG:0}:{h.RedG:0} ground / {h.BlueA}:{h.RedA} air / {h.BlueS}:{h.RedS} SAM"))}; new squadrons {Ev("joins the air war")}, " +

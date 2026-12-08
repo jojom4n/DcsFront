@@ -58,7 +58,7 @@ static class Airframe
         if (type == f.Type) return;
         if (!Variants(w.Th, f.Type).Contains(type)) throw new ArgumentException($"{type} is not a variant of {f.Type}");
         (f.Type, f.Pyl) = (type, null);
-        f.Load = Loadout.PickLoad(w, Air.SqnOf(w, f), f.Task, f.N, type);
+        f.Load = Loadout.PickLoad(w, Sar.SqnOf(w, f), f.Task, f.N, type);
         f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N;
     }
 

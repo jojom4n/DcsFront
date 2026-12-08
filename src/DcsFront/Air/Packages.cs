@@ -89,7 +89,7 @@ class Packages
         var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == f.Side && q.Player) ?? throw new ArgumentException("Squadron not flyable");
         if (q.Id == f.Sqn) return;
         var b = Stations.BaseOf(w, q);
-        if (!Air.Open(b) || b.Side != q.Side) throw new ArgumentException($"{q.Name}: airfield closed");
+        if (!FlightOps.Open(b) || b.Side != q.Side) throw new ArgumentException($"{q.Name}: airfield closed");
         int mine = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && x.Player).Sum(x => x.N);
         if (q.Ac - mine < f.N) throw new ArgumentException($"{q.Name}: only {Math.Max(0, q.Ac - mine)} aircraft on the ground");
         foreach (var x in w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && !x.Player).OrderByDescending(x => x.Takeoff).ToList())

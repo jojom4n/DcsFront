@@ -174,7 +174,7 @@ static class BaseTest
 
         var m = OrbatBuild.Create(th, 5, at: SelfTest.Dawn);
         Sim.Advance(m, m.Time.AddHours(3));
-        var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Air.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target"))
+        var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(m, f).Player && f.Route.Any(r => r.Kind == "target"))
             .OrderBy(f => f.Type == "FA-18C_hornet" ? 0 : 1).ThenBy(f => f.Takeoff).FirstOrDefault();      // prefer the Hornet: test the cartridge with it
         check(pf != null, "a playable attack flight in the ATO");
         var cap = m.Flights.First(f => f.Status == "planned" && f.Route.Any(r => r.Kind == "orbit2"));

@@ -78,7 +78,7 @@ public static int StarsOffer(World w, Offer o)
 public static List<Threat> AirThreats(World w, Side s)
 {
     var know = w.Intel(s);
-    var l = w.Flights.Where(f => f.Side != s && Loadout.A2A.Contains(f.Task) && Air.Up(f) && know.TryGetValue($"F{f.Id}", out var k) && k.T > w.Time.AddMinutes(-30))
+    var l = w.Flights.Where(f => f.Side != s && Loadout.A2A.Contains(f.Task) && AirCombat.Up(f) && know.TryGetValue($"F{f.Id}", out var k) && k.T > w.Time.AddMinutes(-30))
         .Select(f => new Threat($"{f.Alive}× fighters", know[$"F{f.Id}"].X, know[$"F{f.Id}"].Z, 40000, 3)).ToList();
     l.AddRange(w.Objs.Where(o => o.Kind == OK.Airbase && o.Side != s && o.Health > 0.35 && w.Sqns.Any(q => q.Base == o.Id && q.Roles.Contains("CAP") && q.Ac > 0))
         .Select(o => new Threat($"Fighter base {o.Name}", o.X, o.Z, 25000, 2)));

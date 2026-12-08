@@ -251,7 +251,7 @@ static class Web
             case "take":
             {
                 var f = Fl(j);
-                if (f.Side != W.Player || !Air.SqnOf(W, f).Player) throw new ArgumentException("This aircraft type is not playable");
+                if (f.Side != W.Player || !Sar.SqnOf(W, f).Player) throw new ArgumentException("This aircraft type is not playable");
                 if (f.Status is not ("planned" or "airborne" or "on task")) throw new ArgumentException($"Flight is {f.Status} – can no longer be taken over");
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 if (you != null && f.Player && f.Owner != "" && f.Owner != you) throw new ArgumentException($"{f.Owner} already has {f.Callsign}");
@@ -278,7 +278,7 @@ static class Web
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
                 if (j["N"] is { } nn)                                   // make the formation smaller/bigger: empty seats stay in the squadron
                 {
-                    f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Stations.Free(W, Air.SqnOf(W, f))));
+                    f.N = f.Alive = Math.Clamp((int)nn!, 1, Math.Min(4, f.N + Stations.Free(W, Sar.SqnOf(W, f))));
                     var c = (f.Crew == "" ? "P" : f.Crew).PadRight(f.N, 'K')[..f.N];
                     f.Crew = c.Contains('P') ? c : "P" + c[1..];
                 }
@@ -593,7 +593,7 @@ static class Web
             Flights = w.Flights.Where(f => f.Status != "cancelled").Select(f =>
             {
                 var s = Mine(f.Side) ? null : K($"F{f.Id}");
-                if (!Mine(f.Side) && (s == null || s.T < w.Time.AddMinutes(-3) || !Air.Up(f))) return null;
+                if (!Mine(f.Side) && (s == null || s.T < w.Time.AddMinutes(-3) || !AirCombat.Up(f))) return null;
                 return s == null
                     ? new { f.Id, f.Pkg, f.Side, f.Type, f.Callsign, f.Task, f.N, f.Alive, f.Status, f.Load, f.Pyl, f.Crew, f.Start, f.Why, f.Result, f.Takeoff, f.Land, f.Tot, f.X, f.Z, f.Alt, f.Freq, f.Tacan, f.Missiles, f.Arm, f.Player, f.InDcs, f.Sqn, f.Target, f.TargetKind, f.Part, f.Owner, Route = (object)f.Route.Select(p => new { p.Name, p.Kind, p.X, p.Z, p.Alt, p.Spd, p.T, Gnd = w.Th.Height(p.X, p.Z) }).ToList(), Src = "" }
                     : new { f.Id, Pkg = -1, f.Side, Type = "?", Callsign = "Contact", Task = "?", N = (int)s.Str, Alive = (int)s.Str, Status = "", Load = "", Pyl = (Dictionary<int, string>?)null, Crew = "", Start = "", Why = "", Result = "", Takeoff = s.T, Land = s.T, Tot = s.T, s.X, s.Z, f.Alt, Freq = 0.0, Tacan = 0, Missiles = -1, Arm = -1, Player = false, InDcs = false, Sqn = -1, Target = -1, TargetKind = "", Part = -1, Owner = "", Route = (object)new List<Wp>(), s.Src };
