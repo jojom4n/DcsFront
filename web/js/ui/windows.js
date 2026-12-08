@@ -447,8 +447,7 @@ export function card(f) {
   if (mates.length) h += '<div class="row">' + mates.map(x => `<span class="tag" data-act="sel" data-t="f" data-id="${x.Id}" style="cursor:pointer"><span class="mono">${esc(x.Callsign)}</span>&nbsp;${x.Task}&nbsp;<span class="dim">${hm(x.Tot)}</span></span>`).join('') + '</div>';
   if (plan) {
     const tg = f.TargetKind === 'obj' && W.ob.get(f.Target), dmpi = tg && !['Recon', 'DEAD', 'SEAD'].includes(f.Task) && S.Parts[tg.Kind];   // aim point (part)
-    const ms = f.Player ? W.Sqns.filter(x => x.Player && x.Side === f.Side) : [];   // switch pattern: every flyable squadron (AI flights already booked get replanned by the server)
-    h += '<div class="form">' + (ms.length > 1 ? `<span>Type</span><span>${seg('msqn', String(f.Sqn), ms.map(x => [String(x.Id), typ(x.Type) + (ms.some(y => y !== x && y.Type === x.Type) ? ' ' + esc(baseName(x)) : '')]))}</span>` : '')
+    h += '<div class="form">'
       + ((S.Variants[f.Type] ?? []).length > 1 ? `<span>Variant</span><span>${seg('mvar', f.Type, S.Variants[f.Type].map(t => [t, typ(t)]))}</span>` : '')
       + `<span>Takeoff</span><span class="seg">${Object.entries({ cold: 25, hot: 10, runway: 2, 'air start': -1e9 }).map(([s, m]) => { const left = Math.floor((T(f.Takeoff) - now()) / 60e3), no = f.Status === 'planned' && left < m;   // too tight: DCS picks the next faster start
           return `<button data-act="fstart" data-v="${s}" class="${s === f.Start ? 'on' : ''}" ${no ? `disabled title="takeoff in ${left} min – ${s} start needs ${m} min (move the TOT)"` : ''}>${s}</button>`; }).join('')}</span>`

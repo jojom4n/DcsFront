@@ -1,7 +1,7 @@
 namespace DcsFront;
 
 /// Flight planning: the packages (one tasking of one target) that flights
-/// are built around, and the swapping, replanning and cancelling of them.
+/// are built around, and the planning, re-typing and cancelling of them.
 
 class Packages
 {
@@ -81,40 +81,6 @@ class Packages
     }
 
     internal static double AltOf(string type, string task) => Airframe.Helo(type) ? 100 : task is "CAS" or "BAI" or "Interdiction" ? 5000 : task == "OCA" ? 6000 : 7000;
-
-    /// Change pattern: another flyable squadron flies the flight – the player decides freely (range/fuel shown by the check).
-    /// If aircraft are missing, later AI flights of the squadron hand theirs over and are re-planned.
-    public static void Swap(World w, Flight f, int sqn)
-    {
-        var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == f.Side && q.Player) ?? throw new ArgumentException("Squadron not flyable");
-        if (q.Id == f.Sqn) return;
-        var b = Stations.BaseOf(w, q);
-        if (!FlightOps.Open(b) || b.Side != q.Side) throw new ArgumentException($"{q.Name}: airfield closed");
-        int mine = w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && x.Player).Sum(x => x.N);
-        if (q.Ac - mine < f.N) throw new ArgumentException($"{q.Name}: only {Math.Max(0, q.Ac - mine)} aircraft on the ground");
-        foreach (var x in w.Flights.Where(x => x.Sqn == q.Id && x.Status == "planned" && !x.Player).OrderByDescending(x => x.Takeoff).ToList())
-        {
-            if (Stations.Free(w, q) >= f.N) break;
-            Replan(w, x, q, $"aircraft taken for {f.Callsign}");
-        }
-        Routing.Move(w, f, q);
-    }
-
-    /// AI flight loses its aircraft: the next other squadron with the role takes over, otherwise it drops out (main flight: whole package – the AI re-plans the target).
-    static void Replan(World w, Flight x, Sqn from, string why)
-    {
-        var tw = x.TargetKind == "lift" ? x.Route[^1] : x.Route.First(r => r.Kind is "target" or "orbit");
-        double To(Sqn y) => Geo.Dist(Stations.BaseOf(w, y).X, Stations.BaseOf(w, y).Z, tw.X, tw.Z);
-        var y = w.Sqns.Where(y => y.Side == x.Side && y.Id != from.Id && y.Roles.Contains(Targeting.RoleOf(x.Task)) && Stations.Usable(w, y, x.N) && To(y) < Airframe.PerfOf(y.Type).Radius * 1000
-            && Air.Reach(w, y, new(tw.X, tw.Z)) && (w.Daylight || Airframe.PerfOf(y.Type).Night)).MinBy(To);
-        if (y != null) { Routing.Move(w, x, y); w.Log(x.Side, "ato", $"{x.Callsign} ({x.Task}) re-planned with {y.Name} – {why}."); return; }
-        var p = w.Pkgs.FirstOrDefault(p => p.Id == x.Pkg);
-        if (p != null && p.Task == x.Task && !w.Flights.Any(z => z.Pkg == p.Id && z.Player)) Cancel(w, p, why);
-        else { w.Flights.Remove(x); if (p != null && !w.Flights.Any(z => z.Pkg == p.Id)) w.Pkgs.Remove(p); }
-        w.Log(x.Side, "ato", $"{x.Callsign} ({x.Task}) stood down – {why}; the AI will re-plan.");
-    }
-
-
 
     static void Cancel(World w, Pkg p, string why)
     {

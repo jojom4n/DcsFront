@@ -95,7 +95,6 @@ static partial class Web
             {
                 var f = Fl(j);
                 if (f.Side != W.Player || f.Status != "planned" || you != null && (!f.Player || f.Owner != you)) throw new ArgumentException("Only your own planned flights can be changed");
-                if (j["Sqn"] is { } sq) Packages.Swap(W, f, (int)sq!);
                 if (j["Type"] is { } ty) Airframe.Retype(W, f, (string)ty!);
                 if (j["Start"] is { } st) f.Start = (string)st!;
                 if (j["Part"] is { } pt) f.Part = (int)pt!;
