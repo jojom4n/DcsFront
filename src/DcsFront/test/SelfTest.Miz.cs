@@ -219,19 +219,26 @@ static class MizTest
         foreach (var d in m.Debrief) Console.WriteLine("       " + d);
 
         // Single player aborts before takeoff: the flight stays planned and can be flown again right away
+        // Warehouse reconciliation only sees weapon stock when the hook's weapon list is in the data folder (the hook writes it at DCS start): the self-test lays down its own and restores the folder afterwards
+        string wsh = Path.Combine(Program.Dir, "Weapons-wsType.txt"), wsv = File.Exists(wsh) ? File.ReadAllText(wsh) : null;
+        File.WriteAllText(wsh, string.Join("\n", fake.Select(kv => $"{kv.Key};{kv.Value.Item1.Replace(",", ";")};{kv.Value.Item2}")));
         var ab = World.FromJson(snap, m.Th);
         var af = ab.Flights.Where(f => f.Side == ab.Player && f.Status == "planned" && Air.SqnOf(ab, f).Player && f.Takeoff > ab.Time.AddMinutes(30)).MinBy(f => f.Takeoff)!;
         foreach (var f in ab.Flights) f.Player = false;
         af.Player = true; af.Start = "cold";
-        Miz.Fly(ab, dir);
-        int at0 = (int)(ab.MissionStart - ab.MissionStart.Date).TotalSeconds;
-        var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // warehouse reconciliation: DCS reports 5 t of kerosene and 3 weapons less than planned
-        var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
-        double wf = wo.Fuel; int wa = Air.Stores(ab, wo).GetValueOrDefault(wc);
-        Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
-        check(ab.Mission == "" && af.Status == "planned" && af.Player && !af.InDcs, $"abort before takeoff: {af.Callsign} stays planned ({af.Status})");
-        check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Air.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
-            $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Air.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
+        try
+        {
+            Miz.Fly(ab, dir);
+            int at0 = (int)(ab.MissionStart - ab.MissionStart.Date).TotalSeconds;
+            var (wid, w0) = ab.WhStart.First(kv => kv.Value.Keys.Any(k => k.Contains('@')));          // warehouse reconciliation: DCS reports 5 t of kerosene and 3 weapons less than planned
+            var wo = ab.Base(wid)!; var wk = w0.Keys.First(k => k.Contains('@')); var wc = wk.Split('@')[0];
+            double wf = wo.Fuel; int wa = Air.Stores(ab, wo).GetValueOrDefault(wc);
+            Bridge.Feed(ab, [$"DCSFRONT|{ab.Mission}|START|{at0}", $"DCSFRONT|{ab.Mission}|WH|{at0 + 5}|{wid}|{(w0["fuel"] - 5) * 1000:0}|{wk.Split('@')[1]}={w0[wk] - 3}", $"DCSFRONT|{ab.Mission}|END|{at0 + 10}"]);
+            check(ab.Mission == "" && af.Status == "planned" && af.Player && !af.InDcs, $"abort before takeoff: {af.Callsign} stays planned ({af.Status})");
+            check(Math.Abs(wf - 5 - wo.Fuel) < 0.01 && Air.Stores(ab, wo).GetValueOrDefault(wc) == Math.Max(0, wa - 3) && ab.WhStart.Count == 0,
+                $"warehouse reconciliation {wo.Name}: kerosene {wf:0.#} -> {wo.Fuel:0.#} t (-5), {wc} {wa} -> {Air.Stores(ab, wo).GetValueOrDefault(wc)} (-3)");
+        }
+        finally { if (wsv == null) File.Delete(wsh); else File.WriteAllText(wsh, wsv); }
 
         // After-action review: player flight takes off, target hit hard, one ground kill -> grade "success" with a timeline
         var db = World.FromJson(snap, m.Th); Flight? sf = null;
