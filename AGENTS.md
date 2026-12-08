@@ -38,7 +38,8 @@ DCSFRONT_DEV='C:\Users\<you>\AppData\Local\Temp\dcsfront-dev' src/DcsFront/bin/R
 it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSFRONT_DEV=1`
 writes saves into a junk `.\1\` folder next to the current directory). It also stops the
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
-the number of `ERROR` lines. Baseline on `develop`: **250 OK / 2 ERRORS**.
+the number of `ERROR` lines. Baseline on `develop`: **252 OK / 0 ERRORS**, and the build
+must be warning-free.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria carrier bda gulf supply`. Run them when you
@@ -47,13 +48,8 @@ touch the subsystem they cover, e.g. `… --test heli` after any route/altitude 
 Installer: `installer\build.cmd` (needs .NET 8 SDK + Inno Setup 6). Only needed for
 release work.
 
-### Known pre-existing failures — do not "fix" them by accident
+### Self-test notes
 
-- One compiler warning is expected and pre-existing: `CS8073` in `Auto.cs:314`.
-- Both `ERROR` lines of the plain `--test` run are the same pre-existing Persian Gulf
-  failure: `sea route over land: Port Bandar Abbas` in the Tanker War (the Gulf supply
-  route crosses land). It is a route-planning bug in the Gulf theatre, not noise: fix it
-  in the supply/route code, do not silence the check.
 - The warehouse reconciliation in `MizTest` needs the hook's weapon list
   (`Weapons-wsType.txt` in the data folder, written by the DCS hook at DCS start). On a
   machine without DCS the self-test writes its own list there for the duration of the

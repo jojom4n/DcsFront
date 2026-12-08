@@ -25,7 +25,7 @@ static class GulfTest
             int nv0 = w.Convoys.Count(c => c.Navy);
             var sw = Stopwatch.StartNew();
             War.Advance(w, w.Time.AddDays(2));
-            check(dry.Count == 0 && w.Over == "" && w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z)) && w.Events.Count(e => e.Kind == "air") > 10 && w.Events.Any(e => e.Text.Contains("Freighter") || e.Kind == "logistik"),
+            check(dry.Count == 0 && w.Over == "" && w.Flights.All(f => double.IsFinite(f.X) && double.IsFinite(f.Z)) && w.Events.Count(e => e.Kind == "air") > 10 && w.Events.Any(e => e.Text.Contains("freighter", StringComparison.OrdinalIgnoreCase)),
                 $"{set.Name}: two days in {sw.Elapsed.TotalSeconds:0.0} s, {w.Events.Count(e => e.Kind == "air")} air events, {w.Events.Count(e => e.Kind == "front")} front reports{(w.Over == "" ? "" : " - " + w.Over)}{(dry.Count == 0 ? "" : ", sea route over land: " + string.Join(", ", dry))}");
             check(nv0 == 2 && w.Convoys.Where(c => c.Navy).All(c => th.Water(c.X, c.Z)),
                 $"{set.Name}: {nv0} fleet units, after 2 days: {string.Join(", ", w.Convoys.Where(c => c.Navy).Select(c => $"{c.Name} {c.Trucks} ships/{c.Missiles} FK"))}, {w.Events.Count(e => e.Kind == "sea")} sea events");

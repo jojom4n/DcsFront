@@ -309,9 +309,9 @@ static class Auto
         foreach (var (k, s, at, _, _, _) in objs.Where(o => o.K == OK.Port))
         {
             var t = land.First(x => x.Name == at);
-            var p = Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
-                .Where(p => SideAt(p.X, p.Z) == s && th.Water(p.X, p.Z) && Scenario.Lane(th, p.X, p.Z, t.X, t.Z)).MaxBy(p => Math.Abs(D(p.X, p.Z)));
-            if (p != null) sea.Add((s, Math.Round(p.X), Math.Round(p.Z), ""));
+            var cand = Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
+                .Where(q => SideAt(q.X, q.Z) == s && th.Water(q.X, q.Z) && Scenario.Lane(th, q.X, q.Z, t.X, t.Z)).ToList();
+            if (cand.Count > 0) { var p = cand.MaxBy(q => Math.Abs(D(q.X, q.Z))); sea.Add((s, Math.Round(p.X), Math.Round(p.Z), "")); }
         }
 
         // places: side by position; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
