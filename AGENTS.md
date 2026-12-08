@@ -57,6 +57,20 @@ release work.
   unlimited and the reconciliation has nothing to reconcile. That case now prints an
   `ERROR` line instead of throwing `InvalidOperationException` out of `WhStart.First`.
 
+## Saves and compatibility
+
+The app is under development, not published and not in anyone's production: **backward
+compatibility with old saves is not a goal.** Change `Model.Version`, the save shape in
+`Model.cs` and the browser keys in `web/js` freely — no `Upgrade()` migration, no version
+branch, no "if the old field exists" shim for a format we invented last week. An old save
+that no longer loads is a saved file the developer deletes, not a bug to work around.
+
+The corollary: **leave no stale code or data behind.** When a field, key, start type,
+column or option disappears, delete it on every side in the same branch — the record, the
+API, the reader, the browser store — and drop any leftover boot-time cleanup once the
+thing it cleaned up is gone. Dead compatibility branches and orphaned flags are defects,
+not safety nets: the code stays polished.
+
 ## Language and style
 
 - **Comments, log lines, console output, UI strings: English.** The project was

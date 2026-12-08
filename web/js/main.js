@@ -183,6 +183,7 @@ addEventListener('keydown', e => {
 async function init() {
   if (!Object.keys(st.wins).length) st.wins = { flug: { open: true }, ato: { open: true } };
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
+  localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
   if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
   await getStatic();
