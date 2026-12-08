@@ -1,0 +1,65 @@
+// Supply suite - supply network, depots, blockade - SupplyTest
+// Depends on: test/SelfTest.cs helpers and the engine components under test.
+// Self-test suite of the campaign engine; run with --test (see test/SelfTest.cs).
+
+using System.Text.RegularExpressions;
+
+namespace DcsFront;
+
+static class SupplyTest
+{
+    internal static void Run(Theater th, Action<bool, string> check)
+    {
+        // Western blockade: Red at Gali has shot itself out (20 %). Without a blockade the supply line refills within 24 h;
+        // with the Gumista and Kodori bridges destroyed and the Ochamchira/Sukhumi depots nearly empty only the slow mountain detour gets through. Front frozen.
+        double Run(bool cut)
+        {
+            var w = Scenario.Create(th, 8);
+            foreach (var a in w.Axes) a.Pause = w.Time.AddDays(9);
+            w.CmdRed.NextOp = w.CmdBlue.NextOp = w.Time.AddDays(9);
+            var br = w.Objs.Where(o => o.Name.StartsWith("Gumista") || o.Name.StartsWith("Kodori")).ToList();
+            if (cut) foreach (var o in w.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Depot && (o.Name.Contains("Ochamchira") || o.Name.Contains("Sukhumi")))) { o.Stock = 10; o.Fuel = 10; }
+            int gali = Scenario.Town(w, "Gali").Id;
+            var f = w.Units.Where(u => u.Side == Side.Red && u.Node == gali).ToList();
+            foreach (var u in f) u.Supply = 0.2;
+            for (int h = 0; h < 24; h++) { if (cut) foreach (var b in br) b.Health = 0; Sim.Advance(w, w.Time.AddHours(1)); }
+            return f.Average(u => u.Supply);
+        }
+        double cm = Run(true), nm = Run(false);
+        check(cm < nm - 0.3 && nm > 0.8, $"Western blockade: Red at Gali after 24 h ammunition {cm:P0} (bridges destroyed, only the mountain detour), without blockade {nm:P0}");
+
+        var k = Scenario.Create(th, 9);
+        var u0 = k.Units.First(u => u.Side == Side.Red && u.Role == "reserve");
+        var dest = k.Nodes.Where(n => n.Owner == Side.Red && Geo.Dist(n.X, n.Z, u0.X, u0.Z) > 30000).MinBy(n => Geo.Dist(n.X, n.Z, u0.X, u0.Z))!;
+        u0.Fuel = 0; var (x0, z0) = (u0.X, u0.Z);
+        Sim.Order(k, u0, dest.Id, "redeploy", "Test");
+        for (int h = 0; h < 24; h++) { foreach (var o in k.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Depot)) o.Health = 0.1; Sim.Advance(k, k.Time.AddHours(1)); }
+        var red = k.Units.Where(u => u.Side == Side.Red).ToList();
+        check(red.All(u => u.Line == 0) && red.Average(u => u.Supply) < 0.95 && Geo.Dist(u0.X, u0.Z, x0, z0) < 3000 && u0.Fuel == 0 && u0.Why.Contains("fuel 0 %"),
+            $"Without a depot: Red cut off (ammunition avg {red.Average(u => u.Supply):P0}), a unit without fuel stays put: {u0.Why}");
+
+        var g = Scenario.Create(th, 10);
+        Scenario.Town(g, "Golovinka").Owner = Side.Blue;
+        Sim.Advance(g, g.Time.Date.AddHours(17).AddMinutes(10));             // trains depart at 17:00
+        bool mv = g.Convoys.Any(c => c.Origin == Scenario.Town(g, "Mineral'nye Vody").Id), ru = g.Convoys.Any(c => c.Rail && c.Origin == Scenario.Town(g, "Rustavi").Id && c.From < 0),
+             gv = g.Events.Any(e => e.Text.Contains("Supply feed via Golovinka cut"));
+        check(mv && ru && gv, $"feed from the map edge (train, truck when the rail is destroyed), cut when the town falls (Mineralnye Vody {mv} {string.Join("", g.Convoys.Where(c => c.Origin == Scenario.Town(g, "Mineral'nye Vody").Id).Select(c => c.Rail ? "train" : "truck"))}, Rustavi {ru}, Golovinka {gv})");
+
+        g.Wx.SnowUntil = g.Time.AddHours(5); g.Wx.Snow = true;
+        bool closed = Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is not { } sp || !sp.Contains(Scenario.Town(g, "Pasanauri").Id) || sp.Count > 1;
+        g.Wx.Snow = false;
+        check(closed && Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is [_], "snow closes the cross pass, open again afterwards");
+
+        var ow = Scenario.Create(th, 11); Sim.Advance(ow, ow.Time.AddHours(3));
+        var offers = Air.Offers(ow);
+        var of = offers.FirstOrDefault(o => o.Kind != "station");
+        var tf = of == null ? null : Air.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn);
+        var cs = Air.Offers(ow).FirstOrDefault(o => o.Kind == "station");
+        var cf = cs == null ? null : Air.TakeOffer(ow, "CAP", "station", cs.Id, cs.Sqn);
+        check(offers.Select(o => o.Type).Distinct().Count() >= 3 && tf?.Sqn == of!.Sqn && tf.Task == of.Task && tf.Status == "planned" && cf?.Task == "CAP" && cf.Takeoff > ow.Time
+              && Air.Offers(ow).Where(o => o.Kind == of.Kind && o.Id == of.Id).All(o => o.Why.Contains("second strike")),
+            $"task list: {offers.Count} tasks ({string.Join(", ", offers.Select(o => o.Type).Distinct())}), {of?.Task} {of?.Name} created as {tf?.Callsign}, CAP {cf?.Callsign}");
+    }
+
+    /// Mission generator + return channel without DCS: build the .miz and check it, then feed in the DCS reports.
+}
