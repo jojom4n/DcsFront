@@ -38,7 +38,7 @@ DCSFRONT_DEV='C:\Users\<you>\AppData\Local\Temp\dcsfront-dev' src/DcsFront/bin/R
 it must be an **absolute path** (`Program.Dir` returns it verbatim; a bare `DCSFRONT_DEV=1`
 writes saves into a junk `.\1\` folder next to the current directory). It also stops the
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
-the number of `ERROR` lines. Baseline on `develop`: **252 OK / 0 ERRORS**, and the build
+the number of `ERROR` lines. Baseline on `develop`: **248 OK / 0 ERRORS**, and the build
 must be warning-free.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
