@@ -29,7 +29,7 @@ public static List<Threat> Threats(World w, Side s)
     foreach (var u in w.Units.Where(u => u.Side == s.Enemy() && u.Kind == UK.Shorad))
         if (know.TryGetValue($"U{u.Id}", out var k)) l.Add(new($"Air defense {u.Name}", k.X, k.Z, 9000, 1.5, MaxAlt: 3800, Gnd: w.Th.Height(k.X, k.Z)));   // guns and IR missiles: no minimum range, low ceiling
     foreach (var c in w.Convoys.Where(c => c.Navy && c.Side == s.Enemy() && know.ContainsKey($"C{c.Id}")))   // ship-borne air defense
-        l.Add(new(c.Name, know[$"C{c.Id}"].X, know[$"C{c.Id}"].Z, Sim.NavyRange(c), 2));
+        l.Add(new(c.Name, know[$"C{c.Id}"].X, know[$"C{c.Id}"].Z, FrontGeo.NavyRange(c), 2));
     return l;
 }
 /// The same list at one height: R = effective range there, threats outside their band fall away.
@@ -48,7 +48,7 @@ public static List<Threat> RealThreats(World w, Side s, double alt)
     foreach (var u in w.Units.Where(u => u.Side == s.Enemy() && u.Kind == UK.Shorad))
         if (alt < 3800) l.Add(new($"Air defense {u.Name}", u.X, u.Z, 9000, 1.5));
     foreach (var c in w.Convoys.Where(c => c.Navy && c.Side == s.Enemy()))
-        l.Add(new(c.Name, c.X, c.Z, Sim.NavyRange(c), 2));
+        l.Add(new(c.Name, c.X, c.Z, FrontGeo.NavyRange(c), 2));
     return l;
 }
 

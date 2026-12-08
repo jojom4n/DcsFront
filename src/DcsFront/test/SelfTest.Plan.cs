@@ -40,7 +40,7 @@ static class PlanTest
         int ids0 = pw.Pkgs.Count == 0 ? 0 : pw.Pkgs.Max(x => x.Id);
         War.Advance(pw, pw.Time.AddHours(8)); War.Advance(basew, basew.Time.AddHours(8));
         double Near0(World x) { var l = x.Pkgs.Where(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task) && k.Id > ids0 && k.Name.Contains("Package")).Select(k => x.Flights.Where(f => f.Pkg == k.Id).Select(f => f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit")).FirstOrDefault(r => r != null)).Where(r => r != null).ToList();
-            return Sim.Front(x, x.Axes[0]) is var (rf, bf) && l.Count > 0 ? l.Average(r => Geo.Dist(x.Nodes[bf].X, x.Nodes[bf].Z, r!.X, r.Z) < 60000 ? 1.0 : 0) : 0; }   // share inside the effort circle (Weight: 60 km)
+            return FrontGeo.Front(x, x.Axes[0]) is var (rf, bf) && l.Count > 0 ? l.Average(r => Geo.Dist(x.Nodes[bf].X, x.Nodes[bf].Z, r!.X, r.Z) < 60000 ? 1.0 : 0) : 0; }   // share inside the effort circle (Weight: 60 km)
         double Share(World x, string t) => (double)x.Pkgs.Count(k => k.Side == Side.Blue && k.Task == t) / Math.Max(1, x.Pkgs.Count(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task)));
         int deadN = pw.Pkgs.Count(k => k.Side == Side.Blue && k.Task == "DEAD" && k.Id > ids0);
         double casN = Share(pw, "CAS"), casB = Share(basew, "CAS");

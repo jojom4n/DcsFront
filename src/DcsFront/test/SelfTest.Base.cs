@@ -25,11 +25,11 @@ static class BaseTest
         var sw = Stopwatch.StartNew();
         var w = OrbatBuild.Create(th, 1);
         Console.WriteLine($"       setup {sw.ElapsedMilliseconds} ms: {w.Nodes.Count} places, {w.Edges.Count(e => !e.Rail)} roads, {w.Edges.Count(e => e.Rail)} rail lines, {w.Objs.Count} objects, {w.Units.Count} units, {w.Sqns.Count} squadrons");
-        check(w.Axes.All(a => a.Keys.Count >= 4 && Sim.Front(w, a) != null), "axes with a front");
+        check(w.Axes.All(a => a.Keys.Count >= 4 && FrontGeo.Front(w, a) != null), "axes with a front");
         var seaObjs = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && th.Sea(o.X, o.Z)).Select(o => o.Name).ToList();
         check(seaObjs.Count == 0, "no objects in the sea " + string.Join(", ", seaObjs));   // bridges span rivers, airbases come from DCS
         var cut = w.Objs.Where(o => o.Node >= 0 && o.Kind is OK.Depot or OK.Airbase or OK.Factory or OK.Port)
-            .Where(o => !w.Objs.Any(d => d.Side == o.Side && d.Name.StartsWith("Army") && Sim.Path(w, d.Node, o.Node, o.Side, true) != null)).Select(o => o.Name).ToList();
+            .Where(o => !w.Objs.Any(d => d.Side == o.Side && d.Name.StartsWith("Army") && FrontGeo.Path(w, d.Node, o.Node, o.Side, true) != null)).Select(o => o.Name).ToList();
         check(cut.Count == 0, "supply network connected " + string.Join(", ", cut));
         var json = w.ToJson();
         check(World.FromJson(json, th).ToJson() == json, $"save/load lossless ({json.Length / 1024} KB)");
@@ -79,7 +79,7 @@ static class BaseTest
         check(w.Report.Count > 8 && w.Report[0].StartsWith("SITREP"), $"sitrep 06:00 ({w.Report.Count} lines): {w.Report.LastOrDefault()}");
         var days = w.News.GroupBy(n => n[..10]).ToList();
         check(days.Count >= 3 && days.All(d => d.Count() is >= 1 and <= 4) && w.News.All(n => n.Split('|').Length == 3), $"newspaper: {days.Count} editions, latest \"{string.Join(" / ", days[^1].Select(n => n.Split('|')[1]))}\"");
-        var wk = World.FromJson(json, th); var wu = wk.Units.First(u => u.Kind == UK.Armor); Sim.Hit(wk, wu, 0.5);
+        var wk = World.FromJson(json, th); var wu = wk.Units.First(u => u.Kind == UK.Armor); GroundWar.Hit(wk, wu, 0.5);
         check(wk.Wrecks.Count == (int)(0.5 * wu.Veh) && wk.Wrecks.Count > 0 && wk.Wrecks.All(r => Geo.Dist(r.X, r.Z, wu.X, wu.Z) < 1500), $"wrecks stay in place ({wk.Wrecks.Count} of {wu.Veh} vehicles after 50 % loss, {w.Wrecks.Count} in the test war)");
         check(w.Events.Any(e => e.Text.StartsWith("CSAR:") || e.Text.Contains("taken prisoner")),
             $"CSAR: {w.Events.Count(e => e.Text.StartsWith("CSAR:"))} rescued, {w.Events.Count(e => e.Text.Contains("taken prisoner"))} captured, {w.Downed.Count} still missing");
@@ -107,15 +107,15 @@ static class BaseTest
         check(Ev("Weather front") > 0, $"weather fronts move through ({Ev("Weather front")}x, now {w.Wx.FrontKm:0} km west, {w.Wx.FrontKmh:0} km/h)");
         check(Ev("Commander") > 0 && Ev("relocates") > 0 && Ev("goes dark") + Ev("reported position") > 0, $"the picture reacts: {Ev("Commander")} phase changes, {Ev("relocates")} SAM relocations, {Ev("reported position")} attacks on empty ground, {Ev("goes dark")}x SAM dark before SEAD");
         var r6 = OrbatBuild.Create(th, 6, at: SelfTest.Dawn); int trains = 0, ships = 0; bool onRail = true; var fromPort = new HashSet<int>();
-        bool RailPath(World x, int a, List<int> p) => p.All(n => { var e = Sim.EdgeOf(x, a, n, true); a = n; return e != null; });
-        check(Sim.Path(r6, Scenario.Town(r6, "Batumi").Id, Scenario.Town(r6, "Tbilisi").Id, Side.Blue, true, rail: true) != null
-            && Sim.Path(r6, Scenario.Town(r6, "Nal'chik").Id, Scenario.Town(r6, "Vladikavkaz").Id, Side.Red, true, rail: true) != null,
+        bool RailPath(World x, int a, List<int> p) => p.All(n => { var e = FrontGeo.EdgeOf(x, a, n, true); a = n; return e != null; });
+        check(FrontGeo.Path(r6, Scenario.Town(r6, "Batumi").Id, Scenario.Town(r6, "Tbilisi").Id, Side.Blue, true, rail: true) != null
+            && FrontGeo.Path(r6, Scenario.Town(r6, "Nal'chik").Id, Scenario.Town(r6, "Vladikavkaz").Id, Side.Red, true, rail: true) != null,
             $"rail net: {r6.Edges.Count(e => e.Rail)} lines, {r6.Edges.Count(e => e.Rail && e.Bridge >= 0)} over bridges, Batumi-Tbilisi and Nalchik-Vladikavkaz passable");
         for (int h = 0; h < 12; h++)
         {
             War.Advance(r6, r6.Time.AddHours(1));
             trains = Math.Max(trains, r6.Convoys.Count(c => c.Rail)); ships = Math.Max(ships, r6.Convoys.Count(c => c.Ship));
-            onRail &= r6.Convoys.Where(c => c.Rail).All(c => RailPath(r6, Sim.StartNode(r6, c), c.Path));
+            onRail &= r6.Convoys.Where(c => c.Rail).All(c => RailPath(r6, FrontGeo.StartNode(r6, c), c.Path));
             fromPort.UnionWith(r6.Convoys.Where(c => c.From >= 0 && r6.Objs.First(o => o.Id == c.From).Kind == OK.Port).Select(c => c.From));
         }
         check(trains > 0 && onRail, $"factories and ports send goods trains only over rails (up to {trains} at a time)");
@@ -160,11 +160,11 @@ static class BaseTest
         bool ok = true;
         foreach (var cv in t.Convoys.Where(c => !c.Ship))
         {
-            int prev = Sim.StartNode(t, cv);
+            int prev = FrontGeo.StartNode(t, cv);
             foreach (var n in cv.Path)
             {
-                var e = Sim.EdgeOf(t, prev, n, cv.Rail);
-                if (e != null && Sim.Broken(e, t)) ok = false;
+                var e = FrontGeo.EdgeOf(t, prev, n, cv.Rail);
+                if (e != null && FrontGeo.Broken(e, t)) ok = false;
                 prev = n;
             }
         }

@@ -64,7 +64,7 @@ static class MissionComms
     {
         if (f.Task != "CAS" || f.TargetKind != "node" || f.Target < 0 || f.Target >= w.Nodes.Count) return null;
         var tp = new P(w.Nodes[f.Target].X, w.Nodes[f.Target].Z);
-        int ax = w.Axes.FindIndex(a => Sim.Front(w, a) is var (r, b) && (r == f.Target || b == f.Target));
+        int ax = w.Axes.FindIndex(a => FrontGeo.Front(w, a) is var (r, b) && (r == f.Target || b == f.Target));
         var own = w.Nodes.Where(n => n.Owner == f.Side).MinBy(n => Geo.Dist(n.X, n.Z, tp.X, tp.Z));
         double brg = own == null ? 0 : Geo.Brg(tp, new P(own.X, own.Z));
         var spots = (from d in new[] { 4000.0, 3000, 5000, 6000 } from o in new[] { 0.0, -25, 25, -50, 50 } select w.Th.Land(Geo.Move(tp, brg + o, d).X, Geo.Move(tp, brg + o, d).Z)).ToList();

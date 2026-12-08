@@ -277,7 +277,7 @@ static class Bridge
                 break;
             case "U" when w.Units.FirstOrDefault(u => u.Id == id) is { } u:
                 double before = u.Str;
-                Sim.Hit(w, u, 0.5 / Math.Max(1, u.Veh));             // DCS vehicle = battle group of the battalion
+                GroundWar.Hit(w, u, 0.5 / Math.Max(1, u.Veh));             // DCS vehicle = battle group of the battalion
                 Deb(w, $"{u.Name} ({u.Side.Label()}): vehicle destroyed, strength {before:P0} → {Math.Max(0, u.Str):P0}{tail}");
                 break;
             case "O" when w.Objs.FirstOrDefault(o => o.Id == id) is { } o:
@@ -306,7 +306,7 @@ static class Bridge
                 cv.Trucks -= k; cv.Missiles = cv.Missiles * cv.Trucks / (cv.Trucks + k);
                 if (cv.Trucks <= 0) w.Convoys.Remove(cv);
                 if (cv.Navy) w.Log(Side.None, "sea", $"{cv.Name}: {k} ship(s) sunk in combat.", cv.X, cv.Z);
-                Deb(w, cv.Navy ? $"{cv.Name}: {k} ship(s) sunk{tail}" : $"{Sim.Kind(cv).What} to {Sim.ObjName(w, cv.To)}: {k} {Sim.Kind(cv).Items} destroyed{tail}");
+                Deb(w, cv.Navy ? $"{cv.Name}: {k} ship(s) sunk{tail}" : $"{FrontGeo.Kind(cv).What} to {Intel.ObjName(w, cv.To)}: {k} {FrontGeo.Kind(cv).Items} destroyed{tail}");
                 break;
             case "Q" when w.Sqns.FirstOrDefault(q => q.Id == id) is { } q:
                 if (q.Ac > 0) { q.Ac--; q.Lost++; }
@@ -428,7 +428,7 @@ static class Bridge
         w.Sorties = w.DcsNotes.Where(s => s.StartsWith("tgt:F")).Select(s => (Id: int.Parse(s[5..s.IndexOf('=')]), T0: double.Parse(s[(s.IndexOf('=') + 1)..], System.Globalization.CultureInfo.InvariantCulture)))
             .Select(x => (F: w.Flights.FirstOrDefault(f => f.Id == x.Id), x.T0)).Where(x => x.F is { Status: not "planned" }).Select(x => Rate(w, x.F!, x.T0)).OrderByDescending(r => r.Player).ToList();
         if (w.Sorties.Where(r => r.Player).MinBy(r => r.Grade) is { } best)            // newspaper: the sortie of the players
-            Sim.News(w, best.Grade switch { 0 => $"{best.Task} mission a success: {best.Callsign} returns", 1 => $"Mixed results for {best.Callsign}", _ => $"{best.Callsign}'s {best.Task} mission fails" }, best.Why);
+            Intel.News(w, best.Grade switch { 0 => $"{best.Task} mission a success: {best.Callsign} returns", 1 => $"Mixed results for {best.Callsign}", _ => $"{best.Callsign}'s {best.Task} mission fails" }, best.Why);
         foreach (var u in w.Units) u.InDcs = false;
         foreach (var o in w.Objs) o.InDcs = false;
         foreach (var c in w.Convoys) c.InDcs = false;

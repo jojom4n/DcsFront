@@ -24,7 +24,7 @@ static class MissionBrief
         var core = mates.Append(f).FirstOrDefault(o => Loadout.Attack.Contains(o.Task)) ?? f;
         var b = new List<string> { $"{w.Name} campaign, {x.T0:dd.MM.yyyy HH:mm}", "", "SITUATION" };
         foreach (var ax in w.Axes)
-            b.Add(Sim.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
+            b.Add(FrontGeo.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
         b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "supply" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
         b.Add("");
         b.Add("TASKING");

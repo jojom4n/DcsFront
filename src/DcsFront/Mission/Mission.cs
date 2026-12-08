@@ -118,7 +118,7 @@ static class Mission
         var units = w.Units.Where(u => Dist(u.X, u.Z) < GroundR + 25000 || hot.Contains(("unit", u.Id)) || hot.Contains(("node", u.Node))).ToList();
         var sites = w.Objs.Where(o => o.Kind is OK.Sam or OK.Ewr or OK.Tel && o.Health > 0.3 && (Dist(o.X, o.Z) < GroundR + 25000 + (o.Kind == OK.Sam ? o.Range : 0) || hot.Contains(("obj", o.Id)))).ToList();
         var objs = w.Objs.Where(o => Scenario.Statics.ContainsKey(o.Kind) && !(o.Kind == OK.Airbase && o.BaseId <= 0) && (Dist(o.X, o.Z) < 25000 || hot.Contains(("obj", o.Id)))).ToList();
-        var convoys = w.Convoys.Where(c => Dist(c.X, c.Z) < GroundR + 25000 + Sim.NavyRange(c) || hot.Contains(("convoy", c.Id))).ToList();
+        var convoys = w.Convoys.Where(c => Dist(c.X, c.Z) < GroundR + 25000 + FrontGeo.NavyRange(c) || hot.Contains(("convoy", c.Id))).ToList();
         var parked = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side != f.Side && hot.Contains(("obj", o.Id))).ToList();
 
         foreach (var m in mine) x.Gids[$"F{m.Id}"] = ++x.Gid;
@@ -145,7 +145,7 @@ static class Mission
         Build(x, ai, units, sites, convoys);
         MissionComms.Facs(x);
         int li = 0;
-        foreach (var p in Sim.Line(w).Where(p => Dist(p.X, p.Z) < GroundR + 25000)) MissionGround.Post(x, p, ++li);
+        foreach (var p in FrontGeo.Line(w).Where(p => Dist(p.X, p.Z) < GroundR + 25000)) MissionGround.Post(x, p, ++li);
         foreach (var o in objs) MissionGround.Buildings(x, o);
         foreach (var o in parked) MissionGround.Parked(x, o);
 
@@ -157,7 +157,7 @@ static class Mission
         foreach (var o in w.Objs.Where(o => o.Kind is OK.Depot or OK.Factory or OK.Port && o.Health < 0.5 && Dist(o.X, o.Z) < GroundR).Take(4))
             x.Smoke.Add(D(("x", Math.Round(o.X)), ("z", Math.Round(o.Z)), ("p", o.Health < 0.25 ? 3 : 6)));
         foreach (var a in w.Axes.Where(a => a.Op == "attack"))
-            if (Sim.Front(w, a) is var (rf, bf))
+            if (FrontGeo.Front(w, a) is var (rf, bf))
                 foreach (var n in new[] { w.Nodes[rf], w.Nodes[bf] }.Where(n => Dist(n.X, n.Z) < GroundR)) x.Smoke.Add(D(("x", Math.Round(n.X + 800)), ("z", Math.Round(n.Z)), ("p", 7)));
         foreach (var o in w.Objs.Where(o => o.Kind == OK.Airbase && o.BaseId > 0 && o.P("Runway") < 0.7 && !pages.Any(pg => pg.Home.Id == o.BaseId) && Dist(o.X, o.Z) < GroundR + 50000))
         {
@@ -245,7 +245,7 @@ static class Mission
             && c.Route.Any(r => Me(r.X, r.Z) < AirR + 50000)).ToList();
         var units = w.Units.Where(u => New($"U{u.Id}") && Me(u.X, u.Z) < GroundR + 25000).ToList();
         var sites = w.Objs.Where(o => o.Kind is OK.Sam or OK.Ewr or OK.Tel && o.Health > 0.3 && New($"O{o.Id}") && Me(o.X, o.Z) < GroundR + 25000 + (o.Kind == OK.Sam ? o.Range : 0)).ToList();
-        var convoys = w.Convoys.Where(c => New($"C{c.Id}") && Me(c.X, c.Z) < GroundR + 25000 + Sim.NavyRange(c)).ToList();
+        var convoys = w.Convoys.Where(c => New($"C{c.Id}") && Me(c.X, c.Z) < GroundR + 25000 + FrontGeo.NavyRange(c)).ToList();
         Build(x, ai, units, sites, convoys);
         MissionComms.Facs(x);
         foreach (var t in x.Trains.Cast<Dictionary<string, object?>>())

@@ -18,7 +18,7 @@ class FlightOps
     {
         if (o.Rescue) Sar.Rescue(w, f);
         if (o.Photo) Photo(w, f);
-        if (o.Drop) Sim.Drop(w, f);
+        if (o.Drop) CampaignOps.Drop(w, f);
         if (o.Credit is { } cs) foreach (var i in cs) Credit(w, Sar.SqnOf(w, f), i);
         if (o.Abort is { } why) Abort(w, f, why);
     }
@@ -34,7 +34,7 @@ class FlightOps
                 var b = Stations.BaseOf(w, q);
                 double d = Geo.Dist(b.X, b.Z, e.X, e.Z);
                 if (d > 40000 || w.Flights.Any(f => f.TargetKind == $"qra:{b.Id}" && !f.Done) || !Stations.Usable(w, q, 2)
-                    || Sar.OwnerAt(w, e.X, e.Z) != s || Sim.Radar(w, s, e.X, e.Z, e.Alt) == null) continue;
+                    || Sar.OwnerAt(w, e.X, e.Z) != s || Intel.Radar(w, s, e.X, e.Z, e.Alt) == null) continue;
                 var p = Packages.NewPkg(w, s, "CAP", $"qra:{b.Id}", -1, $"QRA {b.Name}", $"Scramble: contact {d / 1000:0} km from {b.Name}");
                 var f = NewFlight(w, p, q, "CAP", 2, new(e.X, e.Z), w.Time.AddMinutes(10).AddSeconds(1.3 * d / Airframe.PerfOf(q.Type).Spd), 6000, 20);
                 f.Why = p.Why;
@@ -108,7 +108,7 @@ class FlightOps
         }
         q.Ac -= f.N; f.Alive = f.N;
         f.Missiles = Loadout.A2aCount(f.Load) * f.N; f.Arm = Loadout.ArmCount(f.Load) * f.N;
-        Sim.Fl(b.Side, "- Air operations", pol + Math.Min(b.Stock, mun)); b.Fuel -= pol; b.Stock = Math.Max(0, b.Stock - mun);
+        Logistics.Fl(b.Side, "- Air operations", pol + Math.Min(b.Stock, mun)); b.Fuel -= pol; b.Stock = Math.Max(0, b.Stock - mun);
         if (Airframe.Lift(f.Type) > 0 && f.TargetKind == "lift") { f.Cargo = Math.Max(0, Math.Min(Airframe.Lift(f.Type) * f.N, Math.Min(b.Stock, b.Fuel))); b.Stock -= f.Cargo / 2; b.Fuel -= f.Cargo / 2; }
         f.Pilots = q.Pilots.Select((p, i) => (p, i)).Where(t => t.p.Status == "active").OrderBy(t => t.p.Fatigue).Take(f.N).Select(t => t.i).ToList();
         foreach (var i in f.Pilots) { q.Pilots[i].Sorties++; q.Pilots[i].Fatigue += 0.3; }

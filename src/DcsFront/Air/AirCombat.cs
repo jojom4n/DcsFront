@@ -39,9 +39,9 @@ class AirCombat
         switch (name)
         {
             case "Fuel farm" or "Fuel tanks" or "Fuel terminal":
-                double lp = Math.Min(0.6, d * 0.8); Sim.Fl(o.Side, "- Bombs on depot", o.Fuel * lp); o.Fuel *= 1 - lp; break;
+                double lp = Math.Min(0.6, d * 0.8); Logistics.Fl(o.Side, "- Bombs on depot", o.Fuel * lp); o.Fuel *= 1 - lp; break;
             case "Ammo dump" or "Warehouses" or "Cargo handling":
-                double lm = Math.Min(0.5, d * 0.6); Sim.Fl(o.Side, "- Bombs on depot", o.Stock * lm); o.Stock *= 1 - lm; break;
+                double lm = Math.Min(0.5, d * 0.6); Logistics.Fl(o.Side, "- Bombs on depot", o.Stock * lm); o.Stock *= 1 - lm; break;
             case "Shelters":
                 foreach (var q in w.Sqns.Where(q => q.Base == o.Id && q.Ac > 0))
                 {
@@ -99,7 +99,7 @@ class AirCombat
         else if (f.TargetKind == "convoy" && w.Convoys.FirstOrDefault(c => c.Id == f.Target) is { Navy: true } nv && Geo.Dist(nv.X, nv.Z, f.X, f.Z) < 160000)
         {
             int n = Loadout.Need(f.Load).GetValueOrDefault("AShM") * f.Alive;     // anti-ship missiles from the standoff position
-            bool big = Sim.NavyRange(nv) > 40000;
+            bool big = FrontGeo.NavyRange(nv) > 40000;
             if (n == 0)                                                     // bombs only: right over the ships, into the middle of the air defence
             {
                 for (int i = f.Alive; i > 0; i--) if (w.Chance(big ? 0.3 : 0.15)) Loss(w, f, $"ship air defense ({nv.Name})", nv.Side);
@@ -107,7 +107,7 @@ class AirCombat
             }
             string name = nv.Name, ms = n > 0 ? $"{n} anti-ship missiles" : "bombs";
             int hits = Enumerable.Range(0, n > 0 ? n : f.Alive).Count(_ => w.Chance(n > 0 ? (big ? 0.15 : 0.3) : 0.12 * wf));
-            int sunk = Sim.Sink(w, nv, hits);
+            int sunk = NavyOps.Sink(w, nv, hits);
             if (w.Convoys.Contains(nv)) know[$"C{nv.Id}"] = new Sight { X = nv.X, Z = nv.Z, T = w.Time, Src = $"Pilot report {f.Callsign}", Str = nv.Trucks };
             f.Result = $"{name}: {sunk} ship(s) sunk ({ms}).";
             w.Log(f.Side, "air", $"{f.Callsign} ({f.Type}) attacks {name} with {ms}: {sunk} ship(s) sunk.", nv.X, nv.Z);
@@ -116,12 +116,12 @@ class AirCombat
         else if (f.TargetKind == "convoy" && w.Convoys.FirstOrDefault(c => c.Id == f.Target) is { } cv && Geo.Dist(cv.X, cv.Z, f.X, f.Z) < 60000)
         {
             int kill = Math.Min(cv.Trucks, (int)Math.Round(pv * f.Alive * wf));
-            Sim.Fl(cv.Side, "- Transport destroyed", (cv.Tons + cv.Fuel) * kill / Math.Max(1, cv.Trucks));
+            Logistics.Fl(cv.Side, "- Transport destroyed", (cv.Tons + cv.Fuel) * kill / Math.Max(1, cv.Trucks));
             double keep = 1 - (double)kill / Math.Max(1, cv.Trucks);
             cv.Tons *= keep; cv.Fuel *= keep; cv.Trucks -= kill;
-            var (what, items) = Sim.Kind(cv);
+            var (what, items) = FrontGeo.Kind(cv);
             f.Result = $"{what} hit: {kill} {items} destroyed.";
-            w.Log(f.Side, "air", $"{f.Callsign} hits {what.ToLowerInvariant()} bound for {Sim.ObjName(w, cv.To)}: {kill} {items} destroyed.", cv.X, cv.Z);
+            w.Log(f.Side, "air", $"{f.Callsign} hits {what.ToLowerInvariant()} bound for {Intel.ObjName(w, cv.To)}: {kill} {items} destroyed.", cv.X, cv.Z);
             if (cv.Trucks <= 0) w.Convoys.Remove(cv);
         }
         else if (f.TargetKind is "unit" or "node") Cas(w, f);
@@ -144,7 +144,7 @@ class AirCombat
         var u = foes[0];
         double kills = pv * f.Alive * Wx(w, f.Load) * (0.3 + 0.5 * w.Rnd()) * (f.Task == "CAS" ? 0.6 : 0.8);
         double before = u.Str;
-        Sim.Hit(w, u, kills / 40);                                         // battalion ~ 40 vehicles
+        GroundWar.Hit(w, u, kills / 40);                                         // battalion ~ 40 vehicles
         u.Morale = Math.Max(0, u.Morale - 0.08);
         f.Result = $"{u.Name}: {kills:0.#} vehicles destroyed.";
         w.Log(f.Side, "air", $"{f.Callsign} ({f.Type}) attacks {u.Name}: ~{kills:0.#} vehicles destroyed ({before:P0} → {Math.Max(0, u.Str):P0}).", u.X, u.Z);
@@ -177,7 +177,7 @@ class AirCombat
                 double rr = ThreatModel.RangeAt(o, f.Alt, w.Th.Height(o.X, o.Z));
                 if (rr <= 0 || d > rr || d < o.MinRange) continue;   // below the minimum range the missile cannot launch
                 if (f.Alt < w.Th.Peak(f.X, f.Z, 3000) + 400 && d > 15000) continue;     // low level (as planned in BuildRoute) flies under the radar
-                bool cue = Sim.Radar(w, o.Side, f.X, f.Z, f.Alt) != null;
+                bool cue = Intel.Radar(w, o.Side, f.X, f.Z, f.Alt) != null;
                 if (!cue && d > rr * 0.5) continue;                       // EMCON: without a target assignment (early warning radar/AWACS) the battery only switches on late
                 if (air.Any(s => s.Side == f.Side && s.Task == "SEAD" && s.Arm > 0 && s.Alive > 0 && Geo.Dist(s.X, s.Z, o.X, o.Z) < 80000) && w.Chance(0.5))
                 {
@@ -206,7 +206,7 @@ class AirCombat
                 if (w.Chance(0.2)) { if (w.Chance(0.15)) Loss(w, f, $"air defense {u.Name}", u.Side); w.Intel(f.Side)[$"U{u.Id}"] = new Sight { X = u.X, Z = u.Z, T = w.Time, Src = $"Ground fire {f.Callsign}", Str = u.Str }; }
         foreach (var c in w.Convoys.Where(c => c.Navy && !c.InDcs && c.Trucks > 0))       // ship-borne air defence: one target per formation
         {
-            double r = Sim.NavyRange(c);
+            double r = FrontGeo.NavyRange(c);
             if (w.Time.Minute % 5 != 0 || air.FirstOrDefault(f => f.Side != c.Side && f.Alive > 0 && f.Alt < 15000 && Geo.Dist(c.X, c.Z, f.X, f.Z) < r) is not { } f || !w.Chance(0.5)) continue;   // every 5 min: aiming, reloading
             w.Intel(f.Side)[$"C{c.Id}"] = new Sight { X = c.X, Z = c.Z, T = w.Time, Src = $"RWR {f.Callsign}", Str = c.Trucks };
             if (w.Chance((r > 40000 ? 0.12 : 0.08) * (f.Task == "SEAD" ? 0.5 : 0.7))) Loss(w, f, $"ship air defense ({c.Name})", c.Side);
@@ -225,7 +225,7 @@ class AirCombat
                     "Sweep" => d < 90000,
                     _ => d < 30000 && Loadout.A2A.Contains(b.Task),
                 };
-                if (!commit || (Sim.Radar(w, a.Side, b.X, b.Z, b.Alt) == null && d > 80000)) continue;
+                if (!commit || (Intel.Radar(w, a.Side, b.X, b.Z, b.Alt) == null && d > 80000)) continue;
                 if (d < bd) { bd = d; best = b; }
             }
             if (best == null) continue;
@@ -281,7 +281,7 @@ class AirCombat
             var o = site ?? w.Objs.Where(o => o.Kind == OK.Sam && o.Side != f.Side && o.Health > 0.3 && o.QuietUntil <= w.Time && Geo.Dist(f.X, f.Z, o.X, o.Z) < 90000).MinBy(o => Geo.Dist(f.X, f.Z, o.X, o.Z));
             if (o == null || o.InDcs) return false;
             f.Arm--;
-            // a HARM only hits the radar: launchers stay, a replacement radar comes (Sim.Hourly); only DEAD destroys it for good
+            // a HARM only hits the radar: launchers stay, a replacement radar comes (Intel.Hourly); only DEAD destroys it for good
             if (w.Chance(0.4)) { o.Health = Math.Max(0.1, o.Health - 0.6); w.Log(f.Side, "air", $"{f.Callsign} hits the radar of {o.Name} with a HARM.", o.X, o.Z); f.Result += $" HARM hit on {o.Name}."; }
             else { o.QuietUntil = w.Time.AddMinutes(10); f.Result += $" {o.Name} suppressed."; }
             return true;

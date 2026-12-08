@@ -8,7 +8,7 @@ record Station(string Name, P Pos, double Alt, string Task, bool Night = false);
 
 static class Stations
 {
-    public static string TargetName(World w, string kind, int id) => kind switch { "obj" or "lift" => Sim.ObjName(w, id), "unit" => w.Units.FirstOrDefault(u => u.Id == id)?.Name ?? "Unit", "node" or "drop" => w.Nodes[id].Name, "convoy" => w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } c ? c.Name : "Convoy", _ => "" };
+    public static string TargetName(World w, string kind, int id) => kind switch { "obj" or "lift" => Intel.ObjName(w, id), "unit" => w.Units.FirstOrDefault(u => u.Id == id)?.Name ?? "Unit", "node" or "drop" => w.Nodes[id].Name, "convoy" => w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } c ? c.Name : "Convoy", _ => "" };
     internal static HashSet<(string, int)> Targeted(World w, Side s) => w.Pkgs.Where(p => p.Side == s && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })).Select(p => (p.TargetKind, p.Target)).ToHashSet();
     internal static DateTime OrbitEnd(Flight f) => f.Route.LastOrDefault(r => r.Kind == "orbit2")?.T ?? f.Tot;
     /// CAP: over own front position on an axis (30 km back) or fixed (start layout); Night = held at night too. Never inside the screen of known SAMs.
@@ -18,7 +18,7 @@ static class Stations
         foreach (var (name, ax, night, side, x, z) in w.S.Caps)
         {
             if (ax < 0) { if (side == s) yield return new Station($"CAP {name}", new(x, z), 8000, "CAP", night); continue; }
-            if (ax >= w.Axes.Count || Sim.Front(w, w.Axes[ax]) is not var (rf, bf)) continue;
+            if (ax >= w.Axes.Count || FrontGeo.Front(w, w.Axes[ax]) is not var (rf, bf)) continue;
             var own = w.Nodes[s == Side.Red ? rf : bf]; var en = w.Nodes[s == Side.Red ? bf : rf];
             double brg = Geo.Brg(new P(en.X, en.Z), new P(own.X, own.Z));
             yield return new Station($"CAP {name}", Geo.Move(new P(own.X, own.Z), brg, 30000), 8000, "CAP", night);

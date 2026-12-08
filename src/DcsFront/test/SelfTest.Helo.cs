@@ -40,7 +40,7 @@ static class HeloTest
             check(ms.Contains("[\"helicopter\"]") && ms.Contains(pf.Type), $"mission with a playable helicopter {pf.Callsign} ({pf.Type}) as group \"helicopter\"");
         }
         var c = OrbatBuild.Create(th, 2);
-        var en = c.Nodes[Sim.Front(c, c.Axes[0])!.Value.R];
+        var en = c.Nodes[FrontGeo.Front(c, c.Axes[0])!.Value.R];
         var dq = c.Sqns.First(q => q.Side == Side.Blue && q.Type == "F-16C_50");
         var dn = new Downed { Id = c.NewId(), Side = Side.Blue, Sqn = dq.Id, Pilot = 0, X = en.X, Z = en.Z, T = c.Time };
         dq.Pilots[0].Status = "missing"; c.Downed.Add(dn);

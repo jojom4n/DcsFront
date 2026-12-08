@@ -51,12 +51,12 @@ static class Tasking
     static void Jtac(World w, Flight f, string unit)
     {
         var at = new P(f.X, f.Z);
-        var c = w.Axes.Select((ax, i) => (i, fr: Sim.Front(w, ax))).Where(t => t.fr != null)
+        var c = w.Axes.Select((ax, i) => (i, fr: FrontGeo.Front(w, ax))).Where(t => t.fr != null)
             .Select(t => (t.i, en: f.Side == Side.Red ? t.fr!.Value.B : t.fr!.Value.R))
             .Where(t => w.Units.Any(u => u.Side != f.Side && u.Node == t.en)).OrderBy(t => Geo.Dist(at.X, at.Z, w.Nodes[t.en].X, w.Nodes[t.en].Z)).FirstOrDefault(t => Geo.Dist(at.X, at.Z, w.Nodes[t.en].X, w.Nodes[t.en].Z) < 150000, (i: -1, en: -1));
         if (c.i < 0) { Send(w, unit, "No JTAC available: no enemy contact within 80 NM."); return; }
         string jtac = Jtacs[c.i % Jtacs.Length];
-        var u = w.Units.Where(u => u.Side != f.Side && u.Node == c.en).MaxBy(u => u.Str * Sim.Pow[u.Kind])!;
+        var u = w.Units.Where(u => u.Side != f.Side && u.Node == c.en).MaxBy(u => u.Str * GroundWar.Pow[u.Kind])!;
         var tp = new P(u.X, u.Z);
         var own = w.Units.Where(o => o.Side == f.Side).MinBy(o => Geo.Dist(o.X, o.Z, tp.X, tp.Z));
         var flak = w.Units.Where(o => o.Side != f.Side && o.Kind == UK.Shorad && Geo.Dist(o.X, o.Z, tp.X, tp.Z) < 12000).Select(o => o.Name)

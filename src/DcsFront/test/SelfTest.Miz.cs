@@ -21,9 +21,9 @@ static class MizTest
         gone.Health = 0;
         var r1 = pf.Route[1]; var fz = m.Objs.First(o => o.Name == "Plant Zestafoni"); var tf = m.Objs.First(o => o.Name == "Army Depot Tbilisi");
         m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = -1, To = m.Objs.First(o => o.Name == "Port Poti").Id, Tons = 600, Trucks = 8, X = r1.X, Z = r1.Z, Ship = true, InDcs = true });
-        m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = fz.Id, To = tf.Id, Path = Sim.Path(m, fz.Node, tf.Node, Side.Blue, true, rail: true)!, Tons = 300, Trucks = 12, X = r1.X, Z = r1.Z, Rail = true, InDcs = true });
+        m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = fz.Id, To = tf.Id, Path = FrontGeo.Path(m, fz.Node, tf.Node, Side.Blue, true, rail: true)!, Tons = 300, Trucks = 12, X = r1.X, Z = r1.Z, Rail = true, InDcs = true });
         m.Wrecks.Add(new Wreck { Type = "T-72B", X = r1.X, Z = r1.Z, T = m.Time, Side = Side.Red });
-        Sim.Report(m);
+        Intel.Report(m);
         var one = m.Th.Stations(pf.Type).First(s => s.Value.Count > 1);          // own stores + equipment as in the plan
         pf.Pyl = MissionAir.Pylons(m, pf).ToDictionary(p => p.Num, p => p.Clsid); pf.Pyl[one.Key] = one.Value[^1];
         pf.Load = Theater.LoadName(pf.Pyl.Values);
@@ -66,7 +66,7 @@ static class MizTest
             $"IADS: {sams.Count} SAM sites with range, network e.g. {string.Join(",", sams.Select(e => Lua.Arr<object>(Lua.Get(e, "net"))).FirstOrDefault(l => l.Any()) ?? [])}");
         var t5 = new Flight { Takeoff = DateTime.Today.AddMinutes(5), Status = "planned" };
         check(Mission.Fit(t5, "cold", DateTime.Today) == "runway" && Mission.Fit(t5, "hot", DateTime.Today.AddMinutes(-6)) == "hot", "start type: takeoff in 5 min -> runway instead of cold, with 11 min it stays hot");
-        var line = Sim.Line(m);
+        var line = FrontGeo.Line(m);
         check(line.Count(p => p.Side == Side.Red) > 5 && line.Count(p => p.Side == Side.Blue) > 5 && spawn.Any(e => Key(e).StartsWith('L')),
             $"security line: {line.Count} strongpoints at the front, {spawn.Count(e => Key(e).StartsWith('L'))} of them in the mission");
         bool tsheet = pf.TargetKind is "obj" or "unit" or "convoy";
@@ -154,7 +154,7 @@ static class MizTest
             $"live command for the hook: {cmd.Length} file, removes the arrived freighter, receipt recognised");
         // F10 -> campaign: situation, JTAC at the front, pop-up target (divert); after landing the next sortie with the same airframe
         string Last() { var l = Directory.GetFiles(Mission.CmdDir, "*.lua").Order().ToList(); return l.Count == 0 ? "" : File.ReadAllText(l[^1]); }
-        var fr0 = Sim.Front(m, m.Axes[0])!.Value; (pf.X, pf.Z) = (m.Nodes[fr0.B].X, m.Nodes[fr0.B].Z);   // over one's own front
+        var fr0 = FrontGeo.Front(m, m.Axes[0])!.Value; (pf.X, pf.Z) = (m.Nodes[fr0.B].X, m.Nodes[fr0.B].Z);   // over one's own front
         Bridge.Feed(m, [Ln(2710, "MENU", $"F{pf.Id}-1|situation")]); var c1 = Last();
         Bridge.Feed(m, [Ln(2720, "MENU", $"F{pf.Id}-1|jtac")]); var c2 = Last();
         Bridge.Feed(m, [Ln(2730, "MENU", $"F{pf.Id}-1|tasks")]); var c3 = Last();

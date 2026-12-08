@@ -14,10 +14,10 @@ static class War
 
     public static void Step(World w)
     {
-        Sim.Move(w, 1 / 60.0);
+        NavyOps.Move(w, 1 / 60.0);
         FlightOps.Tick(w);
-        if (w.Time.Minute % 10 == 0) { Sim.Combat(w); Sim.Intel(w); }
+        if (w.Time.Minute % 10 == 0) { GroundWar.Combat(w); Intel.Recon(w); }
         if (w.Time.Minute % 30 == 0) MissionPlan.Plan(w);
-        if (w.Time.Minute == 0) { Sim.Hourly(w); Sar.Csar(w); }
+        if (w.Time.Minute == 0) { Intel.Hourly(w); Sar.Csar(w); }
     }
 }

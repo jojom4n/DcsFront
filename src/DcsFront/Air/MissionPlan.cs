@@ -29,8 +29,8 @@ class MissionPlan
         int Fighters(Side x) => w.Sqns.Where(q => q.Side == x && q.Roles.Contains("CAP")).Sum(q => q.Ac + q.Repair.Count + w.Flights.Where(f => f.Sqn == q.Id && AirCombat.Up(f)).Sum(f => f.Alive));   // aircraft present incl. airborne
         int ef = Fighters(s.Enemy()), of = Fighters(s);
         int sams = w.Objs.Count(o => o.Side == s.Enemy() && o.Kind == OK.Sam && o.Health > 0.3 && know.ContainsKey($"O{o.Id}"));
-        double og = w.Units.Where(u => u.Side == s).Sum(u => u.Str * Sim.Pow[u.Kind]);
-        double eg = w.Units.Where(u => u.Side != s && know.ContainsKey($"U{u.Id}")).Sum(u => know[$"U{u.Id}"].Str * Sim.Pow[u.Kind]);
+        double og = w.Units.Where(u => u.Side == s).Sum(u => u.Str * GroundWar.Pow[u.Kind]);
+        double eg = w.Units.Where(u => u.Side != s && know.ContainsKey($"U{u.Id}")).Sum(u => know[$"U{u.Id}"].Str * GroundWar.Pow[u.Kind]);
         var (p, why) = w.Time < w.Start.AddHours(24) ? (1, "Opening: win control of the air first")
             : ef > of * 1.2 ? (1, $"Enemy has approx. {ef} fighters against our {of}")
             : sams >= 3 ? (2, $"{sams} known SAM sites")
@@ -107,7 +107,7 @@ class MissionPlan
         if (!w.Daylight || w.Flights.Any(f => f.Side == s && f.TargetKind == "drop" && !f.Done) || !w.Chance(0.04)) return;
         foreach (var ax in w.Axes.Where(a => a.Op == "attack" && a.OpSide == s))
         {
-            if (Sim.Front(w, ax) is not { } fr) continue;
+            if (FrontGeo.Front(w, ax) is not { } fr) continue;
             var (own, foe) = s == Side.Red ? (w.Nodes[fr.R], w.Nodes[fr.B]) : (w.Nodes[fr.B], w.Nodes[fr.R]);
             double Far(Node m) => Geo.Dist(own.X, own.Z, m.X, m.Z);
             var n = w.Nodes.Where(m => m.Owner == s.Enemy() && m.Key != m.Id && Far(m) > Far(foe) + 5000 && Far(m) < 45000 && !w.Units.Any(u => u.Side != s && u.Node == m.Id))

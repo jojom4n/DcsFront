@@ -60,6 +60,6 @@ static class Balance
         }
         foreach (var o in over) Console.WriteLine(o);
         Console.WriteLine("Material flow t/day (mean):");
-        foreach (var (k, v) in Sim.Flow.OrderBy(k => k.Key)) Console.WriteLine($"  {k,-32} {v / days / seeds.Length,7:0}");
+        foreach (var (k, v) in Logistics.Flow.OrderBy(k => k.Key)) Console.WriteLine($"  {k,-32} {v / days / seeds.Length,7:0}");
     }
 }

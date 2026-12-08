@@ -32,7 +32,7 @@ static class SupplyTest
         var u0 = k.Units.First(u => u.Side == Side.Red && u.Role == "reserve");
         var dest = k.Nodes.Where(n => n.Owner == Side.Red && Geo.Dist(n.X, n.Z, u0.X, u0.Z) > 30000).MinBy(n => Geo.Dist(n.X, n.Z, u0.X, u0.Z))!;
         u0.Fuel = 0; var (x0, z0) = (u0.X, u0.Z);
-        Sim.Order(k, u0, dest.Id, "redeploy", "Test");
+        GroundWar.Order(k, u0, dest.Id, "redeploy", "Test");
         for (int h = 0; h < 24; h++) { foreach (var o in k.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Depot)) o.Health = 0.1; War.Advance(k, k.Time.AddHours(1)); }
         var red = k.Units.Where(u => u.Side == Side.Red).ToList();
         check(red.All(u => u.Line == 0) && red.Average(u => u.Supply) < 0.95 && Geo.Dist(u0.X, u0.Z, x0, z0) < 3000 && u0.Fuel == 0 && u0.Why.Contains("fuel 0 %"),
@@ -46,9 +46,9 @@ static class SupplyTest
         check(mv && ru && gv, $"feed from the map edge (train, truck when the rail is destroyed), cut when the town falls (Mineralnye Vody {mv} {string.Join("", g.Convoys.Where(c => c.Origin == Scenario.Town(g, "Mineral'nye Vody").Id).Select(c => c.Rail ? "train" : "truck"))}, Rustavi {ru}, Golovinka {gv})");
 
         g.Wx.SnowUntil = g.Time.AddHours(5); g.Wx.Snow = true;
-        bool closed = Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is not { } sp || !sp.Contains(Scenario.Town(g, "Pasanauri").Id) || sp.Count > 1;
+        bool closed = FrontGeo.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is not { } sp || !sp.Contains(Scenario.Town(g, "Pasanauri").Id) || sp.Count > 1;
         g.Wx.Snow = false;
-        check(closed && Sim.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is [_], "snow closes the cross pass, open again afterwards");
+        check(closed && FrontGeo.Path(g, Scenario.Town(g, "Kazbegi").Id, Scenario.Town(g, "Pasanauri").Id, Side.Blue, true) is [_], "snow closes the cross pass, open again afterwards");
 
         var ow = OrbatBuild.Create(th, 11); War.Advance(ow, ow.Time.AddHours(3));
         var offers = MissionBoard.Offers(ow);

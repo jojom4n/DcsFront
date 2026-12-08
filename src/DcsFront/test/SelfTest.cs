@@ -65,8 +65,8 @@ static class SelfTest
         Console.WriteLine($"--- day {day}: {w.Time:dd.MM. HH:mm}, weather clouds {w.Wx.Cloud:P0}{(w.Wx.Rain ? " rain" : "")}");
         foreach (var ax in w.Axes)
         {
-            string Side(int n) => string.Join(" ", w.Units.Where(u => u.Node == n && u.Next < 0).Select(u => $"{u.Kind}/{u.Order}/{Sim.Power(u):0.00}"));
-            Console.WriteLine($"       {ax.Name,-18} front: {(Sim.Front(w, ax) is var (r, b) ? $"{w.Nodes[r].Name} [{Side(r)}] | {w.Nodes[b].Name} [{Side(b)}]" : "broken through")}");
+            string Side(int n) => string.Join(" ", w.Units.Where(u => u.Node == n && u.Next < 0).Select(u => $"{u.Kind}/{u.Order}/{GroundWar.Power(u):0.00}"));
+            Console.WriteLine($"       {ax.Name,-18} front: {(FrontGeo.Front(w, ax) is var (r, b) ? $"{w.Nodes[r].Name} [{Side(r)}] | {w.Nodes[b].Name} [{Side(b)}]" : "broken through")}");
         }
         foreach (var s in new[] { Side.Red, Side.Blue })
         {

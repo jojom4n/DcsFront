@@ -29,7 +29,7 @@ class Packages
         var air = ThreatModel.AirThreats(w, s);
         var b = Stations.BaseOf(w, q);
         if (task == "Antiship" && w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } nv)   // shoot outside the ship-borne air defence
-            tgt = Geo.Move(tgt, Geo.Brg(tgt, new P(b.X, b.Z)), Math.Clamp(Sim.NavyRange(nv) + 10000, 40000, 90000));
+            tgt = Geo.Move(tgt, Geo.Brg(tgt, new P(b.X, b.Z)), Math.Clamp(FrontGeo.NavyRange(nv) + 10000, 40000, 90000));
         var galts = Routing.Plans(w, b, tgt, alt, q.Type);
         if (jet) galts = [.. galts, 7500.0];   // SEAD/jammers fly at 7,500 m
         var grid = new ThreatGrid(new(b.X, b.Z), tgt, [.. ground, .. air], galts, w.Th);   // detour around SAM belts and known fighters

@@ -15,7 +15,7 @@ static class Targeting
         // close air support at active fronts
         foreach (var ax in w.Axes)
         {
-            if (Sim.Front(w, ax) is not var (rf, bf)) continue;
+            if (FrontGeo.Front(w, ax) is not var (rf, bf)) continue;
             int en = s == Side.Red ? bf : rf, own = s == Side.Red ? rf : bf;
             var enemyAtt = w.Units.Any(u => u.Side != s && u.Order == "attack" && u.Node == en);
             var ownAtt = w.Units.Any(u => u.Side == s && u.Order == "attack" && u.Node == own);
@@ -34,14 +34,14 @@ static class Targeting
         }
         foreach (var u in w.Units.Where(u => u.Side != s && know.TryGetValue($"U{u.Id}", out var k) && k.T > w.Time.AddHours(-2)))
         {
-            if (w.Axes.Any(ax => Sim.Front(w, ax) is var (rf, bf) && u.Node == (s == Side.Red ? bf : rf))) continue;
+            if (w.Axes.Any(ax => FrontGeo.Front(w, ax) is var (rf, bf) && u.Node == (s == Side.Red ? bf : rf))) continue;
             var k = know[$"U{u.Id}"];
             c.Add(new("BAI", "unit", u.Id, new(k.X, k.Z), 3 + 2 * u.Str + (u.Kind == UK.Armor ? 1 : 0), $"{u.Name} spotted behind the front ({k.Src}, {(w.Time - k.T).TotalMinutes:0} min old)"));
         }
         foreach (var cv in w.Convoys.Where(cv => cv.Side != s && know.TryGetValue($"C{cv.Id}", out var k) && k.T > w.Time.AddHours(-1)))
             c.Add(cv.Navy ? new Cand("Antiship", "convoy", cv.Id, new(cv.X, cv.Z), 4 + 2 * cv.Trucks + (w.Objs.Any(o => o.Kind == OK.Port && o.Side == s && Geo.Dist(o.X, o.Z, cv.X, cv.Z) < 80000) ? 4 : 0),
                     $"{cv.Name} ({cv.Trucks} warships) at sea – anti-ship missiles from outside its air defence") : new Cand("Interdiction", "convoy", cv.Id, new(cv.X, cv.Z), 4 + (cv.Tons + cv.Fuel) / 80 + (cv.Reinf >= 0 ? 8 : 0),
-                cv.Reinf >= 0 ? $"{Sim.Kind(cv).What} with {w.S.Reinf[cv.Reinf].Name} en route" : $"{Sim.Kind(cv).What} ({cv.Tons + cv.Fuel:0} t) en route to {Sim.ObjName(w, cv.To)}"));
+                cv.Reinf >= 0 ? $"{FrontGeo.Kind(cv).What} with {w.S.Reinf[cv.Reinf].Name} en route" : $"{FrontGeo.Kind(cv).What} ({cv.Tons + cv.Fuel:0} t) en route to {Intel.ObjName(w, cv.To)}"));
         // Roll-back: SAMs from outside in – near the front first, a site in the screen of a forward one only once that one has fallen
         var mine = w.Nodes.Where(n => n.Owner == s).ToList();
         double Depth(P p) => mine.Count == 0 ? 0 : mine.Min(n => Geo.Dist(n.X, n.Z, p.X, p.Z)) / 1000;
@@ -54,7 +54,7 @@ static class Targeting
             double v = Math.Max(1, o.Value + (early ? 1 : 0) + 3 - Math.Min(5, dp / 12) - 2 * Math.Min(2, shield.Count));
             return (v, $"{o.Name} ({o.Sys}) threatens our missions" + (shield.Count > 0 ? $" · covered by {shield[0]} – take that one first" : dp < 50 ? " · near the front: roll back from the outside in" : ""));
         }
-        foreach (var o in w.Objs.Where(o => o.Side != s && o.Side != Side.None && know.TryGetValue($"O{o.Id}", out var k) && k.Str > 0.35 && Sim.Roe(w, o)))   // believed state (reports), not the true one
+        foreach (var o in w.Objs.Where(o => o.Side != s && o.Side != Side.None && know.TryGetValue($"O{o.Id}", out var k) && k.Str > 0.35 && CampaignOps.Roe(w, o)))   // believed state (reports), not the true one
         {
             (string task, double v, string why) = o.Kind switch
             {
@@ -85,7 +85,7 @@ static class Targeting
     {
         var c = w.CmdOf(s);
         double v = (s == Side.Red ? RedW : BlueW)[task] * PhaseW[c.Phase][task] * PrioW[Math.Clamp(c.Prio.GetValueOrDefault(task, 1), 0, 2)];
-        if (at is { } p && c.Focus >= 0 && c.Focus < w.Axes.Count && Sim.Front(w, w.Axes[c.Focus]) is var (rf, bf)
+        if (at is { } p && c.Focus >= 0 && c.Focus < w.Axes.Count && FrontGeo.Front(w, w.Axes[c.Focus]) is var (rf, bf)
             && Math.Min(Geo.Dist(w.Nodes[rf].X, w.Nodes[rf].Z, p.X, p.Z), Geo.Dist(w.Nodes[bf].X, w.Nodes[bf].Z, p.X, p.Z)) < 60000) v *= 2;
         return v;
     }

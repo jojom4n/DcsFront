@@ -89,8 +89,8 @@ static class CampaignView
             w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.Name, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
             Online = Web.Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && lan > 0 ? new { Port = lan, Code = Web.Code, Ips = Web.Ips } : null, Cmd = w.CmdOf(me),
             Owners = w.Nodes.Select(n => (int)n.Owner),
-            Fronts = w.Axes.Select(a => Sim.Front(w, a) is var (r, b) ? new[] { r, b } : null),
-            Line = Sim.Line(w).Select(p => new { p.Side, p.X, p.Z }),
+            Fronts = w.Axes.Select(a => FrontGeo.Front(w, a) is var (r, b) ? new[] { r, b } : null),
+            Line = FrontGeo.Line(w).Select(p => new { p.Side, p.X, p.Z }),
             Units = w.Units.Select(u =>
             {
                 var s = Mine(u.Side) ? null : K($"U{u.Id}");
@@ -132,8 +132,8 @@ static class CampaignView
             {
                 var s = Mine(c.Side) ? null : K($"C{c.Id}");
                 if (!Mine(c.Side) && s == null) return null;
-                return new { c.Id, c.Side, c.Rail, c.Ship, c.Navy, Range = Sim.NavyRange(c), Types = c.Types.Take(s == null ? c.Trucks : (int)s.Str), Missiles = s == null && c.Navy ? c.Missiles : -1, Sim.Kind(c).What, Troops = c.Reinf >= 0 && s == null ? w.S.Reinf[c.Reinf].Name : "", X = s?.X ?? c.X, Z = s?.Z ?? c.Z, Trucks = s == null ? c.Trucks : (int)s.Str,
-                    Tons = s == null ? c.Tons : -1, Fuel = s == null ? c.Fuel : -1, To = s == null ? Sim.ObjName(w, c.To) : "?", Path = s == null ? c.Path.Skip(c.Leg) : [] };
+                return new { c.Id, c.Side, c.Rail, c.Ship, c.Navy, Range = FrontGeo.NavyRange(c), Types = c.Types.Take(s == null ? c.Trucks : (int)s.Str), Missiles = s == null && c.Navy ? c.Missiles : -1, FrontGeo.Kind(c).What, Troops = c.Reinf >= 0 && s == null ? w.S.Reinf[c.Reinf].Name : "", X = s?.X ?? c.X, Z = s?.Z ?? c.Z, Trucks = s == null ? c.Trucks : (int)s.Str,
+                    Tons = s == null ? c.Tons : -1, Fuel = s == null ? c.Fuel : -1, To = s == null ? Intel.ObjName(w, c.To) : "?", Path = s == null ? c.Path.Skip(c.Leg) : [] };
             }).Where(x => x != null),
             Ops = w.Axes.Select(a => new { a.Id, a.Name, Op = a.Op != "" && (a.OpSide == me || !w.Fog || a.Warned || a.Op != "staging") ? a.Op : "", a.OpSide, a.OpSince }),
             Gates = w.S.Gates.Where(g => Mine(g.S)).Select(g => new { g.At, Open = Scenario.Find(w, g.At)?.Owner == g.S, Tons = g.Mun + g.Pol }),

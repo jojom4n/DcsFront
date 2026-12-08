@@ -4,7 +4,7 @@ namespace DcsFront;
 
 /// Puts the order of battle on the map: the world from a Setup (Create), the graph of places and tracks,
 /// the objects, units and squadrons, and the retrofits of older saves (Upgrade). Data and queries live in
-/// Scenario, the name pools in Callsigns. Depends on: Scenario, Callsigns, Model, Geo, Sim.Snapshot.
+/// Scenario, the name pools in Callsigns. Depends on: Scenario, Callsigns, Model, Geo, GroundWar.Snapshot.
 static class OrbatBuild
 {
     /// Naval war: one surface group per side off its own most important port (Caucasus: Moskwa group against US cruisers, Gulf: Iranian missile boats).
@@ -86,7 +86,7 @@ static class OrbatBuild
             w.Objs.Add(new Obj { Id = w.NewId(), Kind = OK.Airbase, Name = Scenario.Carriers[carrier].Name, Side = Side.Blue, X = cx, Z = cz, BaseId = -1, Sys = carrier, Stock = 2000, Fuel = 2000, Cap = 2000 });
         }
         BuildAir(w);
-        Sim.Snapshot(w);
+        GroundWar.Snapshot(w);
         w.Log(Side.None, "start", set.Start);
         return w;
     }
@@ -235,7 +235,7 @@ static class OrbatBuild
         }
     }
 
-    /// Missile launchers (Scud/MLRS): standing spread out in the area, prefer to fire at night, change position after every shot (Sim.Launchers).
+    /// Missile launchers (Scud/MLRS): standing spread out in the area, prefer to fire at night, change position after every shot (RocketWar.Launchers).
     static void AddTels(World w)
     {
         foreach (var (s, at, n, sys) in w.S.Tels)
@@ -288,7 +288,7 @@ static class OrbatBuild
         foreach (var (s, k, ax, role, at, tpl, name) in w.S.Oob)
         {
             var n = Scenario.Town(w, at);
-            var f = w.S.Held.Length > 0 && role == "front" && ax >= 0 ? Sim.Front(w, w.Axes[ax]) : null;
+            var f = w.S.Held.Length > 0 && role == "front" && ax >= 0 ? FrontGeo.Front(w, w.Axes[ax]) : null;
             if (n.Owner != s)                                               // place already lost (opening position): front units to the new front, otherwise nearest own place
                 n = f is { } fb ? w.Nodes[s == Side.Red ? fb.R : fb.B] : w.Nodes.Where(m => m.Owner == s).MinBy(m => Geo.Dist(m.X, m.Z, n.X, n.Z))!;
             else if (f is { } fr && s == Side.Red && k != UK.Art) n = w.Nodes[fr.R];   // the attacker has already advanced
@@ -315,7 +315,7 @@ static class OrbatBuild
         if (sam < 100)
             foreach (var o in sams.Take((int)Math.Round(sams.Count * (100 - sam) / 100.0))) { w.Objs.Remove(o); w.Intel(w.Player).Remove($"O{o.Id}"); }
         else foreach (var o in sams) o.Missiles = (int)Math.Round(o.Missiles * sam / 100.0);
-        w.History.Clear(); Sim.Snapshot(w);
+        w.History.Clear(); GroundWar.Snapshot(w);
     }
 
     static void AddSqn(World w, (Side S, string Country, string Type, string Name, int Base, int N, string Roles) d)

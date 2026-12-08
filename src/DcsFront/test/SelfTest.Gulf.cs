@@ -18,7 +18,7 @@ static class GulfTest
         {
             var w = OrbatBuild.Create(th, 1, set.Id);
             string Side0(string n) => w.Objs.First(o => o.Name == n).Side.Label();
-            check(Side0("Bandar Abbas Intl") == "Red" && Side0("Al Dhafra AFB") == "Blue" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null),
+            check(Side0("Bandar Abbas Intl") == "Red" && Side0("Al Dhafra AFB") == "Blue" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => FrontGeo.Front(w, a) != null),
                 $"{set.Name}: {w.Nodes.Count} places, {w.Objs.Count} objects ({w.Objs.Count(o => o.Node < 0)} in the rear), {w.Units.Count} units, {w.Sqns.Count} squadrons, {w.Axes.Count} axes with a front");
             var dry = w.Objs.Where(p => p.Kind == OK.Port && !set.Sea.Any(g => g.From == p.Name) && Scenario.SeaGate(w, p) is var (gx, gz, _) && !Scenario.Lane(th, gx, gz, p.X, p.Z)).Select(p => p.Name)
                 .Concat(set.Sea.Where(g => !th.Water(g.X, g.Z)).Select(g => $"inflow {g.X:0}/{g.Z:0}")).ToList();

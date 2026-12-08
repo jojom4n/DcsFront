@@ -13,7 +13,7 @@ static class NavyTest
         var w = OrbatBuild.Create(th, 7);
         var fl = w.Convoys.Where(c => c.Navy).ToList();
         var red = fl.FirstOrDefault(c => c.Side == Side.Red);
-        check(fl.Count == 2 && red != null && fl.All(c => th.Water(c.X, c.Z)), $"sea: {string.Join(", ", fl.Select(c => $"{c.Name} ({string.Join("/", c.Types)}, air defence {Sim.NavyRange(c) / 1000:0} km, {c.Missiles} AShM)"))}");
+        check(fl.Count == 2 && red != null && fl.All(c => th.Water(c.X, c.Z)), $"sea: {string.Join(", ", fl.Select(c => $"{c.Name} ({string.Join("/", c.Types)}, air defence {FrontGeo.NavyRange(c) / 1000:0} km, {c.Missiles} AShM)"))}");
         if (red == null) return;
         var fr = new Convoy { Id = w.NewId(), Side = Side.Blue, From = -1, To = w.Objs.First(o => o.Kind == OK.Port && o.Side == Side.Blue).Id, Tons = 300, Fuel = 300, Trucks = 8, Trucks0 = 8, Ship = true };
         w.Convoys.Add(fr);
@@ -22,7 +22,7 @@ static class NavyTest
         {
             fr.X = red.X + 20000; fr.Z = red.Z;
             w.Intel(Side.Red)[$"C{fr.Id}"] = new Sight { X = fr.X, Z = fr.Z, T = w.Time, Src = "test", Str = 8 };
-            Sim.Patrol(w, red, 1);
+            NavyOps.Patrol(w, red, 1);
         }
         check(!w.Convoys.Contains(fr) && w.Events.Any(e => e.Kind == "sea" && e.Text.Contains("sunk by " + red.Name)), $"blockade: freighter sunk after {h} h, {red.Name} still {red.Missiles} AShM");
         var hq = w.Sqns.First(q => q.Side == Side.Blue && q.Type == "FA-18C_hornet");
@@ -30,7 +30,7 @@ static class NavyTest
         var core = pk == null ? null : w.Flights.FirstOrDefault(f => f.Pkg == pk.Id && f.Task == "Antiship");
         var tp = core?.Route.FirstOrDefault(r => r.Kind == "target");
         double sd = tp == null ? 0 : Geo.Dist(tp.X, tp.Z, red.X, red.Z);
-        check(core != null && tp != null && Loadout.Need(core.Load).ContainsKey("AShM") && sd > Sim.NavyRange(red), $"anti-ship package: {core?.N}x {core?.Type} \"{core?.Load}\", launch {sd / 1000:0} km before {red.Name}");
+        check(core != null && tp != null && Loadout.Need(core.Load).ContainsKey("AShM") && sd > FrontGeo.NavyRange(red), $"anti-ship package: {core?.N}x {core?.Type} \"{core?.Load}\", launch {sd / 1000:0} km before {red.Name}");
         if (core == null || tp == null) return;
         int n0 = red.Trucks, sunk = 0;
         for (int i = 0; i < 20; i++)
@@ -47,7 +47,7 @@ static class NavyTest
         int lost = 0;
         for (int i = 0; i < 200; i++)
         {
-            var p = Geo.Move(new P(red.X, red.Z), 90, Sim.NavyRange(red) * 0.5);
+            var p = Geo.Move(new P(red.X, red.Z), 90, FrontGeo.NavyRange(red) * 0.5);
             bl.Done = false; bl.Status = "airborne"; bl.Task = "Escort"; bl.Alive = bl.N = 2; bl.InDcs = false; bl.Busy = DateTime.MinValue; bl.X = p.X; bl.Z = p.Z; bl.Alt = 6000;
             AirCombat.Engage(w); lost += 2 - bl.Alive;
         }

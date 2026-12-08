@@ -16,9 +16,9 @@ static class SyriaTest
         var set = Scenario.All.First(s => s.Map == "Syria");
         var w = OrbatBuild.Create(Theater.Get("Syria"), 1, set.Id);
         string Side0(int id) => w.Base(id)?.Side.Label() ?? "neutral";
-        check(Side0(7) == "Red" && Side0(21) == "Red" && Side0(30) == "Blue" && Side0(16) == "Blue" && Side0(6) == "neutral" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => Sim.Front(w, a) != null)
+        check(Side0(7) == "Red" && Side0(21) == "Red" && Side0(30) == "Blue" && Side0(16) == "Blue" && Side0(6) == "neutral" && w.Units.All(u => w.Nodes[u.Node].Owner == u.Side) && w.Axes.All(a => FrontGeo.Front(w, a) != null)
               && !Scenario.All.Any(s => s.Id == "auto-Syria"),
-            $"{set.Name}: {w.Th.Bases.Count} ramps (Damascus {Side0(7)}, Hmeimim {Side0(21)}, Ramat David {Side0(30)}, Incirlik {Side0(16)}, Beirut {Side0(6)}), {w.Nodes.Count} places, {w.Objs.Count} targets, {w.Units.Count} units, {w.Sqns.Count} squadrons, axes {string.Join(", ", w.Axes.Select(a => $"{a.Name} {(Sim.Front(w, a) is var (r, b) ? w.Nodes[r].Name + "/" + w.Nodes[b].Name : "-")}"))}");
+            $"{set.Name}: {w.Th.Bases.Count} ramps (Damascus {Side0(7)}, Hmeimim {Side0(21)}, Ramat David {Side0(30)}, Incirlik {Side0(16)}, Beirut {Side0(6)}), {w.Nodes.Count} places, {w.Objs.Count} targets, {w.Units.Count} units, {w.Sqns.Count} squadrons, axes {string.Join(", ", w.Axes.Select(a => $"{a.Name} {(FrontGeo.Front(w, a) is var (r, b) ? w.Nodes[r].Name + "/" + w.Nodes[b].Name : "-")}"))}");
         var sw = Stopwatch.StartNew();
         War.Advance(w, w.Time.AddDays(2));
         check(w.Over == "" && w.Events.Count(e => e.Kind == "front") > 10 && w.Sqns.Where(q => q.Country == "Turkey").Any(q => q.Pilots[0].Name.Split(' ')[^1] is "Yilmaz" or "Kaya" or "Demir" or "Sahin" or "Celik" or "Yildiz" or "Aydin" or "Ozturk" or "Arslan" or "Dogan" or "Kilic" or "Aslan" or "Cetin" or "Kurt" or "Koc" or "Ozdemir"),

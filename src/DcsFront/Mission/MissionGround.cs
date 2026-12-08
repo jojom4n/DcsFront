@@ -34,7 +34,7 @@ static class MissionGround
 
     /// Base of the security line: 3 vehicles of the owning unit, front toward the enemy. Group "L…" (no campaign unit),
     /// vehicles "U{id}-1xx": losses hit the unit like its own vehicles.
-    internal static void Post(Ctx x, Sim.Post p, int k)
+    internal static void Post(Ctx x, FrontGeo.Post p, int k)
     {
         var u = x.W.Units.First(u => u.Id == p.Unit);
         var tpl = Scenario.Templates[u.Template];
@@ -108,7 +108,7 @@ static class MissionGround
     {
         var w = x.W;
         string country = cv.Side == Side.Red ? w.S.RedC : w.S.BlueSite;
-        if (cv.Ship) { x.Dyn(country, "ship", Ship(x, cv), $"C{cv.Id}", Mission.GroundR + Sim.NavyRange(cv)); return; }
+        if (cv.Ship) { x.Dyn(country, "ship", Ship(x, cv), $"C{cv.Id}", Mission.GroundR + FrontGeo.NavyRange(cv)); return; }
         var tpl = Scenario.Templates[cv.Side == Side.Red ? "Convoy-RU" : "Convoy-BL"];
         int n = Math.Clamp(cv.Trucks, 1, 10);
         var path = cv.Path.Skip(cv.Leg).Take(5).Select(id => new P(w.Nodes[id].X, w.Nodes[id].Z)).ToList();
