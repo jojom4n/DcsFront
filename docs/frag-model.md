@@ -220,3 +220,42 @@ regional priority map slider (the commander's phase and effort axis, `MissionPla
 already carry that); no squadron command (the player flies, `Stations.Usable` and `Free` are the
 capacity). No save compatibility work: the old saves are deleted, not migrated.
 
+
+## 8. Follow-on requirements agreed after the study
+
+1. **Airframe <-> task suitability (point 5).** Today `Targeting.RoleOf` maps DEAD, Recon and
+   Antiship targets onto the bare role `"Strike"` (`Targeting.cs:96`), `Loadout.CanDo` only checks
+   Antiship/AShM (`Loadout.cs:119`), and the role filter in `Packages.cs:21-23` is skipped
+   whenever `sqnId != null` - which is exactly the player path. So an F-14 squadron can be handed
+   a DEAD task it cannot fly. Fix shape: a required-store class per task in `tasks.txt`
+   (section 6.5), checked inside `CanDo` for **both** the AI and the player path, a suitability
+   term in the candidate ordering (`Packages.cs:24` orders by `dist*(0.8+0.4rnd)` only), and the
+   offer list filtered by the same gate.
+2. **Widening the flyable fleet, own side only.** The whitelist `Airframe.Fly` (~50 types,
+   `Airframe.cs:42) already contains the AV8BNA; the reason no Harrier is ever offered is the
+   ORBAT, not the gate: squadrons come from hand tables (`Scenario.cs:358+`, `Gulf.cs:85+`,
+   `Syria.cs:25+`) and from the fixed generated list in `Auto.cs:150-166` whose country is
+   hard-wired to Russia/USA (`Auto.cs:167,328`). Stores come free for any installed module
+   (`Theater.cs:59-63` reads `pylons.txt` plus every `UnitPayloads/<type>.lua` in the install).
+   The cost of a new cockpit is code, not data: the DTC writer table in `MissionDtc.cs`, the
+   F/A-18C-specific `Kit.Hmd`/`Ripple` in `MissionTasks.cs` and the `F14Ins` list.
+   Note: no F-14 variant carries an anti-radiation missile in `pylons.txt` (AGM-88 is F-16C_50,
+   FA-18C_hornet, Tornado IDS; Kh-25MP only MiG-27K and Su-17M4), so the suitability gate of
+   point 1 also decides whether a TAR tasking is ever offered to a Tomcat fleet.
+3. **Squadron nationality keyed on the DCS coalition table.** The DCS world defines
+   `coalition = { NEUTRAL = 0, RED = 1, BLUE = 2 }` and ~70 countries in
+   `Scripts/Database/db_countries.lua` (`country:add('SYRIA', _("Syria"), ...)`); the mission file
+   stores the *display name* string per group. Our ORBAT already uses those strings
+   ("USA", "Russia", "Syria", "Iran", "Israel", "Turkey", "United Arab Emirates") and
+   `Mission.TplCountry` (`Mission.cs:65`) maps unit-template prefixes onto the same names - but
+   `Side` is written by hand next to `Country` in every squadron row and nothing checks that the
+   pair agrees with the DCS coalition of that country. Requirement: one per-theatre table
+   `DCS country name -> coalition (BLUE/RED)`, used to derive `Side` instead of carrying it, to
+   validate every ORBAT row, and to filter the flyable pool and the reinforcement list
+   (`Scenario.AirReinf`) to the player's coalition.
+4. **Carrier operations are live.** The Supercarrier module is installed on the development
+   machine (`Mods/tech/Supercarrier`, `Theater.Supercarrier` true), and `Scenario.Carriers`
+   (`Scenario.cs:396`) offers `CVN_75` and `Stennis`; `MissionAir.cs:29` adds Link 4 and ACLS for
+   any `CVN_*` system. Fleet-airframe work must assume a deck is available in the Gulf and the
+   eastern Mediterranean scenarios (`Gulf.cs:127`, `Syria.cs:88`), including the navy basing rule
+   in `OrbatBuild.cs:324` (FA-18C and F-14 squadrons go to the carrier).
