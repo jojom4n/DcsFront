@@ -218,7 +218,10 @@ Order matters: stages 1-3 change what the player sees and are the ones the sympt
 No separate air/ground/naval planning passes (our war is one hourly round, `War.cs:18-21`); no
 regional priority map slider (the commander's phase and effort axis, `MissionPlan.Commander`,
 already carry that); no squadron command (the player flies, `Stations.Usable` and `Free` are the
-capacity). No save compatibility work: the old saves are deleted, not migrated.
+capacity). No save compatibility work: the old saves are deleted, not migrated. No CSAR work either:
+the rescue sortie stays an AI task (`Sar.cs:43-54` creates the package and assigns the nearest rescue
+squadron), and the player already recovers a downed airman by landing a `Airframe.Cabin` rotor within
+500 m of him (`Bridge.cs:357-362`) - the fleet widening below must not turn CSAR into a mission board row.
 
 
 ## 8. Follow-on requirements agreed after the study
@@ -259,3 +262,20 @@ capacity). No save compatibility work: the old saves are deleted, not migrated.
    any `CVN_*` system. Fleet-airframe work must assume a deck is available in the Gulf and the
    eastern Mediterranean scenarios (`Gulf.cs:127`, `Syria.cs:88`), including the navy basing rule
    in `OrbatBuild.cs:324` (FA-18C and F-14 squadrons go to the carrier).
+5. **Rotorcraft in the mix.** Attack helicopters must be a selectable fleet, not only an AI asset.
+   What already works today: the rotor types are in the cockpit whitelist (`Airframe.cs:42` has
+   AH-64D_BLK_II, Mi-24P, UH-1H, Mi-8MT, Ka-50, Ka-50_3, the four SA342 variants, OH58D, CH-47Fbl1),
+   a rotor squadron is player-selectable because `Sqn.Player` is just `Airframe.Flyable` (`Model.cs:97`),
+   the AI plans them on CAS/BAI (`SelfTest.Helo.cs:28-30` asserts helo CAS flights below 4 000 m on
+   one's own side and without SEAD), they are preferred for short hops because `Packages.cs:25` weights
+   their distance by 0.6 (forward FARP strips), they plan at 100 m (`Packages.AltOf`, `Packages.cs:83`),
+   route in one low band (`Routing.cs:316`) and get ATGM instead of PGM (`Loadout.cs:86`).
+   What is missing is variety: every hand ORBAT and the generated one carry at most one gunship type
+   per side (`Auto.cs:156` AH-64D, `Auto.cs:160` Mi-24P; `Scenario.cs:384+`, `Gulf.cs:109+`, `Syria.cs:34+`
+   only rescue rotorcraft), and the rotorcraft role preset is the narrow `Air.CB = "CAS,BAI"`
+   (`Air.cs:9`). Widening therefore means: rotor rows for the theatre nations in the ORBAT tables and
+   in the generated list, a `Perfs` role string per rotor pattern (gunship vs lift vs scout - the
+   `Roles` field `Airframe.cs:9` already carries), and the point-1 gate keeping rotors off the tasks
+   they cannot fly: ceiling 3 000 m plus the `Air.Reach` crest test (`Air.cs:10-18`) already excludes
+   them from high and mountain-crossed tasks, the speed band (55-80 m/s) from deep Interdiction and
+   OCA, and `Loadout.CanDo` from DEAD (no anti-radiation store on any rotor).
