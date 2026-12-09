@@ -279,3 +279,52 @@ squadron), and the player already recovers a downed airman by landing a `Airfram
    they cannot fly: ceiling 3 000 m plus the `Air.Reach` crest test (`Air.cs:10-18`) already excludes
    them from high and mountain-crossed tasks, the speed band (55-80 m/s) from deep Interdiction and
    OCA, and `Loadout.CanDo` from DEAD (no anti-radiation store on any rotor).
+
+## 9. Campaigns as data (framework direction, decided after the study)
+
+Goal: the app becomes an engine that hosts campaigns written by others; the simulation stays
+in C#, everything theatre-specific becomes a file. Where that leaves us today:
+
+1. **`Setup` is already the module boundary.** `orbat/Scenario.cs:5-40` is one record of ~30
+   arrays of plain values (axes, passes, rail, sea routes, feed-in gates, OOB, objects, decoys,
+   squadrons, reinforcements, rockets, CAP, support, name pools). A scenario is a C# object
+   initializer today (`Scenario.cs:468` `Caucasus`, `Gulf.cs`, `Syria.cs`), collected by `Hand`
+   (`Scenario.cs:43`) and completed by `Auto.List()` for every installed map (`Scenario.cs:45`).
+   Variants are `with` expressions on a base setup (`Scenario.cs:495,504`).
+2. **Only three fields are code**, and all three carry trivial values that are already data
+   written in C#: `Owner` (Lat/Lon -> side), `InWar` (a rectangle, `Scenario.cs:476`), `Cargo`
+   (a name test per port, `Scenario.cs:481`, `Gulf.cs:134`). Declarative forms: an area list per
+   side, a rectangle, and one row per place with Mun/Pol (the `Gates` row already has that shape).
+3. **Maps are already open.** Two hand-tended `MapDef`s (`Terrain/Theater.cs:44-49`, with the
+   airfield list as an embedded string at `Theater.cs:207`); everything else comes from the
+   installation through `Auto.Def(map)` (`Theater.cs:57`), and `Theater.Installed` only asks for
+   `Mods\terrains\<map>`. A third-party map works as soon as the height/relief/tile reading does.
+4. **The hard-coding to remove is not in `Setup`**, it is in three other places:
+   - airframe data and what a cockpit can do: `Airframe.Perfs`, the `Fly` whitelist, `Helo`,
+     `Cabin`, `Lift`, `Kin` (`Air/Airframe.cs:9-53`) -> an `airframes.txt`, with the whitelist
+     replaced by "the installation has its payload file" plus **capability flags** (rotor, deck
+     landing, HMD, TACAN, night, cabin). §8.2 and §8.5 are the same change seen from the other side.
+   - the task and role vocabulary: role presets `Air.cs:8-9`, commander weights `Targeting.cs:97-98`,
+     thresholds `Packages.cs:44,46,53,65,71`, `MissionPlan.cs:14-15` -> the `tasks.txt` of section 6.5
+     plus one `roles.txt`. Required store class (the §8.1 gate) is a column of `tasks.txt`, the role
+     string of §8.5 a column of `airframes.txt`.
+   - per-cockpit mission code: `MissionTasks.F14Ins`, `Kit.Hmd`/`Ripple` (F/A-18C only) and the DTC
+     page table in `Mission/MissionDtc.cs`. This is the expensive part: until the DTC and kneeboard
+     pages are driven by a table, a modder can add an airframe the engine can fly but cannot brief.
+5. **Country names are the join key, so the §8.3 table is the validator.** A scenario file names
+   countries with the DCS display names (`db_countries.lua`); loading must reject a row whose
+   country is unknown or whose coalition contradicts its side, an airframe with no payload in the
+   installation, and a place that is not in the road network (the `Scenario.Town` throw,
+   `Scenario.cs:401`, already does that at runtime). Reject the file with one log line; never load
+   half a scenario.
+6. **Saves must stop depending on the file being present.** `World.FromJson(json, th)` needs the
+   setup resolvable at load; with modder files a deleted mod would kill a save. Write the resolved
+   setup into the save (no migration, per the repository rule: old saves are deleted).
+7. **The suite dogfoods the loader.** `--test gulf syria heli carrier` builds on the hand setups by
+   id; moving the built-ins into the same files the loader reads keeps them covered, and the
+   generated `auto` scenarios stay as the "any map" case.
+
+Order: fix the file shapes (airframes, tasks, roles, scenario) **before** widening the fleet in
+§8.2/§8.5, otherwise every new ORBAT row is written twice. The engine invariants
+(`Air/ThreatGrid.cs`, `Air/Routing.cs`, the layering greps of `AGENTS.md`) are not configurable:
+data must be validated against them, not allowed to bend them at runtime.
