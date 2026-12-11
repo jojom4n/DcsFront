@@ -14,7 +14,31 @@ internal static class DataTest
           "deadlineDays": 30 }
         """;
 
-    static string Bad(string body) { try { Decl.Read(Write("broken", body)); return ""; } catch (Exception e) { return e.Message; } }
+    // One file per rule in test\SelfTest.Data: each must be refused, and the message must name the rule.
+    // They are fixtures, not campaigns, so they sit outside campaigns\ and never reach the campaign list.
+    static readonly (string Name, string Want)[] Faults =
+    [
+        ("broken-json", "unreadable JSON"),
+        ("no-id", "key id is missing"),
+        ("no-date", "key date is missing"),
+        ("bad-date", "is not yyyy-MM-dd"),
+        ("unknown-key", "tanks is not known"),
+        ("name-mismatch", "does not match the file name"),
+        ("one-airfield", "at least two airfields"),
+        ("bad-coalitions", "at least one country"),
+        ("bad-objective", "objectives.kind siege is not one of"),
+        ("bad-side", "objectives.side must be Red or Blue"),
+        ("unknown-map", "is not installed"),
+        ("same-side", "front line cannot be derived"),
+    ];
+
+    /// Why this file will not start: the read error, or the build errors, empty when it is fine.
+    static string Reason(string file)
+    {
+        try { return string.Join("; ", Decl.Errors(Decl.Read(file))); }
+        catch (Exception e) { return e.Message; }
+    }
+
     static string Write(string name, string body)
     {
         var dir = Path.Combine(Program.Dir, "campaigns");
@@ -58,12 +82,32 @@ internal static class DataTest
             var ne = Decl.Errors(nd, th);
             check(ne.Any(e => e.Contains("Nowhere Field")), $"an unknown airfield is reported by name ({ne.FirstOrDefault()})");
 
-            check(Bad("""{ "id": "broken", "name": "x", "map": "Caucasus", "date": "04.03.2001", "story": { "summary": "s", "opening": "o", "blue": "b", "red": "r" }, "coalitions": { "red": ["Russia"], "blue": ["Georgia"] }, "airports": { "red": ["Gudauta", "Sukhumi-Babushara"], "blue": ["Kutaisi", "Vaziani"] } }""").Contains("date"), "a date that is not yyyy-MM-dd is refused");
-            check(Bad("""{ "id": "broken", "name": "x", "map": "Caucasus", "date": "2001-03-04", "story": { "summary": "s", "opening": "o", "blue": "b", "red": "r" }, "coalitions": { "red": ["Russia"], "blue": ["Georgia"] }, "airports": { "red": ["Gudauta", "Sukhumi-Babushara"], "blue": ["Kutaisi", "Vaziani"] }, "tanks": [] }""").Contains("tanks"), "an unknown key is refused by name");
-            check(Bad("{}").Contains("id"), "a file without an id is refused");
+            var dir = Path.Combine(AppContext.BaseDirectory, "test", "SelfTest.Data");
+            foreach (var (name, want) in Faults)
+            {
+                var why = Reason(Path.Combine(dir, name + ".json"));
+                if (why.Contains(want)) check(true, $"fixture {name} refused");
+                else check(false, $"fixture {name} not refused for {want}: {why}");
+            }
             foreach (var n in new[] { "data-test", "nod", "broken" }) File.Delete(Path.Combine(Program.Dir, "campaigns", n + ".json"));
         }
         catch (Exception e) { check(false, $"declaration test threw {e.GetType().Name}: {e.Message}"); }
         finally { if (File.Exists(file)) File.Delete(file); }
+    }
+
+    /// `--data [folder]`: validate campaign files where they are, one line each; the exit code counts the bad ones.
+    internal static int Validate(string dir)
+    {
+        if (!Directory.Exists(dir)) { Console.WriteLine($"ERROR {dir} does not exist"); return 1; }
+        Console.WriteLine($"checking {dir}");
+        int bad = 0;
+        foreach (var f in Directory.GetFiles(dir, "*.json").OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+        {
+            var why = Reason(f);
+            if (why.Length == 0) { Console.WriteLine($"OK {Path.GetFileName(f)}"); continue; }
+            bad++;
+            foreach (var line in why.Split("; ")) Console.WriteLine($"ERROR {Path.GetFileName(f)}: {line}");
+        }
+        return bad;
     }
 }

@@ -45,6 +45,11 @@ Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria carrier bda gulf supply`. Run them when you
 touch the subsystem they cover, e.g. `… --test heli` after any route/altitude change.
 
+Campaign files (a modder's `campaigns\*.json`) are checked without starting a war by
+`…DcsFront.exe --data [folder]` — one line per file, each reason it will not start, exit code
+= the number of bad files. The same rules are pinned by the rejection fixtures in
+`test/SelfTest.Data/` (suite `data`): one file per rule, the message must name the rule.
+
 Installer: `installer\build.cmd` (needs .NET 8 SDK + Inno Setup 6). Only needed for
 release work.
 

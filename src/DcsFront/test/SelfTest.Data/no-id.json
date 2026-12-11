@@ -1,0 +1,1 @@
+{ "name": "x", "map": "Caucasus", "date": "2008-08-12", "story": { "summary": "s", "opening": "o", "blue": "b", "red": "r" }, "coalitions": { "red": ["Russia"], "blue": ["Georgia"] }, "airports": { "red": ["Gudauta", "Sukhumi-Babushara"], "blue": ["Kutaisi", "Vaziani"] } }

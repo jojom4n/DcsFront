@@ -108,4 +108,8 @@ public sealed class Decl
             r.Add("front line cannot be derived from the declared airports (no line puts every red airfield on one side and every blue airfield on the other)");
         return r;
     }
+
+    /// The same question without a loaded map: a map the DCS install does not have is a reason the campaign
+    /// cannot be started, not an exception.
+    public static List<string> Errors(Decl d) => Theater.Installed(d.Map) ? Errors(d, Theater.Get(d.Map)) : [$"map {d.Map} is not installed in DCS"];
 }
