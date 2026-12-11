@@ -214,6 +214,31 @@ static class Auto
         double D(double x, double z) => T(x, z) - split;
         Side SideAt(double x, double z) => D(x, z) > 0 ? Side.Red : Side.Blue;
         P At(double dep, double l) => new(cx + ux * (split + dep) - uz * l, cz + uz * (split + dep) + ux * l);
+
+        string Ord(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+        // what the declaration may name instead of our defaults: templates, SAM systems, axes
+        string TplOf(Side s, UK k, string def, int i)
+        {
+            var l = ((s == Side.Red ? d?.GroundRed : d?.GroundBlue) ?? []).Where(t => t.EndsWith("-" + k)).ToArray();
+            return l.Length == 0 ? def : l[i % l.Length];
+        }
+        string SamOf(Side s, string def, int i)
+        {
+            var l = s == Side.Red ? d?.SamRed : d?.SamBlue;
+            return l is null || l.Length == 0 ? def : l[i % l.Length];
+        }
+        bool Has(Side s, UK k) => (s == Side.Red ? d?.GroundRed : d?.GroundBlue) is { Length: > 0 } l && l.Any(t => t.EndsWith("-" + k));
+        int RolePick = 0;
+        var inEra = Airframe.Perfs.Keys.Where(t => Era.In(Airframe.Helo(t) ? "heli" : "plane", t, d?.Date ?? new DateTime(2000, 1, 1))).ToList();
+        string Plane(string role)                          // an in-era airframe for this role, installed ones first
+        {
+            var can = inEra.Where(t => Airframe.Perfs[t].Roles.Split(',').Contains(role)).ToList();
+            var fit = can.Where(t => th.Payloads.Keys.Contains(t)).ToList() is { Count: > 0 } inst ? inst : can;
+            return fit.Count == 0 ? "" : fit[(RolePick++ * 7 + role.Length) % fit.Count];
+        }
+        static string KindOf(string role) => role switch { "CAP" or "Sweep" or "Escort" => "Fighter", "Strike" or "Interdiction" or "OCA" => "Bomber",
+            "CAS" or "BAI" => "Assault", "AWACS" => "Early Warning", "Tanker" => "Refuelling", "CSAR" => "Rescue", "Transport" => "Airlift", _ => "Squadron" };
+        string SqnName(Side s, string role, int i) => s == Side.Red ? $"{Ord(i + 1)} {KindOf(role)} Aviation Regiment" : $"{Ord(i + 1)} {KindOf(role)} Squadron";
         var band = land.Where(t => Math.Abs(D(t.X, t.Z)) < 140000).Select(t => L(t.X, t.Z)).Order().ToList();
         double lc = defs.Average(p => L(p.X, p.Z));
         double l0 = Math.Max(band.Count > 0 ? band[band.Count / 20] : lc - 100000, lc - 220000), l1 = Math.Min(band.Count > 0 ? band[band.Count * 19 / 20] : lc + 100000, lc + 220000);
@@ -235,15 +260,27 @@ static class Auto
         }
         var pick = new List<(double La, List<Town> Keys)>();
         foreach (var c in cands.OrderByDescending(c => c.Keys.Count).ThenBy(c => Math.Abs(c.La - lc)))
-            if (pick.Count < 3 && pick.All(p => Math.Abs(p.La - c.La) >= 70000) && c.Keys.All(k => !used.Contains(k.Name))) { pick.Add(c); foreach (var k in c.Keys) used.Add(k.Name); }
+            if (pick.Count < (d?.AxMax ?? 3) && pick.All(p => Math.Abs(p.La - c.La) >= 70000) && c.Keys.All(k => !used.Contains(k.Name))) { pick.Add(c); foreach (var k in c.Keys) used.Add(k.Name); }
         var axes = new List<(string Name, Side Push, string[] Keys)>();
         foreach (var (_, keys) in pick.OrderBy(p => p.La))
-            axes.Add(($"Axis {axes.Count + 1} ({keys.First(k => SideAt(k.X, k.Z) == Side.Blue).Name})", Side.Red, [.. keys.Select(k => k.Name)]));
+        {
+            var n = axes.Count;
+            axes.Add(((d?.AxNames ?? []).Length > n ? d!.AxNames[n] : $"Axis {n + 1} ({keys.First(k => SideAt(k.X, k.Z) == Side.Blue).Name})", Side.Red, [.. keys.Select(k => k.Name)]));
+        }
+        // a declared template pool gets a neutral unit name, our default keeps the curated one
+        string UnitName(Side s, UK k, int i, int div) => Has(s, k)
+            ? $"{Ord(s == Side.Red ? div : i + 1)} {new[] { "Tank", "Mechanized", "Motorized", "Artillery", "Air Defense" }[(int)k]} Bn"
+            : s == Side.Red
+                ? k switch { UK.Mech => $"{Ord(div)} Motor Rifle Div {Ord(div * 10 + 3)} Rgt", UK.Armor => $"{Ord(div)} Motor Rifle Div Tank Bn",
+                    UK.Shorad => $"{Ord(div)} Div Air Defense Rgt", UK.Art => $"{Ord(div)} Div Artillery Rgt", _ => $"{Ord(div)} Motorized Bn" }
+                : k switch { UK.Mech => $"{Ord(i + 1)} Bde Combat Team 1st Bn", UK.Armor => $"{Ord(i + 1)}/{Ord(64 + i)} Armor (US) Tank Bn",
+                    UK.Shorad => $"{Ord(i + 1)} Bde Air Defense", UK.Art => $"{Ord(i + 1)}/{Ord(41 + i)} FA (US) Artillery Bn", _ => $"{Ord(i + 1)}/{Ord(2 + i)} SCR (US) Stryker Bn" };
+        string ReserveName(Side s, UK k, int i, int div) => Has(s, k) ? $"{Ord(s == Side.Red ? div : i + 1)} {new[] { "Tank", "Mechanized", "Motorized", "Artillery", "Air Defense" }[(int)k]} Bn"
+            : s == Side.Red ? $"{Ord(div)} Div {Ord(div * 10 + 4)} Rgt" : $"{Ord(i + 1)}/{Ord(2 + i)} SCR (US) Stryker Bn";
 
         // units: per axis in front mech/tanks/air defence, behind it artillery and reserve
         var oob = new List<(Side S, UK K, int Ax, string Role, string At, string Tpl, string Name)>();
         var redRes = new List<string>(); var blueRes = new List<string>();
-        string Ord(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
         for (int i = 0; i < axes.Count; i++)
         {
             var k = axes[i].Keys;
@@ -253,16 +290,16 @@ static class Auto
             redRes.Add(rr); blueRes.Add(br);
             int div = 19 + i * 23;
             oob.AddRange([
-                (Side.Red, UK.Mech, i, "front", k[rf], "RU-Mech", $"{Ord(div)} Motor Rifle Div {Ord(div * 10 + 3)} Rgt"),
-                (Side.Red, UK.Armor, i, "front", k[rf], "RU-Armor", $"{Ord(div)} Motor Rifle Div Tank Bn"),
-                (Side.Red, UK.Shorad, i, "front", k[rf], "RU-Shorad", $"{Ord(div)} Div Air Defense Rgt"),
-                (Side.Red, UK.Art, i, "front", rb, "RU-Art", $"{Ord(div)} Div Artillery Rgt"),
-                (Side.Red, UK.Mech, i, "reserve", rr, "RU-Mech", $"{Ord(div)} Div {Ord(div * 10 + 4)} Rgt"),
-                (Side.Blue, UK.Mech, i, "front", k[bf], "US-Mech", $"{Ord(i + 1)} Bde Combat Team 1st Bn"),
-                (Side.Blue, UK.Armor, i, "front", k[bf], "US-Armor", $"{Ord(i + 1)}/{Ord(64 + i)} Armor (US) Tank Bn"),
-                (Side.Blue, UK.Shorad, i, "front", k[bf], "US-Shorad", $"{Ord(i + 1)} Bde Air Defense"),
-                (Side.Blue, UK.Art, i, "front", bb, "US-Art", $"{Ord(i + 1)}/{Ord(41 + i)} FA (US) Artillery Bn"),
-                (Side.Blue, UK.Motor, i, "reserve", br, "US-Motor", $"{Ord(i + 1)}/{Ord(2 + i)} SCR (US) Stryker Bn"),
+                (Side.Red, UK.Mech, i, "front", k[rf], TplOf(Side.Red, UK.Mech, "RU-Mech", i), UnitName(Side.Red, UK.Mech, i, div)),
+                (Side.Red, UK.Armor, i, "front", k[rf], TplOf(Side.Red, UK.Armor, "RU-Armor", i), UnitName(Side.Red, UK.Armor, i, div)),
+                (Side.Red, UK.Shorad, i, "front", k[rf], TplOf(Side.Red, UK.Shorad, "RU-Shorad", i), UnitName(Side.Red, UK.Shorad, i, div)),
+                (Side.Red, UK.Art, i, "front", rb, TplOf(Side.Red, UK.Art, "RU-Art", i), UnitName(Side.Red, UK.Art, i, div)),
+                (Side.Red, UK.Mech, i, "reserve", rr, TplOf(Side.Red, UK.Mech, "RU-Mech", i + 1), ReserveName(Side.Red, UK.Mech, i, div)),
+                (Side.Blue, UK.Mech, i, "front", k[bf], TplOf(Side.Blue, UK.Mech, "US-Mech", i), UnitName(Side.Blue, UK.Mech, i, div)),
+                (Side.Blue, UK.Armor, i, "front", k[bf], TplOf(Side.Blue, UK.Armor, "US-Armor", i), UnitName(Side.Blue, UK.Armor, i, div)),
+                (Side.Blue, UK.Shorad, i, "front", k[bf], TplOf(Side.Blue, UK.Shorad, "US-Shorad", i), UnitName(Side.Blue, UK.Shorad, i, div)),
+                (Side.Blue, UK.Art, i, "front", bb, TplOf(Side.Blue, UK.Art, "US-Art", i), UnitName(Side.Blue, UK.Art, i, div)),
+                (Side.Blue, UK.Motor, i, "reserve", br, TplOf(Side.Blue, UK.Motor, "US-Motor", i), ReserveName(Side.Blue, UK.Motor, i, div)),
             ]);
         }
 
@@ -290,29 +327,35 @@ static class Auto
             Obj(OK.Cp, s, army.Name, $"Command Post {army.Name}", 4);
             if (port != null) Obj(OK.Port, s, port.Name, $"Port {port.Name}", 4);
             foreach (var r in radars) Obj(OK.Ewr, s, r.Name, $"Radar {r.Name}", 3, red ? "EWR-RU" : "EWR-BL");
-            Obj(OK.Sam, s, army.Name, red ? $"SA-10 {army.Name}" : $"Patriot {army.Name}", 5, red ? "SA-10" : "Patriot");
-            Obj(OK.Sam, s, hq.Name, red ? $"SA-15 {hq.Name}" : $"Patriot {hq.Name}", red ? 2 : 5, red ? "SA-15" : "Patriot");
-            foreach (var r in res.Distinct().Take(2)) Obj(OK.Sam, s, r, red ? $"SA-11 {r}" : $"Hawk {r}", red ? 4 : 3, red ? "SA-11" : "Hawk");
-            foreach (var r in res.Distinct().Skip(2).Take(1).Concat(radars.Take(1).Select(t => t.Name))) Obj(OK.Sam, s, r, red ? $"SA-6 {r}" : $"NASAMS {r}", 3, red ? "SA-6" : "NASAMS");
+            var sa = red ? new[] { "SA-10", "SA-15", "SA-11", "SA-6" } : new[] { "Patriot", "Patriot", "Hawk", "NASAMS" };
+            string Sam(int i) => SamOf(s, sa[Math.Min(i, sa.Length - 1)], i);
+            Obj(OK.Sam, s, army.Name, $"{Sam(0)} {army.Name}", 5, Sam(0));
+            Obj(OK.Sam, s, hq.Name, $"{Sam(1)} {hq.Name}", red ? 2 : 5, Sam(1));
+            int sm = 2;
+            foreach (var r in res.Distinct().Take(2)) { var sy = Sam(sm++); Obj(OK.Sam, s, r, $"{sy} {r}", red ? 4 : 3, sy); }
+            foreach (var r in res.Distinct().Skip(2).Take(1).Concat(radars.Take(1).Select(t => t.Name))) { var sy = Sam(sm); Obj(OK.Sam, s, r, $"{sy} {r}", 3, sy); }
             if (axes.Count > 0)
             {
                 var k = axes[0].Keys; var sides = k.Select(n => SideAt(land.First(t => t.Name == n).X, land.First(t => t.Name == n).Z)).ToList();
                 var at = red ? k[Math.Max(0, sides.LastIndexOf(Side.Red) - 1)] : k[Math.Min(k.Length - 1, sides.IndexOf(Side.Blue) + 1)];
-                if (!taken.Contains(red ? $"SA-6 {at}" : $"Hawk {at}")) decoys.Add((s, at, red ? $"SA-6 {at}" : $"Hawk {at}", red ? "SA-6" : "Hawk"));
+                if (!taken.Contains($"{Sam(3)} {at}")) decoys.Add((s, at, $"{Sam(3)} {at}", Sam(3)));
             }
         }
 
         // supply: road from the rear (start/end of the middle axis), shipping from sea to the ports
         var gates = new List<(Side S, string At, double Mun, double Pol)>();
         var reinf = new List<(int H, Side S, UK K, string At, string Tpl, string Name)>();
+        string rearR = "", rearB = "";
         if (axes.Count > 0)
         {
             var mid = axes[axes.Count / 2].Keys;
+            rearR = mid[0]; rearB = mid[^1];
             gates.Add((Side.Red, mid[0], 250, 350)); gates.Add((Side.Blue, mid[^1], 300, 450));
             reinf.AddRange([(24, Side.Red, UK.Armor, mid[0], "RU-Armor", "1st Guards Tank Army 1st Bn"), (48, Side.Red, UK.Mech, mid[0], "RU-Mech", "76th Airborne Div 104th Rgt"),
                 (72, Side.Red, UK.Art, mid[0], "RU-Art", "1st Guards Tank Army Artillery Bn"), (30, Side.Blue, UK.Mech, mid[^1], "US-Mech", "2/7 Inf (US) Bradley Bn"),
                 (54, Side.Blue, UK.Armor, mid[^1], "US-Armor", "3/69 Armor (US) Tank Bn"), (96, Side.Blue, UK.Art, mid[^1], "US-Art", "1/41 FA (US) Artillery Bn")]);
         }
+        string Rear(Side s) => s == Side.Red ? rearR : rearB;
         var sea = new List<(Side S, double X, double Z, string From)>();
         foreach (var (k, s, at, _, _, _) in objs.Where(o => o.K == OK.Port))
         {
@@ -327,19 +370,64 @@ static class Auto
         bool Own(Base b, Side s) => (d == null ? SideAt(b.X, b.Z) : d.Red(b.Name) ? Side.Red : d.Blue(b.Name) ? Side.Blue : Side.None) == s;   // a declaration names its airfields; unlisted and neutral ones stay out of the war
         string Rc = d?.RedC.FirstOrDefault() ?? "Russia", Bc = d?.BlueC.FirstOrDefault() ?? "USA";
         var sqns = new List<(Side S, string Country, string Type, string Name, int Base, int N, string Roles)>();
+        int Cap(Base b) => th.Parking.TryGetValue(b.Id, out var p) ? (p.Count >= 6 ? 2 : 1) : b.Rwy.Split('/').Length >= 2 ? 2 : 1;   // aprons from the map, else the runways
+        string CarrierPlane() { var l = inEra.Where(t => t.StartsWith("F-14") || t is "FA-18C_hornet" or "Su-33").ToList(); return l.Count > 0 ? l[RolePick++ % l.Count] : Plane("CAP"); }
         foreach (var s in new[] { Side.Red, Side.Blue })
         {
-            var mine = bases.Where(b => Own(b, s)).OrderBy(b => Math.Abs(D(b.X, b.Z))).ToList();
+            var mine = bases.Where(b => Own(b, s)).OrderBy(b => Math.Abs(D(b.X, b.Z))).ToList();     // front airfield first
             var back = mine.Where(b => Math.Abs(D(b.X, b.Z)) > 25000).ToList() is { Count: > 0 } far ? far : mine;
+            var full = new Dictionary<int, int>();
+            int Slot(string airfield, string role)
+            {   // the named airfield when it has an apron left, otherwise the nearest own one with room
+                var want = mine.FirstOrDefault(b => b.Name.Equals(airfield, StringComparison.OrdinalIgnoreCase))
+                    ?? (role is "AWACS" or "Tanker" or "Transport" ? back[^1] : back[0]);
+                var ok = full.GetValueOrDefault(want.Id) < Cap(want) ? want : mine.FirstOrDefault(b => full.GetValueOrDefault(b.Id) < Cap(b));
+                if (ok == null) return -1;
+                full[ok.Id] = full.GetValueOrDefault(ok.Id) + 1;
+                return ok.Id;
+            }
             int n = 0;
-            foreach (var a in Air.Where(a => a.S == s))
+            if (d == null)                                        // a generated war keeps the standing outfit with its real names
+                foreach (var a in Air.Where(a => a.S == s))
+                {
+                    var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : Airframe.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
+                    sqns.Add((s, s == Side.Red ? Rc : Bc, a.Type, a.Name, b.Id, a.N, a.Roles));
+                }
+            foreach (var q in (d?.Sqns ?? []).Where(q => q.S == s))
             {
-                var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsFront.Airframe.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
-                sqns.Add((s, s == Side.Red ? Rc : Bc, a.Type, a.Name, b.Id, a.N, a.Roles));
+                var type = q.Type.Length > 0 ? q.Type : q.Carrier ? CarrierPlane() : Plane(q.Roles.Split(',')[0]);
+                if (type.Length == 0) continue;
+                var role = q.Roles.Length > 0 ? q.Roles : Airframe.Perfs[type].Roles;
+                var id = Slot(q.Base, role.Split(',')[0]);
+                if (id < 0) continue;                             // no apron left anywhere: the squadron does not stand
+                sqns.Add((s, s == Side.Red ? Rc : Bc, type, q.Name.Length > 0 ? q.Name : SqnName(s, role.Split(',')[0], full[id]), id, Math.Clamp(q.N, 1, 24), role));
+            }
+            if (d == null) continue;
+            foreach (var r in new[] { "AWACS", "Tanker", "CSAR", "Transport" })   // the orbits and the rescue flight every side needs, at the rear
+            {
+                if (sqns.Any(q => q.S == s && q.Roles.Split(',').Contains(r))) continue;
+                var t = Plane(r);
+                if (t.Length == 0) continue;
+                var id = Slot("", r);
+                if (id < 0) continue;
+                sqns.Add((s, s == Side.Red ? Rc : Bc, t, SqnName(s, r, full[id]), id, r == "AWACS" ? 2 : r == "Tanker" ? 3 : 4, Airframe.Perfs[t].Roles));
+            }
+            string[] fwd = ["CAS", "CAP", "Strike", "CAP", "Strike"];
+            for (int i = 0; i < mine.Count; i++)                   // every own airfield gets a squadron: attack forward, then fighters
+            {
+                if (full.GetValueOrDefault(mine[i].Id) >= Cap(mine[i])) continue;
+                var r = fwd[i % fwd.Length];
+                var t = Plane(r);
+                if (t.Length == 0) continue;
+                full[mine[i].Id] = full.GetValueOrDefault(mine[i].Id) + 1;
+                sqns.Add((s, s == Side.Red ? Rc : Bc, t, SqnName(s, r, full[mine[i].Id]), mine[i].Id, 8 + i % 5, Airframe.Perfs[t].Roles));
             }
         }
         Base Bull(Side s) { var m = bases.Where(b => Own(b, s)).ToList(); double mx = m.Average(b => b.X), mz = m.Average(b => b.Z); return m.MinBy(b => Geo.Dist(b.X, b.Z, mx, mz))!; }
         P Pt(double dd, double l) => At(dd, l);
+        P Place(string name) => th.Towns.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } t ? new P(t.X, t.Z) : new P(0, 0);
+        int BaseOf(Side s, string air) => bases.FirstOrDefault(b => Own(b, s) && b.Name.Equals(air, StringComparison.OrdinalIgnoreCase))?.Id ?? sqns.First(q => q.S == s).Base;
+        string Unit(int k) => new[] { "Tank", "Mechanized", "Motorized", "Artillery", "Air Defense" }[k];
         var (la0, _) = Geo.ToLL(cx, cz);
         var set = (d == null ? Light(th.Map.Id) : d.Light()) with
         {
@@ -348,15 +436,30 @@ static class Auto
             BullBlue = new(Bull(Side.Blue).X, Bull(Side.Blue).Z), BullRed = new(Bull(Side.Red).X, Bull(Side.Red).Z),
             Owner = (lat, lon) => Geo.ToXZ(lat, lon) is var (x, z) ? SideAt(x, z) : Side.None, InWar = InWar,
             BlueBases = [.. bases.Where(b => Own(b, Side.Blue)).Select(b => b.Id)], Neutral = [.. d == null ? [] : bases.Where(b => d.Neutral(b.Name)).Select(b => b.Id)],
-            AirReinf = [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", sqns.First(q => q.S == Side.Blue).Base, 10, "CAP,Sweep,Escort"),
-                        (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", sqns.First(q => q.S == Side.Red).Base, 12, "Strike,Interdiction,OCA,BAI")],
-            Axes = [.. axes], Oob = [.. oob], Objs = [.. objs], Decoys = [.. decoys], Gates = [.. gates], Reinf = [.. reinf], Sea = [.. sea], Sqns = [.. sqns],
-            Support = [(Side.Blue, "Magic", Pt(-120000, lc).X, Pt(-120000, lc).Z, 9000, "AWACS"), (Side.Blue, "Texaco", Pt(-90000, lc - 80000).X, Pt(-90000, lc - 80000).Z, 7000, "Tanker"),
-                       (Side.Blue, "Shell", Pt(-90000, lc + 80000).X, Pt(-90000, lc + 80000).Z, 7600, "Tanker"), (Side.Red, "A-50", Pt(130000, lc).X, Pt(130000, lc).Z, 9000, "AWACS")],
-            Caps = axes.Count >= 2 ? [("Front A", 0, true, Side.None, 0, 0), ("Front B", axes.Count - 1, false, Side.None, 0, 0)]
+            AirReinf = d?.AirReinf.Length > 0
+                ? [.. d!.AirReinf.Select(a => (a.H, a.S, a.S == Side.Red ? Rc : Bc, a.Type, a.Name.Length > 0 ? a.Name : SqnName(a.S, a.Roles.Split(',')[0], 0),
+                        BaseOf(a.S, a.Base), a.N, a.Roles))]
+                : [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", sqns.First(q => q.S == Side.Blue).Base, 10, "CAP,Sweep,Escort"),
+                   (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", sqns.First(q => q.S == Side.Red).Base, 12, "Strike,Interdiction,OCA,BAI")],
+            Axes = [.. axes], Oob = [.. oob], Objs = [.. objs], Decoys = [.. decoys], Gates = [.. gates], Sea = [.. sea], Sqns = [.. sqns],
+            Reinf = d?.Rein.Length > 0 ? [.. d!.Rein.Select(x => (x.H, x.S, Enum.Parse<UK>(x.Kind), x.At.Length > 0 ? x.At : Rear(x.S), x.Tpl, $"{Unit((int)Enum.Parse<UK>(x.Kind))} Bn"))] : [.. reinf],
+            Tels = [.. (d?.Rockets ?? []).Select(x => (x.S, x.At.Length > 0 ? x.At : Rear(x.S), x.N, x.Sys))],
+            Rockets = [.. (d?.Rockets ?? []).Select(x => (x.S, $"{x.Sys} launcher {(x.At.Length > 0 ? x.At : Rear(x.S))}-1", x.PerDay))],
+            Held = [.. d?.Held ?? []], Join = [.. d?.Join ?? []], Cv = d?.Cv ?? (0, 0),
+            Names = d == null ? [] : d.Names.Where(p => p.Key is not ("red" or "blue" or "host")).ToDictionary(p => p.Key, p => p.Value),
+            Cargo = (d?.Cargo ?? []).Length == 0 ? _ => (400.0, 400.0)
+                  : p => d!.Cargo.FirstOrDefault(c => p.Name.Contains(c.At, StringComparison.OrdinalIgnoreCase)) is (var at, var mun, var pol) && at.Length > 0 ? (mun, pol) : (400.0, 400.0),
+            Support = (d?.Support ?? []).Length > 0
+                ? [.. d!.Support.Select((o, i) => { var p = o.At.Length > 0 ? Place(o.At) : Pt(o.S == Side.Red ? 130000 : -120000 - 20000 * i, lc + (i % 2) * 80000); return (o.S, o.Name, p.X, p.Z, o.Alt, o.Task); })]
+                : [(Side.Blue, "Magic", Pt(-120000, lc).X, Pt(-120000, lc).Z, 9000, "AWACS"), (Side.Blue, "Texaco", Pt(-90000, lc - 80000).X, Pt(-90000, lc - 80000).Z, 7000, "Tanker"),
+                   (Side.Blue, "Shell", Pt(-90000, lc + 80000).X, Pt(-90000, lc + 80000).Z, 7600, "Tanker"), (Side.Red, "A-50", Pt(130000, lc).X, Pt(130000, lc).Z, 9000, "AWACS")],
+            Caps = (d?.Caps ?? []).Length > 0
+                ? [.. d!.Caps.Select(c => { var p = c.At.Length > 0 ? Place(c.At) : new P(0, 0); return (c.Name, c.Ax, c.Night, c.S, p.X, p.Z); })]
+                : axes.Count >= 2 ? [("Front A", 0, true, Side.None, 0, 0), ("Front B", axes.Count - 1, false, Side.None, 0, 0)]
                  : axes.Count == 1 ? [("Front", 0, true, Side.None, 0, 0)]
                  : [("Front", -1, true, Side.Blue, Pt(-50000, lc).X, Pt(-50000, lc).Z), ("Front", -1, true, Side.Red, Pt(50000, lc).X, Pt(50000, lc).Z)],
-            RedNames = Callsigns.RedNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = Callsigns.UsNames,
+            RedNames = d?.Names.GetValueOrDefault("red") ?? Callsigns.RedNames, BlueNames = d?.Names.GetValueOrDefault("blue") ?? Callsigns.UsNames,
+            BlueFirst = Callsigns.UsFirst, HostNames = d?.Names.GetValueOrDefault("host") ?? Callsigns.UsNames,
             Temp = Math.Round(Math.Clamp(40 - 0.6 * la0, -10, 32)),
         };
         lock (Sets) Sets[key] = set;

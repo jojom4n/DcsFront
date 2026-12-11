@@ -14,6 +14,29 @@ internal static class DataTest
           "deadlineDays": 30 }
         """;
 
+    // every key the file may name, filled with our own numbers
+    const string Vocab = """
+        { "id": "data-vocab", "name": "Vocabulary War", "map": "Caucasus", "date": "2013-06-01",
+          "story": { "summary": "Everything named.", "opening": "o", "blue": "b", "red": "r" },
+          "coalitions": { "red": ["Russia"], "blue": ["Georgia"] },
+          "airports": { "red": ["Gudauta", "Sukhumi-Babushara"], "blue": ["Kutaisi", "Vaziani", "Tbilisi-Lochini"] },
+          "axes": { "max": 2, "names": ["North", "South"] },
+          "sam": { "red": ["SA-11", "SA-6"], "blue": ["Hawk", "NASAMS"] },
+          "ground": { "red": ["RU-Mech", "RU-Armor"], "blue": ["US-Mech", "US-Armor"] },
+          "squadrons": [ { "side": "Red", "name": "1st Guards", "type": "Su-27", "base": "Gudauta", "n": 9, "roles": ["CAP", "Escort"] },
+                         { "side": "Blue", "name": "Vampire Bats", "type": "F-15C", "base": "Vaziani", "n": 12 },
+                         { "side": "Blue", "name": "Deck Squadron", "carrier": true } ],
+          "reinforcements": [ { "h": 12, "side": "Red", "kind": "Armor", "template": "RU-Armor", "at": "Sochi", "n": 2 } ],
+          "airframeReinf": [ { "h": 20, "side": "Blue", "type": "F-16C_50", "name": "555th FS", "base": "Kutaisi", "n": 12 } ],
+          "names": { "red": ["Ivanov", "Petrov"], "Georgia": ["Gelani", "Beridze"] },
+          "rocket": [ { "side": "Red", "perDay": 3, "system": "Scud", "at": "Sukhumi", "n": 2 } ],
+          "caps": [ { "name": "North", "ax": 0 }, { "name": "Coast", "side": "Blue", "at": "Poti" } ],
+          "support": [ { "side": "Blue", "name": "Magic", "task": "AWACS", "alt": 9000 }, { "side": "Red", "name": "A-50", "task": "AWACS", "at": "Sukhumi" } ],
+          "cargo": [ { "at": "Poti", "mun": 200, "pol": 600 } ],
+          "held": [ { "place": "Zugdidi", "side": "Red" } ],
+          "join": [ { "side": "Blue", "text": "Turkey joins the war." } ] }
+        """;
+
     // One file per rule in test\SelfTest.Data: each must be refused, and the message must name the rule.
     // They are fixtures, not campaigns, so they sit outside campaigns\ and never reach the campaign list.
     static readonly (string Name, string Want)[] Faults =
@@ -30,6 +53,13 @@ internal static class DataTest
         ("bad-side", "objectives.side must be Red or Blue"),
         ("unknown-map", "is not installed"),
         ("same-side", "front line cannot be derived"),
+        ("bad-era", "airframe Su-27 is not in service in 1930"),
+        ("three-squadrons", "is given 3 squadrons, two at most"),
+        ("bad-carrier", "embark on one carrier deck, two at most"),
+        ("bad-place", "not a place in the road network"),
+        ("unknown-airframe", "airframe XB-70 is not in the catalogue"),
+        ("unknown-sam", "SAM system SA-99 is not in the catalogue"),
+        ("bad-role", "is not a task of tasks.txt"),
     ];
 
     /// Why this file will not start: the read error, or the build errors, empty when it is fine.
@@ -82,6 +112,31 @@ internal static class DataTest
             var ne = Decl.Errors(nd, th);
             check(ne.Any(e => e.Contains("Nowhere Field")), $"an unknown airfield is reported by name ({ne.FirstOrDefault()})");
 
+            // every declared key has to reach the opening position
+            Write("data-vocab", Vocab);
+            var vs = Scenario.Get("data-vocab");
+            check(Decl.Errors(Decl.Of("data-vocab")!, th).Count == 0, "the vocabulary campaign is startable");
+            check(vs.Axes.Length <= 2 && vs.Axes[0].Name == "North",
+                $"axes as declared ({vs.Axes.Length}: {string.Join(", ", vs.Axes.Select(a => a.Name))})");
+            check(vs.Objs.Where(o => o.K == OK.Sam).All(o => new[] { "SA-11", "SA-6", "Hawk", "NASAMS" }.Contains(o.Sys)),
+                $"air defence from the declared systems ({vs.Objs.Count(o => o.K == OK.Sam)} sites)");
+            check(vs.Oob.All(u => u.K is not (UK.Mech or UK.Armor) || new[] { "RU-Mech", "RU-Armor", "US-Mech", "US-Armor" }.Contains(u.Tpl)),
+                $"ground units from the declared templates ({vs.Oob.Length} units: {string.Join("/", vs.Oob.Select(u => u.Tpl).Distinct())})");
+            int Id2(string name) => th.Bases.First(b => b.Name == name).Id;
+            var gua = vs.Sqns.Where(q => q.Name == "1st Guards").Select(q => $"{q.N} {q.Roles} at {q.Base}").FirstOrDefault() ?? "none";
+            var dec = vs.Sqns.Where(q => q.Name == "Deck Squadron").Select(q => q.Type).FirstOrDefault() ?? "none";
+            check(vs.Sqns.Any(q => q.Name == "1st Guards" && q.N == 9 && q.Roles == "CAP,Escort" && q.Base == Id2("Gudauta")) && dec.Length > 0 && !Airframe.Helo(dec),
+                $"declared squadrons stand where they are told ({gua}, deck: {dec})");
+            check(vs.AirReinf.Any(a => a.Name == "555th FS" && a.Base == Id2("Kutaisi")) && vs.Reinf.Any(r => r.H == 12 && r.At == "Sochi" && r.Tpl == "RU-Armor"),
+                $"air and ground reinforcements as declared ({vs.AirReinf.Length} squadrons, {vs.Reinf.Length} battalions)");
+            var vw = OrbatBuild.Create(th, 5, "data-vocab");
+            check(vw.Objs.Any(o => o.Kind == OK.Tel && o.Sys == "Scud" && o.Name == vw.S.Rockets[0].From) && vw.S.Rockets[0].PerDay == 3,
+                $"the missile brigade stands and its launchers are found ({vw.Objs.Count(o => o.Kind == OK.Tel)} launchers, {vw.S.Rockets[0].PerDay} salvos a day)");
+            check(vs.Caps.Any(c => c.Name == "Coast" && c.X != 0) && vs.Support.Any(s => s.Name == "A-50" && s.X != 0) && vs.Cargo(new Obj { Name = "Port Poti" }) == (200, 600),
+                $"CAP tracks, orbits and port cargo as declared ({string.Join(",", vs.Caps.Select(c => $"{c.Name}:{c.X}"))}, {string.Join(",", vs.Support.Select(s => $"{s.Name}:{s.X}"))}, cargo {vs.Cargo(new Obj { Name = "Port Poti" })})");
+            check(vs.Held.Any(h => h.At == "Zugdidi" && h.S == Side.Red) && vs.Join.Any(j => j.S == Side.Blue) && vs.Names["Georgia"][0] == "Gelani" && vs.RedNames[0] == "Ivanov",
+                "held places, allies joining and name pools as declared");
+
             var dir = Path.Combine(AppContext.BaseDirectory, "test", "SelfTest.Data");
             foreach (var (name, want) in Faults)
             {
@@ -89,7 +144,7 @@ internal static class DataTest
                 if (why.Contains(want)) check(true, $"fixture {name} refused");
                 else check(false, $"fixture {name} not refused for {want}: {why}");
             }
-            foreach (var n in new[] { "data-test", "nod", "broken" }) File.Delete(Path.Combine(Program.Dir, "campaigns", n + ".json"));
+            foreach (var n in new[] { "data-test", "data-vocab", "nod", "broken" }) File.Delete(Path.Combine(Program.Dir, "campaigns", n + ".json"));
         }
         catch (Exception e) { check(false, $"declaration test threw {e.GetType().Name}: {e.Message}"); }
         finally { if (File.Exists(file)) File.Delete(file); }

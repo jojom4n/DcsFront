@@ -1,0 +1,1 @@
+{ "id": "bad-era", "name": "x", "map": "Caucasus", "date": "1930-01-01", "story": { "summary": "s", "opening": "o", "blue": "b", "red": "r" }, "coalitions": { "red": ["Russia"], "blue": ["Georgia"] }, "airports": { "red": ["Gudauta", "Sukhumi-Babushara"], "blue": ["Kutaisi", "Vaziani"] } , "squadrons": [{ "side": "Red", "type": "Su-27" }] }

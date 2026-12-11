@@ -18,8 +18,28 @@ public sealed class Decl
     public (string Kind, string Target, Side For, int Hours)[] Objectives = [];
     public int DeadlineDays = 21;
 
+    // what else the file may name: the order of battle by name, the tracks to fly, the logistics of the ports.
+    // Where they stand stays ours; only what exists and in what quantity comes from the file.
+    public (Side S, string Name, string Type, string Base, int N, string Roles, bool Carrier)[] Sqns = [];
+    public (int H, Side S, string Kind, string Tpl, string At, int N)[] Rein = [];           // ground reinforcements, hour after the start (H < 0: after Join)
+    public (int H, Side S, string Type, string Name, string Base, int N, string Roles)[] AirReinf = [];
+    public string[] SamRed = [], SamBlue = [];                                              // keys of Scenario.Sams, placed in the listed order
+    public string[] GroundRed = [], GroundBlue = [];                                        // keys of Scenario.Templates for the units on the axes
+    public int AxMax = 3; public string[] AxNames = [];                                     // how many axes and what they are called
+    public (double Lat, double Lon) Cv = (0, 0); public string[] CarrierSqns = [];          // carrier on the open sea, and which squadrons embark
+    public Dictionary<string, string[]> Names = [];                                         // pilot name pools by country (or red / blue / host)
+    public (Side S, int PerDay, string Sys, string At, int N)[] Rockets = [];                // missile or drone brigades and their launchers
+    public (string Name, int Ax, bool Night, Side S, string At)[] Caps = [];                 // CAP tracks: at the front of an axis (Ax ≥ 0) or fixed over At
+    public (Side S, string Name, string At, double Alt, string Task)[] Support = [];         // AWACS / tanker orbits
+    public (string At, double Mun, double Pol)[] Cargo = [];                                 // what a port delivers (munitions, fuel in tons)
+    public (string Place, Side S)[] Held = [];                                              // places already in the other side's hands at the start
+    public (Side S, string Text)[] Join = [];                                               // allies that join during the war
+
     static readonly string[] Kinds = ["capture", "hold", "airbase", "blockade", "airsup", "decapitate"];
-    static readonly string[] Keys = ["id", "name", "map", "date", "story", "coalitions", "airports", "objectives", "deadlineDays"];
+    static readonly string[] Keys = ["id", "name", "map", "date", "story", "coalitions", "airports", "objectives", "deadlineDays",
+        "axes", "sam", "ground", "squadrons", "carrier", "reinforcements", "airframeReinf", "names", "rocket", "caps", "support", "cargo", "held", "join"];
+    /// Roles a squadron may be given: the task vocabulary of tasks.txt plus the two support roles that fly orbits.
+    static readonly string[] Roles = [.. Tasks.All.Keys, "AWACS", "Tanker"];
 
     /// Shipped declarations first, then the modder's own in the data folder; a file that does not read is
     /// reported on the console and left out, so one broken campaign cannot take the list down.
@@ -85,6 +105,105 @@ public sealed class Decl
             }
         d.DeadlineDays = j["deadlineDays"] is { } dd ? dd.GetValue<int>() : 21;
 
+        Side Sd(JsonNode? v, string k) => S(v ?? "", k).ToLowerInvariant() switch { "red" => Side.Red, "blue" => Side.Blue, _ => throw Bad($"key {k} must be Red or Blue") };
+        int Int(JsonNode? v, int def, string k) { if (v == null) return def; try { return v.GetValue<int>(); } catch { throw Bad($"key {k} must be a number"); } }
+        double Num(JsonNode? v, double def, string k) { if (v == null) return def; try { return v.GetValue<double>(); } catch { throw Bad($"key {k} must be a number"); } }
+        bool Flag(JsonNode? v, bool def) => v == null ? def
+            : v.GetValueKind() is JsonValueKind.True or JsonValueKind.False ? v.GetValue<bool>() : Num(v, 0, "flag") != 0;
+        string Text(JsonNode o, string key, string def) => o[key] is { } v ? S(v, key) : def;
+        string RolesOf(string type, JsonNode o, string key, string where)
+        {
+            if (o[key] is not { }) return type.Length > 0 ? Airframe.Perfs[type].Roles : "";
+            var rs = Arr(o[key], where);
+            var bad = rs.Where(x => !Roles.Contains(x)).ToList();
+            if (bad.Count > 0) throw Bad($"{where} {string.Join(", ", bad)} is not a task of tasks.txt (known: {string.Join(", ", Roles)})");
+            return string.Join(",", rs);
+        }
+
+        if (j["axes"] is JsonObject ax) { d.AxMax = Int(ax["max"], 3, "axes.max"); d.AxNames = Arr(ax["names"], "axes.names"); }
+        else if (j["axes"] is JsonArray axl) d.AxNames = Arr(axl, "axes");
+        if (j["sam"] is JsonObject sm) { d.SamRed = Arr(sm["red"], "sam.red"); d.SamBlue = Arr(sm["blue"], "sam.blue"); }
+        else if (j["sam"] is JsonArray ams) d.SamRed = d.SamBlue = Arr(ams, "sam");
+        foreach (var s in d.SamRed.Concat(d.SamBlue))
+            if (!Scenario.Sams.ContainsKey(s)) throw Bad($"SAM system {s} is not in the catalogue");
+        if (j["ground"] is JsonObject gr) { d.GroundRed = Arr(gr["red"], "ground.red"); d.GroundBlue = Arr(gr["blue"], "ground.blue"); }
+        else if (j["ground"] is JsonArray gnd) d.GroundRed = d.GroundBlue = Arr(gnd, "ground");
+
+        if (j["squadrons"] is JsonArray sq)
+            foreach (var o in sq)
+            {
+                if (o is not JsonObject q) throw Bad("squadrons: each squadron is an object");
+                var type = Text(q, "type", "");
+                if (type.Length > 0 && !Airframe.Perfs.ContainsKey(type)) throw Bad($"airframe {type} is not in the catalogue");
+                if (q["base"] is { } bb && S(bb, "squadrons.base").Length == 0) throw Bad("squadrons.base: an airfield name is missing");
+                d.Sqns = [.. d.Sqns, (Sd(q["side"], "squadrons.side"), Text(q, "name", ""), type, Text(q, "base", ""),
+                    Int(q["n"], 10, "squadrons.n"), RolesOf(type, q, "roles", "squadrons.roles"), Flag(q["carrier"], false))];
+            }
+        if (j["carrier"] is JsonObject cv2)
+        {
+            if (cv2["at"] is JsonArray at && at.Count == 2) d.Cv = (at[0]!.GetValue<double>(), at[1]!.GetValue<double>());
+            else if (cv2["at"] is not null) throw Bad("carrier.at must be [lat, lon]");
+            d.CarrierSqns = Arr(cv2["squadrons"], "carrier.squadrons");
+        }
+        if (j["reinforcements"] is JsonArray rf)
+            foreach (var o in rf)
+            {
+                if (o is not JsonObject g) throw Bad("reinforcements: each entry is an object");
+                var kind = Text(g, "kind", "");
+                if (!Enum.TryParse<UK>(kind, true, out var uk)) throw Bad($"reinforcements.kind {kind} is not one of {string.Join(", ", Enum.GetNames<UK>())}");
+                var tpl = Text(g, "template", "");
+                if (!Scenario.Templates.ContainsKey(tpl)) throw Bad($"ground template {tpl} is not in the catalogue");
+                d.Rein = [.. d.Rein, (Int(g["h"], 24, "reinforcements.h"), Sd(g["side"], "reinforcements.side"), uk.ToString(), tpl, Text(g, "at", ""), Int(g["n"], 1, "reinforcements.n"))];
+            }
+        if (j["airframeReinf"] is JsonArray ar)
+            foreach (var o in ar)
+            {
+                if (o is not JsonObject g) throw Bad("airframeReinf: each entry is an object");
+                var type = Text(g, "type", "");
+                if (!Airframe.Perfs.ContainsKey(type)) throw Bad($"airframeReinf airframe {type} is not in the catalogue");
+                d.AirReinf = [.. d.AirReinf, (Int(g["h"], 36, "airframeReinf.h"), Sd(g["side"], "airframeReinf.side"), type, Text(g, "name", ""),
+                    Text(g, "base", ""), Int(g["n"], 10, "airframeReinf.n"), RolesOf(type, g, "roles", "airframeReinf.roles"))];
+            }
+        if (j["names"] is JsonObject nm) foreach (var p in nm.AsObject()) d.Names[p.Key] = Arr(p.Value, "names." + p.Key);
+        else if (j["names"] is not null) throw Bad("key names must be an object of name pools");
+        if (j["rocket"] is JsonArray rk)
+            foreach (var o in rk)
+            {
+                if (o is not JsonObject g) throw Bad("rocket: each entry is an object");
+                var sys = Text(g, "system", "");
+                if (!Scenario.Sams.ContainsKey(sys)) throw Bad($"rocket system {sys} is not in the catalogue");
+                d.Rockets = [.. d.Rockets, (Sd(g["side"], "rocket.side"), Int(g["perDay"], 4, "rocket.perDay"), sys, Text(g, "at", ""), Int(g["n"], 2, "rocket.n"))];
+            }
+        if (j["caps"] is JsonArray cp)
+            foreach (var o in cp)
+            {
+                if (o is not JsonObject g) throw Bad("caps: each track is an object");
+                d.Caps = [.. d.Caps, (Text(g, "name", ""), Int(g["ax"], -1, "caps.ax"), Flag(g["night"], true),
+                    g["side"] is { } sd ? Sd(sd, "caps.side") : Side.None, Text(g, "at", ""))];
+            }
+        else if (j["caps"] is not null) d.Caps = [.. Arr(j["caps"], "caps").Select(n => (n, -1, true, Side.None, ""))];
+        if (j["support"] is JsonArray sp)
+            foreach (var o in sp)
+            {
+                if (o is not JsonObject g) throw Bad("support: each orbit is an object");
+                var task = Text(g, "task", "AWACS");
+                if (task is not ("AWACS" or "Tanker")) throw Bad($"support.task {task} is AWACS or Tanker");
+                d.Support = [.. d.Support, (Sd(g["side"], "support.side"), Text(g, "name", ""), Text(g, "at", ""), Num(g["alt"], 9000, "support.alt"), task)];
+            }
+        if (j["cargo"] is JsonArray cg)
+            foreach (var o in cg)
+            {
+                if (o is not JsonObject g) throw Bad("cargo: each entry is an object");
+                d.Cargo = [.. d.Cargo, (Text(g, "at", ""), Num(g["mun"], 400, "cargo.mun"), Num(g["pol"], 400, "cargo.pol"))];
+            }
+        if (j["held"] is JsonArray hd)
+            foreach (var o in hd)
+                d.Held = [.. d.Held, o is JsonObject g ? (Text(g, "place", ""), Sd(g["side"], "held.side")) : throw Bad("held: each entry is { place, side }")];
+        else if (j["held"] is not null) d.Held = [.. Arr(j["held"], "held").Select(n => (n, Side.Red))];
+        if (j["join"] is JsonArray jn)
+            foreach (var o in jn)
+                d.Join = [.. d.Join, o is JsonObject g ? (Sd(g["side"], "join.side"), Text(g, "text", "")) : throw Bad("join: each entry is { side, text }")];
+
         if (d.Id != id) throw Bad($"id {d.Id} does not match the file name {id}.json");
         if (d.RedC.Length == 0 || d.BlueC.Length == 0) throw Bad("coalitions needs at least one country on each side");
         if (d.RedAir.Length < 2 || d.BlueAir.Length < 2) throw Bad("airports needs at least two airfields on each side");
@@ -97,15 +216,56 @@ public sealed class Decl
     public static List<string> Errors(Decl d, Theater th)
     {
         var r = new List<string>();
-        var known = th.Bases.Where(b => b.Id > 0).Select(b => b.Name).ToList();
+        var known = th.Bases.Where(b => b.Id > 0).ToList();
         foreach (var (side, list) in new[] { ("red", d.RedAir), ("blue", d.BlueAir), ("neutral", d.NeutralAir) })
             foreach (var a in list)
-                if (!known.Any(k => k.Equals(a, StringComparison.OrdinalIgnoreCase)))
-                    r.Add($"airfield {a} ({side}) is not on {th.Map.Name}; the map has {string.Join(", ", known.Take(6))}{(known.Count > 6 ? ", ..." : "")}");
+                if (!known.Any(k => k.Name.Equals(a, StringComparison.OrdinalIgnoreCase)))
+                    r.Add($"airfield {a} ({side}) is not on {th.Map.Name}; the map has {string.Join(", ", known.Take(6).Select(k => k.Name))}{(known.Count > 6 ? ", ..." : "")}");
         foreach (var c in d.RedC.Concat(d.BlueC))
             if (!Mission.Countries.ContainsKey(c)) r.Add($"country {c} is not a DCS country we can spawn");
-        if (r.Count == 0 && Auto.Line(th, d, out _, out _) == null)
+        foreach (var n in d.Names.Keys.Where(k => k is not ("red" or "blue" or "host") && !Mission.Countries.ContainsKey(k)))
+            r.Add($"names: {n} is not a country and not red, blue or host");
+
+        // the era: the date of the campaign decides what the order of battle may field
+        void Age(string kind, string name, string what)
+        {
+            var sp = Era.Of(kind, name);
+            if (d.Date.Year < sp.From || d.Date.Year > sp.To) r.Add($"{what} is not in service in {d.Date.Year} ({name}: {sp.From}-{sp.To})");
+        }
+        foreach (var t in d.Sqns.Select(q => q.Type).Concat(d.AirReinf.Select(a => a.Type)).Where(t => t.Length > 0).Distinct())
+            Age(Airframe.Helo(t) ? "heli" : "plane", t, $"airframe {t}");
+        foreach (var s in d.SamRed.Concat(d.SamBlue).Distinct()) Age("sam", s, $"SAM system {s}");
+        foreach (var tpl in d.GroundRed.Concat(d.GroundBlue).Distinct())
+            foreach (var v in Scenario.Templates[tpl].Distinct()) Age("tech", v, $"ground template {tpl} fields {v}");
+
+        // squadrons: the aprons of an airfield hold two at most, so does a carrier deck
+        foreach (var q in d.Sqns.Where(q => q.Base.Length > 0))
+            if (!known.Any(k => k.Name.Equals(q.Base, StringComparison.OrdinalIgnoreCase))) r.Add($"squadron {q.Name} stands on {q.Base}, which is not an airfield of {th.Map.Name}");
+        foreach (var g in d.Sqns.Where(q => q.Base.Length > 0).GroupBy(q => q.Base, StringComparer.OrdinalIgnoreCase))
+            if (g.Count() > 2) r.Add($"airfield {g.Key} is given {g.Count()} squadrons, two at most");
+        if (d.Sqns.Count(q => q.Carrier) > 2) r.Add($"{d.Sqns.Count(q => q.Carrier)} squadrons embark on one carrier deck, two at most");
+
+        if (r.Count > 0) return r;
+        if (Auto.Line(th, d, out var land, out _) == null)
+        {
             r.Add("front line cannot be derived from the declared airports (no line puts every red airfield on one side and every blue airfield on the other)");
+            return r;
+        }
+        bool Coast(double x, double z) => new[] { (3000.0, 0.0), (-3000.0, 0.0), (0.0, 3000.0), (0.0, -3000.0) }.Any(o => th.Water(x + o.Item1, z + o.Item2));
+        // an objective has to name something the opening position can produce
+        foreach (var g in d.Objectives)
+        {
+            if (g.Kind is "airsup" or "decapitate") continue;
+            var place = g.Kind == "blockade" && g.Target.StartsWith("Port ") ? g.Target[5..] : g.Target;
+            var t = land.FirstOrDefault(x => x.Name == place);
+            if (g.Kind is "capture" or "hold" && t == null)
+                r.Add($"objective {g.Kind} names {place}, which is not a place in the road network of {th.Map.Name}");
+            else if (g.Kind == "airbase" && !known.Any(k => k.Name.Equals(place, StringComparison.OrdinalIgnoreCase)))
+                r.Add($"objective airbase names {place}, which is not an airfield of {th.Map.Name}");
+            else if (g.Kind == "blockade" && (t == null || !Coast(t.X, t.Z)))
+                r.Add($"objective blockade needs a coastal place, {place} is not one");
+        }
+        if (d.Cv.Lat != 0 && Geo.ToXZ(d.Cv.Lat, d.Cv.Lon) is var (cx, cz) && !th.Water(cx, cz)) r.Add($"carrier.at {d.Cv.Lat}, {d.Cv.Lon} is not on the sea");
         return r;
     }
 
