@@ -28,7 +28,7 @@ static class Intel
             if (u.Order == "refit" && u.Next < 0 && Logistics.Depot(w, u, 15000) is { } dp && dp.Stock > 50)
             {
                 double add = Math.Min(0.03, 1 - u.Str);
-                u.Str += add; dp.Stock -= add * 300; Logistics.Fl(u.Side, "- Auffrischen", add * 300);
+                u.Str += add; dp.Stock -= add * 300; Logistics.Fl(u.Side, "- refit", add * 300);
                 if (u.Str > 0.85 && u.Morale > 0.7) { u.Order = "reserve"; u.Role = "reserve"; u.Why = "refitted"; }
             }
             // pocket: as long as there is fuel, breakout to the next own depot; without ammunition and fuel morale collapses, finally capitulation

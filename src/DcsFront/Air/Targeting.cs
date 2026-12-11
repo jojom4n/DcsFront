@@ -90,6 +90,19 @@ static class Targeting
         return v;
     }
     internal static string Class(World w, string task, string kind, int id) => kind == "obj" && w.Objs.FirstOrDefault(o => o.Id == id) is { } o ? o.Kind.ToString() : task;
+    /// Weapon hits the target takes: the strike points of the place (Scenario.Parts, a SAM
+    /// battery its launchers and radars), the strength of a field unit, the size of a convoy.
+    /// Packages.Size divides this by what a pair delivers, so the flight grows with the target.
+    internal static double Demand(World w, string kind, int id) => kind switch
+    {
+        "obj" => w.Objs.FirstOrDefault(o => o.Id == id) is not { } o ? 4
+            : (o.Kind is OK.Sam or OK.Tel) && Scenario.Sams.TryGetValue(o.Sys, out var sm) ? 2 * sm.Parts.Sum(p => p.N)
+            : Scenario.Parts.TryGetValue(o.Kind, out var pl) ? pl.Sum(p => 2 + 4 * p.W) * (0.5 + o.Health)
+            : 4 * (0.5 + o.Health),
+        "unit" => w.Units.FirstOrDefault(u => u.Id == id) is { } u ? 3 + 6 * u.Str : 6,
+        "convoy" => w.Convoys.FirstOrDefault(c => c.Id == id) is not { } c ? 4 : c.Navy ? 2.0 * c.Trucks : Math.Max(3, c.Trucks / 4.0),
+        _ => 4,
+    };
     static readonly Dictionary<string, double> RedW = new() { ["CAS"] = 1.5, ["OCA"] = 0.9, ["Strike"] = 0.8, ["DEAD"] = 1.0, ["BAI"] = 1.0, ["Interdiction"] = 0.8, ["Recon"] = 0.8, ["Antiship"] = 1.6 },
         BlueW = new() { ["CAS"] = 1.6, ["OCA"] = 0.7, ["Strike"] = 0.9, ["DEAD"] = 1.3, ["BAI"] = 1.2, ["Interdiction"] = 1.2, ["Recon"] = 1.0, ["Antiship"] = 1.6 };   // warships: few, but valuable targets
     /// Squadron role for a task: DEAD is flown by strike squadrons, photo recon (pod) as well

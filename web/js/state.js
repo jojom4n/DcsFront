@@ -25,7 +25,7 @@ export const TYP = { MOSCOW: 'Slava cruiser', REZKY: 'Krivak frigate', ALBATROS:
 export const SKILL = ['Average', 'Good', 'High', 'Excellent'];
 export const ATTACK = ['Strike', 'OCA', 'DEAD', 'CAS', 'BAI', 'Interdiction'];
 export const DEFTASK = { Sam: 'DEAD', Bridge: 'Interdiction', Airbase: 'OCA' };
-export const WINS = { lage: ['Situation', '1', 'Sitrep'], ato: ['ATO', '2', 'ATO'], flug: ['Flight', '3', 'Flight'], log: ['Logistics', '4', 'Log'], sqn: ['Squadrons', '5', 'Squadron'], ev: ['Reports', '6', 'Reports'], deb: ['Debriefing', '7', 'Debrief'], pilot: ['Pilot', '8', 'Pilot'] };
+export const WINS = { sit: ['Situation', '1', 'Sitrep'], ato: ['ATO', '2', 'ATO'], frag: ['Frag order', '3', 'Frag'], log: ['Logistics', '4', 'Log'], sqn: ['Squadrons', '5', 'Squadron'], ev: ['Reports', '6', 'Reports'], deb: ['Debriefing', '7', 'Debrief'], pilot: ['Pilot', '8', 'Pilot'] };
 export const UP = ['airborne', 'on task', 'RTB', 'aborted'];
 export const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -131,7 +131,7 @@ export function index() {
   W.sq = new Map(W.Sqns.map(q => [q.Id, q]));
   W.pk = new Map(W.Pkgs.map(p => [p.Id, p]));
   W.mine = W.Flights.filter(f => f.Player && own(f) && (!W.You || f.Owner === W.You));                       // multiplayer: all flights of the next mission
-  W.pf = W.mine.find(f => f.Id === st.cur && !/gelandet|verloren|gestrichen/.test(f.Status)) || W.mine.find(f => !/gelandet|verloren|gestrichen/.test(f.Status)) || W.mine[0] || null;
+  W.pf = W.mine.find(f => f.Id === st.cur && !/landed|lost|cancelled/.test(f.Status)) || W.mine.find(f => !/landed|lost|cancelled/.test(f.Status)) || W.mine[0] || null;
   W.Plan = W.pf && W.Plans[W.pf.Id];
 }
 

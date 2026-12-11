@@ -27,7 +27,7 @@ static class MissionBrief
             b.Add(FrontGeo.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
         b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "supply" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
         b.Add("");
-        b.Add("TASKING");
+        b.Add("FRAG ORDER");
         foreach (var m in x.Mine) { b.Add((x.Mine.Count > 1 ? m.Callsign + ": " : "") + (w.Pkgs.FirstOrDefault(p => p.Id == m.Pkg)?.Name ?? m.Task)); b.Add(m.Why); }
 
         var wx = w.Wx;
@@ -36,29 +36,42 @@ static class MissionBrief
         var tankers = x.Ai.Where(o => o.Side == f.Side && o.Task == "Tanker").Select(o => $"{o.Callsign} {o.Freq:0.0} TACAN {o.Tacan}X").Distinct();
         var c = new List<string>
         {
+            "MISSION",
             $"{f.Callsign} – {f.Task} – {f.Alive}× {f.Type}",
             $"Package: {pkg?.Name ?? "-"}",
+            "",
+            "TARGET",
             $"Target:  {(pkg?.Name.Split(' ', 5).Last() ?? "-")}",
+            "",
+            "TAKEOFF / TOT / LAND",
             $"Takeoff {f.Takeoff:HH:mm} ({start}) {home.Name}   TOT {f.Tot:HH:mm}   Land {f.Land:HH:mm}",
+            "",
+            "ORDNANCE",
             $"Load:    {(f.Load == "" ? "-" : f.Load)}",
             $"Chaff / flares / gun: {MissionAir.Ammo(w, f)}{(MissionComms.TacanOf(w, f) is { Length: > 0 } tcn ? "   TACAN " + tcn : "")}",
+            "",
+            "SUPPORT",
             $"AWACS: {(awacs.Any() ? string.Join(", ", awacs) : "none scheduled")}",
             $"Tanker: {(tankers.Any() ? string.Join(", ", tankers) : "none scheduled")}",
             "",
-            "RADIO  Ch  Freq    Name (radio 2 only where different)",
+            "COMMS  Ch  Freq    Name (radio 2 only where different)",
         };
         if (MissionComms.JtacOf(w, f) is { } jt)
-            c.Insert(8, $"JTAC:   {jt.Cs} {MissionComms.JtacF:0.0} AM, laser {MissionComms.Laser}, {Geo.Mgrs(jt.Pos.X, jt.Pos.Z)}" + (f.Side == Side.Blue ? $" · FAC(A) {jt.Faca} (MQ-9) over the target" : ""));
+            c.Insert(c.Count - 2, $"JTAC:   {jt.Cs} {MissionComms.JtacF:0.0} AM, laser {MissionComms.Laser}, {Geo.Mgrs(jt.Pos.X, jt.Pos.Z)}" + (f.Side == Side.Blue ? $" · FAC(A) {jt.Faca} (MQ-9) over the target" : ""));
         var c1 = MissionComms.Comm(w, f, 1); var c2 = MissionComms.Comm(w, f, 2);
         for (int i = 0; i < 20; i += 2)
             c.Add(string.Join("  ", new[] { i, i + 1 }.Select(k => $"{k + 1,2} {c1[k].F,7:0.000} {c1[k].N,-14}{(c2[k] != c1[k] ? $"| {c2[k].F:0.000} {c2[k].N} " : "")}")));
         c.Add("");
         c.Add("Data card, lineup card and target sheet: next kneeboard pages.");
         c.Add("");
+        c.Add("THREATS");
         c.Add(threats.Count > 0 ? "⚠ Known air defenses near route: " + string.Join(", ", threats) : "No known air defenses near route.");
-        c.Add($"Weather: wind {wx.WindDir:000}°/{wx.Wind / Geo.Kt:0} kt, clouds {wx.Cloud:P0} base {wx.Base / Geo.Ft:0} ft{(wx.Rain ? ", rain" : "")}, visibility {wx.Vis / 1000:0} km");
-        c.Add($"        QNH {wx.Qnh * 1.33322:0} hPa / {wx.Qnh / 25.4:0.00} inHg, {wx.Temp:0} °C");
         c.Add("");
+        c.Add("WEATHER");
+        c.Add($"Wind {wx.WindDir:000}°/{wx.Wind / Geo.Kt:0} kt, clouds {wx.Cloud:P0} base {wx.Base / Geo.Ft:0} ft{(wx.Rain ? ", rain" : "")}, visibility {wx.Vis / 1000:0} km");
+        c.Add($"QNH {wx.Qnh * 1.33322:0} hPa / {wx.Qnh / 25.4:0.00} inHg, {wx.Temp:0} °C");
+        c.Add("");
+        c.Add("REPORTING");
         c.Add("Results are reported back to the campaign automatically.");
 
         // navigation card (BMS): control points with course, distance, height, groundspeed, time, coordinates

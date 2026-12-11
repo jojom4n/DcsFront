@@ -10,6 +10,18 @@ static class Stations
 {
     public static string TargetName(World w, string kind, int id) => kind switch { "obj" or "lift" => Intel.ObjName(w, id), "unit" => w.Units.FirstOrDefault(u => u.Id == id)?.Name ?? "Unit", "node" or "drop" => w.Nodes[id].Name, "convoy" => w.Convoys.FirstOrDefault(c => c.Id == id) is { Navy: true } c ? c.Name : "Convoy", _ => "" };
     internal static HashSet<(string, int)> Targeted(World w, Side s) => w.Pkgs.Where(p => p.Side == s && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })).Select(p => (p.TargetKind, p.Target)).ToHashSet();
+    /// De-duplication band (BMS): a live own package with the same task that already flies within
+    /// similarNm of this position at about the same time (tasks.txt). Returns it, otherwise null.
+    internal static Pkg? Similar(World w, Side s, P pos, string task, DateTime tot)
+    {
+        if (!Tasks.All.TryGetValue(task, out var r) || r.SimilarNm <= 0) return null;
+        foreach (var p in w.Pkgs.Where(p => p.Side == s && p.Task == task && !p.TargetKind.StartsWith("station:")
+                                            && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
+            if (Math.Abs((p.Tot - tot).TotalMinutes) <= r.SimilarMin
+                && w.Flights.Where(f => f.Pkg == p.Id && !f.Done).Any(f => f.Route.Any(wp => Geo.Dist(wp.X, wp.Z, pos.X, pos.Z) <= r.SimilarNm * 1852)))
+                return p;
+        return null;
+    }
     internal static DateTime OrbitEnd(Flight f) => f.Route.LastOrDefault(r => r.Kind == "orbit2")?.T ?? f.Tot;
     /// CAP: over own front position on an axis (30 km back) or fixed (start layout); Night = held at night too. Never inside the screen of known SAMs.
     internal static IEnumerable<Station> CapStations(World w, Side s) => RawCaps(w, s).Select(st => st with { Pos = Clear(w, s, st.Pos, st.Alt) });

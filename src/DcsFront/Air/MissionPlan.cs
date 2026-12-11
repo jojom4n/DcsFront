@@ -12,7 +12,7 @@ class MissionPlan
         {
             Commander(w, s);
             foreach (var st in Stations.SupportStations(w, s)) Cover(w, s, st, st.Task == "AWACS" ? 300 : 240, st.Task == "AWACS" ? (4, 24) : (6, 22));
-            foreach (var st in Stations.CapStations(w, s)) Cover(w, s, st, 90, w.Daylight || st.Night ? (0, 24) : (-1, -1));
+            foreach (var st in Stations.CapStations(w, s)) Cover(w, s, st, Tasks.All["CAP"].Hold, w.Daylight || st.Night ? (0, 24) : (-1, -1));
             Offensive(w, s);
             Airlift(w, s);
             Assault(w, s);
@@ -53,11 +53,16 @@ class MissionPlan
         if (start < w.Time.AddMinutes(40)) start = w.Time.AddMinutes(40);
         if (start > w.Time.AddHours(3)) return;
         if (start.Hour < hours.From || start.Hour >= hours.To) return;
-        var q = w.Sqns.Where(q => q.Side == s && q.Roles.Contains(st.Task) && Stations.Usable(w, q, st.Task == "CAP" ? 2 : 1))
+        int sz = Tasks.All.TryGetValue(st.Task, out var tr) ? tr.Min : 1;      // CAP a pair, support flights single
+        var q = w.Sqns.Where(q => q.Side == s && q.Roles.Contains(st.Task) && Stations.Usable(w, q, sz))
             .OrderBy(q => Geo.Dist(Stations.BaseOf(w, q).X, Stations.BaseOf(w, q).Z, st.Pos.X, st.Pos.Z)).FirstOrDefault(q => Geo.Dist(Stations.BaseOf(w, q).X, Stations.BaseOf(w, q).Z, st.Pos.X, st.Pos.Z) < Airframe.PerfOf(q.Type).Radius * 1000);
         if (q == null) return;
+        // A package is one launch onto the station: 1..n flights in one window. Every rotation of the track
+        // opens its own package - start is the previous OrbitEnd, so the windows [Tot, OrbitEnd] on one
+        // station never overlap and the track is never covered twice at the same time.
         var p = Packages.NewPkg(w, s, st.Task, key, -1, st.Name, st.Task == "CAP" ? $"{st.Name}: protect the airspace over the front" : $"{st.Name}: continuous support");
-        var f = FlightOps.NewFlight(w, p, q, st.Task, st.Task == "CAP" ? 2 : 1, st.Pos, start, st.Alt, minutes);
+        p.Tot = start;
+        var f = FlightOps.NewFlight(w, p, q, st.Task, sz, st.Pos, start, st.Alt, minutes);
         f.TargetKind = key;
     }
 
@@ -65,18 +70,21 @@ class MissionPlan
     static void Offensive(World w, Side s)
     {
         int busy = w.Pkgs.Count(p => p.Side == s && Loadout.Attack.Contains(p.Task) && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false } f && f.Status != "cancelled"));
-        int max = w.Daylight ? 6 : 2;
+        int sd = Tasks.All["Strike"].MaxSide; int max = w.Daylight ? sd : (int)Math.Ceiling(sd / 3.0);   // tasks.txt: strike packages per side, day / night
         if (busy >= max) return;
         if (w.Wx.Cloud > 0.85 && w.Wx.Base < 900 || w.Wx.Vis < 5000) { w.CmdOf(s).Why += " · Weather: no new strikes"; return; }
         var targeted = Stations.Targeted(w, s);
         // Balanced target mix like in the BMS ATO: every strike already running on the same target class halves, thirds ... the value of the next
         var act = w.Pkgs.Where(p => p.Side == s && Loadout.Attack.Contains(p.Task) && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })).GroupBy(p => Targeting.Class(w, p.Task, p.TargetKind, p.Target)).ToDictionary(g => g.Key, g => g.Count());
-        var ranked = Targeting.Targets(w, s).Where(x => !targeted.Contains((x.Kind, x.Id))).Select(x => x with { Score = x.Score * Targeting.Weight(w, s, x.Task, x.Pos) * (0.85 + 0.3 * w.Rnd()) }).Where(x => x.Score > 0).ToList();
+        var ranked = Targeting.Targets(w, s).Where(x => !targeted.Contains((x.Kind, x.Id)) && Stations.Similar(w, s, x.Pos, x.Task, w.Time.AddMinutes(45)) == null).Select(x => x with { Score = x.Score * Targeting.Weight(w, s, x.Task, x.Pos) * (0.85 + 0.3 * w.Rnd()) }).Where(x => x.Score > 0).ToList();
         for (int made = 0; made < 2 && busy + made < max && ranked.Count > 0;)
         {
             var x = ranked.MaxBy(x => x.Score / (1 + act.GetValueOrDefault(Targeting.Class(w, x.Task, x.Kind, x.Id))))!;
             ranked.Remove(x);
+            if (targeted.Contains((x.Kind, x.Id))) continue;   // the same place can be proposed twice (CAS for the town and for the fight there)
+            if (Stations.Similar(w, s, x.Pos, x.Task, w.Time.AddMinutes(45)) != null) continue;   // a package built earlier in this same round already covers it
             if (Packages.Package(w, s, x.Task, x.Kind, x.Id, x.Pos, x.Why) == null) continue;
+            targeted.Add((x.Kind, x.Id));
             made++; act[Targeting.Class(w, x.Task, x.Kind, x.Id)] = act.GetValueOrDefault(Targeting.Class(w, x.Task, x.Kind, x.Id)) + 1;
         }
     }
