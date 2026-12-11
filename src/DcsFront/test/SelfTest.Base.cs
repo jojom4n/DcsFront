@@ -12,6 +12,12 @@ static class BaseTest
     /// The full run: one 72 h war plus the mission file. Ends with MizTest, which writes and reads the .miz.
     internal static void Run(Theater th, Action<bool, string> check)
     {
+        Era.Unknown.Clear();                                       // the era table has to date everything the order of battle can field
+        foreach (var af in Airframe.Perfs.Keys) Era.Of(Airframe.Helo(af) ? "heli" : "plane", af);
+        foreach (var p in Scenario.Templates.Values) foreach (var n in p) Era.Of("tech", n);
+        foreach (var s in Scenario.Sams.Keys.Concat(Scenario.Specs.Keys)) Era.Of("sam", s);
+        foreach (var cv in Scenario.Carriers.Keys) Era.Of("ship", cv);
+        check(Era.Unknown.Count == 0, $"era table covers the catalogue ({Era.Count} rows, {Era.Unknown.Count} untabled{(Era.Unknown.Count > 0 ? ": " + string.Join(", ", Era.Unknown.Take(6)) : "")})");
         check(th.Payloads.GetValueOrDefault("F-14B")?.Count > 0, $"Loadouts F-14B: {th.Payloads.GetValueOrDefault("F-14B")?.Count ?? 0}");
         var hp = th.Payloads["FA-18C_hornet"];
         int same = hp.Count(p => Loadout.A2aCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Loadout.A2aCount(p.Name) && Loadout.ArmCount(Theater.LoadName(p.Pylons.Select(y => y.Clsid))) == Loadout.ArmCount(p.Name));

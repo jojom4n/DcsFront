@@ -21,6 +21,7 @@
     <EmbeddedResource Include="weapons.txt" LogicalName="weapons.txt" />
     <EmbeddedResource Include="pylons.txt" LogicalName="pylons.txt" />
     <EmbeddedResource Include="tasks.txt" LogicalName="tasks.txt" />
+    <EmbeddedResource Include="era.txt" LogicalName="era.txt" />
   </ItemGroup>
 
 </Project>
