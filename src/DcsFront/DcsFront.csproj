@@ -18,6 +18,7 @@
   <ItemGroup>
     <None Include="..\..\web\**" Link="web\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\mod\**" Link="mod\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\campaigns\**" Link="campaigns\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="weapons.txt" LogicalName="weapons.txt" />
     <EmbeddedResource Include="pylons.txt" LogicalName="pylons.txt" />
     <EmbeddedResource Include="tasks.txt" LogicalName="tasks.txt" />

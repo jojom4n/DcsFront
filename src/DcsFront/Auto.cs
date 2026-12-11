@@ -173,39 +173,47 @@ static class Auto
     /// Complete opening position for "auto-map" (loads the map), otherwise null
     public static Setup? Get(string id) => id.StartsWith("auto-") ? For(Theater.Get(id[5..])) : null;
 
-    /// Generate the opening position for a loaded map (once per map, always the same: only hangs on places from the installation, towns and heights)
-    public static Setup For(Theater th)
+    /// The front line the map allows: a straight line through the airfields, Red on the north/east side, placed so that it
+    /// cuts as many towns as possible. With a declaration only the lines that put every declared airfield on its declared
+    /// side are admissible; null when there is none. Hands back the towns and airfields the scan used (For places the war from them).
+    public static (double Cx, double Cz, double Ux, double Uz, double Split)? Line(Theater th, Decl? d, out List<Town> land, out List<Base> bases)
     {
-        lock (Sets) if (Sets.TryGetValue(th.Map.Id, out var have)) return have;
         Geo.Use(th.Map);
-        var defs = th.Map.Bases.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(';')).Select(f => (X: N(f[2]), Z: N(f[3]))).ToList();
+        bases = [.. th.Bases.Where(b => b.Id > 0)];
         var unique = th.Towns.GroupBy(t => t.Name).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();   // duplicate town names are no good as a place
-        var land = th.Towns.Where(t => unique.Contains(t.Name) && !th.Water(t.X, t.Z) && !th.Clipped(t.X, t.Z)).ToList();
-        if (defs.Count < 2 || land.Count < 10) throw new ArgumentException($"{th.Map.Name}: not enough airfields or towns for a generated war");
-
-        // front: straight line between the places (each side 35-65 % of it), direction and position so that it cuts as many places on land as possible
-        // (islands like Cyprus or a sea in between would otherwise pull it into the water). Red in the north (respectively east).
-        double cx = defs.Average(p => p.X), cz = defs.Average(p => p.Z);
+        land = th.Towns.Where(t => unique.Contains(t.Name) && !th.Water(t.X, t.Z) && !th.Clipped(t.X, t.Z)).ToList();
+        if (bases.Count < 2 || land.Count < 10) throw new ArgumentException($"{th.Map.Name}: not enough airfields or towns for a generated war");
+        double cx = bases.Average(p => p.X), cz = bases.Average(p => p.Z);
         var (score, ux, uz, split) = (-1, 1.0, 0.0, 0.0);
         for (int a = 0; a < 180; a += 15)
         {
             double ax = Math.Cos(a * Math.PI / 180), az = Math.Sin(a * Math.PI / 180);
-            var ts = defs.Select(p => (p.X - cx) * ax + (p.Z - cz) * az).Order().ToList();
-            double lm = defs.Average(p => -(p.X - cx) * az + (p.Z - cz) * ax);
+            var ts = bases.Select(p => (p.X - cx) * ax + (p.Z - cz) * az).Order().ToList();
             foreach (var q in new[] { 0.35, 0.42, 0.5, 0.58, 0.65 })
             {
                 int k = (int)Math.Round(q * (ts.Count - 1));
-                double sp = (ts[k] + ts[Math.Min(k + 1, ts.Count - 1)]) / 2;
-                int s = land.Count(t => Math.Abs((t.X - cx) * ax + (t.Z - cz) * az - sp) < 15000 && Math.Abs(-(t.X - cx) * az + (t.Z - cz) * ax - lm) < 220000);
-                if (s > score) (score, ux, uz, split) = (s, ax, az, sp);
+                double sp = (ts[k] + ts[Math.Min(k + 1, ts.Count - 1)]) / 2, fx = ax, fz = az;
+                if (fx < -0.3 || Math.Abs(fx) <= 0.3 && fz < 0) (fx, fz, sp) = (-fx, -fz, -sp);   // Red on the north/east side, decided per candidate
+                if (d != null && !bases.All(b => d.Red(b.Name) ? (b.X - cx) * fx + (b.Z - cz) * fz - sp > 0 : d.Blue(b.Name) ? (b.X - cx) * fx + (b.Z - cz) * fz - sp < 0 : true)) continue;
+                double lm = bases.Average(p => -(p.X - cx) * fx + (p.Z - cz) * fz);
+                int s = land.Count(t => Math.Abs((t.X - cx) * fx + (t.Z - cz) * fz - sp) < 15000 && Math.Abs(-(t.X - cx) * fz + (t.Z - cz) * fx - lm) < 220000);
+                if (s > score) (score, ux, uz, split) = (s, fx, fz, sp);
             }
         }
-        if (ux < -0.3 || Math.Abs(ux) <= 0.3 && uz < 0) (ux, uz, split) = (-ux, -uz, -split);
+        return score < 0 ? null : (cx, cz, ux, uz, split);
+    }
+    /// Generate the opening position for a loaded map (once per map, always the same: only hangs on places from the installation, towns and heights)
+    public static Setup For(Theater th, Decl? d = null)
+    {
+        var key = d == null ? th.Map.Id : th.Map.Id + "/" + d.Id;
+        lock (Sets) if (Sets.TryGetValue(key, out var have)) return have;
+        if (Line(th, d, out var land, out var defs) is not var (cx, cz, ux, uz, split))
+            throw new ArgumentException(d == null ? $"{th.Map.Name}: no front line through the airfields of this map" : $"campaign {d.Id}: no front line puts the declared airfields on their declared sides");
         double T(double x, double z) => (x - cx) * ux + (z - cz) * uz;     // depth: + Red, - Blue
         double L(double x, double z) => -(x - cx) * uz + (z - cz) * ux;    // across the front
         double D(double x, double z) => T(x, z) - split;
         Side SideAt(double x, double z) => D(x, z) > 0 ? Side.Red : Side.Blue;
-        P At(double d, double l) => new(cx + ux * (split + d) - uz * l, cz + uz * (split + d) + ux * l);
+        P At(double dep, double l) => new(cx + ux * (split + dep) - uz * l, cz + uz * (split + dep) + ux * l);
         var band = land.Where(t => Math.Abs(D(t.X, t.Z)) < 140000).Select(t => L(t.X, t.Z)).Order().ToList();
         double lc = defs.Average(p => L(p.X, p.Z));
         double l0 = Math.Max(band.Count > 0 ? band[band.Count / 20] : lc - 100000, lc - 220000), l1 = Math.Min(band.Count > 0 ? band[band.Count * 19 / 20] : lc + 100000, lc + 220000);
@@ -220,8 +228,8 @@ static class Auto
         {
             var seen = new HashSet<string>();
             var keys = new List<Town>();
-            for (double d = 90000; d >= -90000; d -= 20000)
-                if (Near(At(d, la), 18000, seen) is { } t) { keys.Add(t); seen.Add(t.Name); }
+            for (double dep = 90000; dep >= -90000; dep -= 20000)
+                if (Near(At(dep, la), 18000, seen) is { } t) { keys.Add(t); seen.Add(t.Name); }
             keys = [.. keys.OrderByDescending(k => D(k.X, k.Z))];
             if (keys.Count(k => SideAt(k.X, k.Z) == Side.Red) >= 2 && keys.Count(k => SideAt(k.X, k.Z) == Side.Blue) >= 2) cands.Add((la, keys));
         }
@@ -314,30 +322,32 @@ static class Auto
             if (cand.Count > 0) { var p = cand.MaxBy(q => Math.Abs(D(q.X, q.Z))); sea.Add((s, Math.Round(p.X), Math.Round(p.Z), "")); }
         }
 
-        // places: side by position; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
+        // places: side by position or by the declaration; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
         var bases = th.Bases.Where(b => b.Id > 0).ToList();
+        bool Own(Base b, Side s) => (d == null ? SideAt(b.X, b.Z) : d.Red(b.Name) ? Side.Red : d.Blue(b.Name) ? Side.Blue : Side.None) == s;   // a declaration names its airfields; unlisted and neutral ones stay out of the war
+        string Rc = d?.RedC.FirstOrDefault() ?? "Russia", Bc = d?.BlueC.FirstOrDefault() ?? "USA";
         var sqns = new List<(Side S, string Country, string Type, string Name, int Base, int N, string Roles)>();
         foreach (var s in new[] { Side.Red, Side.Blue })
         {
-            var mine = bases.Where(b => SideAt(b.X, b.Z) == s).OrderBy(b => Math.Abs(D(b.X, b.Z))).ToList();
+            var mine = bases.Where(b => Own(b, s)).OrderBy(b => Math.Abs(D(b.X, b.Z))).ToList();
             var back = mine.Where(b => Math.Abs(D(b.X, b.Z)) > 25000).ToList() is { Count: > 0 } far ? far : mine;
             int n = 0;
             foreach (var a in Air.Where(a => a.S == s))
             {
                 var b = a.Roles is "AWACS" or "Tanker" or "Transport" ? back[^1] : global::DcsFront.Airframe.Helo(a.Type) || a.Roles.StartsWith("CAS") ? back[0] : back[n++ % back.Count];
-                sqns.Add((s, s == Side.Red ? "Russia" : "USA", a.Type, a.Name, b.Id, a.N, a.Roles));
+                sqns.Add((s, s == Side.Red ? Rc : Bc, a.Type, a.Name, b.Id, a.N, a.Roles));
             }
         }
-        Base Bull(Side s) { var m = bases.Where(b => SideAt(b.X, b.Z) == s).ToList(); double mx = m.Average(b => b.X), mz = m.Average(b => b.Z); return m.MinBy(b => Geo.Dist(b.X, b.Z, mx, mz))!; }
-        P Pt(double d, double l) => At(d, l);
+        Base Bull(Side s) { var m = bases.Where(b => Own(b, s)).ToList(); double mx = m.Average(b => b.X), mz = m.Average(b => b.Z); return m.MinBy(b => Geo.Dist(b.X, b.Z, mx, mz))!; }
+        P Pt(double dd, double l) => At(dd, l);
         var (la0, _) = Geo.ToLL(cx, cz);
-        var set = Light(th.Map.Id) with
+        var set = (d == null ? Light(th.Map.Id) : d.Light()) with
         {
-            Start = $"War on {th.Map.Name}: Russian forces attack across the front. NATO defends.",
-            RedC = "Russia", BlueC = "USA", BlueSite = "USA", RedIds = [0], BlueIds = [2],
+            Start = d?.Opening ?? $"War on {th.Map.Name}: Russian forces attack across the front. NATO defends.",
+            RedC = Rc, BlueC = Bc, BlueSite = Bc, RedIds = d == null ? [0] : [.. d.RedC.Select(c => Mission.Countries[c])], BlueIds = d == null ? [2] : [.. d.BlueC.Select(c => Mission.Countries[c])],
             BullBlue = new(Bull(Side.Blue).X, Bull(Side.Blue).Z), BullRed = new(Bull(Side.Red).X, Bull(Side.Red).Z),
             Owner = (lat, lon) => Geo.ToXZ(lat, lon) is var (x, z) ? SideAt(x, z) : Side.None, InWar = InWar,
-            BlueBases = [.. bases.Where(b => SideAt(b.X, b.Z) == Side.Blue).Select(b => b.Id)],
+            BlueBases = [.. bases.Where(b => Own(b, Side.Blue)).Select(b => b.Id)], Neutral = [.. d == null ? [] : bases.Where(b => d.Neutral(b.Name)).Select(b => b.Id)],
             AirReinf = [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", sqns.First(q => q.S == Side.Blue).Base, 10, "CAP,Sweep,Escort"),
                         (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", sqns.First(q => q.S == Side.Red).Base, 12, "Strike,Interdiction,OCA,BAI")],
             Axes = [.. axes], Oob = [.. oob], Objs = [.. objs], Decoys = [.. decoys], Gates = [.. gates], Reinf = [.. reinf], Sea = [.. sea], Sqns = [.. sqns],
@@ -349,7 +359,7 @@ static class Auto
             RedNames = Callsigns.RedNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = Callsigns.UsNames,
             Temp = Math.Round(Math.Clamp(40 - 0.6 * la0, -10, 32)),
         };
-        lock (Sets) Sets[th.Map.Id] = set;
+        lock (Sets) Sets[key] = set;
         return set;
     }
 }

@@ -68,7 +68,8 @@ static class OrbatBuild
     {
         var set = custom ?? Scenario.Get(id);
         Geo.Use(th.Map);
-        var w = new World { Th = th, S = set, Scen = set.Id, Map = set.Map, Name = set.Name, Seed = seed, RngState = unchecked(0x2545F4914F6CDD1DL ^ (seed * (long)0x9E3779B97F4A7C15UL)) };
+        var w = new World { Th = th, S = set, Scen = set.Id, Map = set.Map, Name = set.Name, Seed = seed, DeadlineDays = set.DeadlineDays,
+            Goals = [.. set.Objectives.Select(o => new Goal { Kind = o.Kind, Target = o.Target, For = o.For, Hours = o.Hours })], RngState = unchecked(0x2545F4914F6CDD1DL ^ (seed * (long)0x9E3779B97F4A7C15UL)) };
         if (at is { } t) w.Time = w.Start = w.Start.Date + t;                // time of the start of the war from the start dialog
         BuildGraph(w);
         BuildAxes(w);

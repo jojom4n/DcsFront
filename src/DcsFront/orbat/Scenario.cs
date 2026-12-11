@@ -4,6 +4,9 @@ namespace DcsFront;
 public sealed record Setup
 {
     public string Id = "", Map = "Caucasus", Name = "", Text = "", BlueText = "", RedText = "", Start = "";
+    public DateTime Date = new(2000, 1, 1);                         // year the war starts in (from a declaration); the era table dates the assets with it
+    public (string Kind, string Target, Side For, int Hours)[] Objectives = [];   // what the campaign is about; empty = only the old end-of-war rules
+    public int DeadlineDays = 21;                                   // a "hold" objective is only met after this many days
     public string RedC = "Russia", BlueC = "Georgia", BlueSite = "USA";      // DCS countries: Red; Blue for buildings/wrecks; Blue for air defense/transports
     public int[] RedIds = [], BlueIds = [];                                  // coalitions (DCS country ids)
     public P BullRed, BullBlue;
@@ -41,9 +44,18 @@ public sealed record Setup
 static class Scenario
 {
     static List<Setup> Hand => [Caucasus, CaucasusCounter, CaucasusOffensive, Gulf.Landing, Gulf.Dubai, Gulf.Tanker, .. Syria.Sets];
-    /// To choose from: hand-made orders of battle + one generated per further installed map without one of its own
-    public static List<Setup> All => Hand is var h ? [.. h, .. Auto.List().Where(a => h.All(x => x.Map != a.Map))] : [];
-    public static Setup Get(string id) => Auto.Get(id) ?? Hand.FirstOrDefault(x => x.Id == id) ?? Caucasus;
+    /// To choose from: declarations (shipped and the modder's own), hand-made orders of battle, and one generated
+    /// per further installed map that has neither.
+    public static List<Setup> All
+    {
+        get
+        {
+            var dec = Decl.All().Select(d => d.Light()).ToList();
+            List<Setup> h = [.. dec, .. Hand];
+            return [.. h, .. Auto.List().Where(a => h.All(x => x.Map != a.Map))];
+        }
+    }
+    public static Setup Get(string id) => Decl.Of(id) is { } dd ? Auto.For(Theater.Get(dd.Map), dd) : Auto.Get(id) ?? Hand.FirstOrDefault(x => x.Id == id) ?? Caucasus;
 
     // ---------- Gebiete (Lon, Lat) ----------
     static readonly (double Lon, double Lat)[] RuBorder = [(40.00, 43.38), (40.25, 43.58), (40.70, 43.57), (41.05, 43.52), (41.40, 43.39), (41.85, 43.23), (42.30, 43.17), (42.60, 43.20), (43.10, 42.98), (43.55, 42.83), (43.90, 42.67), (44.30, 42.72), (44.63, 42.73), (45.10, 42.62), (45.65, 42.28), (46.20, 41.90)];

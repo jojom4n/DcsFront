@@ -65,7 +65,7 @@ static partial class Web
                 var set = Scenario.Get((string?)j["Setup"] ?? "caucasus");
                 if (!Theater.Installed(set.Map)) throw new ArgumentException($"Map {set.Map} is not installed in DCS");
                 var th = Theater.Get(set.Map);
-                if (j["Sqns"] is JsonArray qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog
+                if (j["Sqns"] is JsonArray { Count: > 0 } qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog; a declaration brings its own until the dialog can edit them
                 TimeSpan? at = TimeSpan.TryParse((string?)j["Start"], out var tt) && tt >= TimeSpan.Zero && tt < TimeSpan.FromDays(1) ? tt : null;
                 var seed = (int?)j["Seed"] ?? Environment.TickCount & 0xffff;
                 W = OrbatBuild.Create(th, seed, set.Id, (string?)j["Carrier"] ?? "", set, at);

@@ -16,6 +16,8 @@ static class CampaignView
     internal static object Static(World? W)
     {
         var setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
+            // a declaration that cannot be built from is listed but not startable; the reason is what the modder needs
+            Errors = Decl.Of(x.Id) is { } dd && Theater.Installed(dd.Map) ? Decl.Errors(dd, Theater.Get(dd.Map)) : null,
             Play = x.Sqns.Select(q => q.Type).Where(Airframe.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
         if (W == null) return new   // no campaign: catalogue for the menu only, no war data
         {
