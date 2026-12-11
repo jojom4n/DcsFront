@@ -12,7 +12,7 @@ Supercarrier additionally Link 4 336.0 and ACLS.
 Splash Damage (recommended, not included): download Splash_Damage_*.lua by Stevey666 from the DCS User Files
 (https://www.digitalcombatsimulator.com/en/files/3344761/) and put it into %LOCALAPPDATA%\DcsFront\scripts. With the setup option ticked,
 the campaign builds the newest version there into every mission (if it is missing, the event log says so). Unchecked: missions without it.
-The running war goes into the archive (saves\dcsfront-DATE.json) and can be loaded again.
+Every campaign has its own save file (saves\<name>.json, named after scenario and seed until you rename it in the menu); the menu lists the campaigns and loads any of them.
 Theaters (the map must be installed in DCS, otherwise greyed out):
  - Caucasus: Russia attacks Georgia, NATO helps from the air. Five axes, rail, road, sea.
  - Gulf: Landing in the Northern Emirates – Iran holds Musandam and Ras al-Khaimah, land front toward Sharjah,
@@ -152,7 +152,7 @@ In the cockpit: F10 → Campaign (requires the live hook)
    Multiplayer: once everyone has landed, the mission only ends after 5 minutes – time for "Next sortie".
 
 Files
- - Save: %LOCALAPPDATA%\DcsFront\saves\dcsfront.json (plus dcsfront.json.bak)
+ - Saves: %LOCALAPPDATA%\DcsFront\saves\<campaign>.json (plus <campaign>.json.bak) - one file per campaign
  - Missions: Saved Games\DCS\Missions\Campaign
  - No changes to DCS files, no admin rights, no graphics card required.
  - Live hook (only if chosen during installation): Saved Games\DCS\Scripts\Hooks\DcsFrontHook.lua,

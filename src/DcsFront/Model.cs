@@ -167,6 +167,7 @@ public class World
     public Side Player = Side.Blue;
     public string Name = "Caucasus";
     public string Map = "Caucasus", Scen = "caucasus";                  // map (DCS theatre) and start situation
+    public string Save = "";                      // file name in saves\ without extension; "" until the campaign is named
     public List<Goal> Goals = [];                 // what the campaign is about; empty = only the old end-of-war rules
     public int DeadlineDays = 21;                 // a "hold" goal is only met after this many days of war
     public string Over = "";                    // end of war (text), "" = war running

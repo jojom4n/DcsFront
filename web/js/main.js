@@ -1,4 +1,4 @@
-import { INFO, flyDlg, getSaves, saves, screen } from './ui/forms.js';
+import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/forms.js';
 import { basemap, center, draw, fit, initMap, map, redraw } from './map/map.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
@@ -28,13 +28,15 @@ export const ACT = {
     run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
   },
   save: d => { setSaveSel(+d.i); render(); },
-  loadsel: () => dlg(`<div class="card-h">Load save?</div><div class="nc-b"><p><b class="mono">${esc(saves[saveSel].File)}</b></p><p>The current war is archived and can be loaded again later.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
+  loadsel: () => dlg(`<div class="card-h">Load campaign?</div><div class="nc-b"><p><b>${esc(sname(saves[saveSel].File))}</b><br><span class="dim">${esc(saves[saveSel].Setup)} · day ${saves[saveSel].Day}</span></p><p>Each campaign has its own save file; the war in memory keeps its own and is not overwritten.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
   loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
   delsave: d => {
     const cur = d.cur === '1';
     if (!confirm(cur ? 'Delete the current war? This cannot be undone – no campaign will be running afterwards. You can start a new campaign or load a saved one.' : `Delete ${d.file}? The current war is not affected.`)) return;
     run(async () => { await api('delete', { File: d.file }); if (cur) location.reload(); else getSaves(); });
   },
+  rename: () => dlg(`<div class="card-h">Name this campaign?</div><div class="nc-b"><p><input data-cname value="${esc(sname(W.Save))}" style="width:260px"></p><p class="dim">The save file follows the name: <span class="mono">saves\\name.json</span>. Letters, digits and dashes.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="saveas">Name</button></div>`),
+  saveas: () => run(async () => { await api('saveas', { Name: $('[data-cname]').value.trim() }); dlgClose(); getSaves(); }),   // a refused name (taken, empty) leaves the dialog open for another try
   newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: S.Supercarrier ? 'CVN_75' : 'Stennis', Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },
   ncv: d => { newc.cv = d.v; render(); },
   nset: d => { newc.set = d.v; newc.sq = null; render(); },

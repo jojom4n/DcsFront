@@ -46,10 +46,12 @@ static class BaseTest
         var keepW = Web.W; Web.W = null!;
         string Menu(string p, string body) { try { Web.Api(p, System.Text.Json.Nodes.JsonNode.Parse(body)!, new System.Collections.Specialized.NameValueCollection()); return "ok"; } catch (Exception e) { return e is ArgumentException or InvalidOperationException ? e.Message : $"CRASH {e.GetType().Name}"; } }
         var uninstalled = Scenario.All.FirstOrDefault(x => !Theater.Installed(x.Map));
-        string stMenu = Menu("state", "{}"), svMenu = Menu("saves", "{}"), loadMenu = Menu("load", "{\"File\":\"dcsfront-none.json\"}");
+        string stMenu = Menu("state", "{}"), svMenu = Menu("saves", "{}"), loadMenu = Menu("load", "{\"File\":\"iran-run-7.json\"}");
         string newMenu = uninstalled == null ? "skipped" : Menu("new", $"{{\"Setup\":\"{uninstalled.Id}\"}}");
-        check(Web.W == null && stMenu == "ok" && svMenu == "ok" && loadMenu.Contains("unreadable") && (uninstalled == null || newMenu.Contains("not installed")),
+        check(Web.W == null && stMenu == "ok" && svMenu == "ok" && loadMenu == "Not a save file" && (uninstalled == null || newMenu.Contains("not installed")),
             $"Menu endpoints with no World in memory (load: {loadMenu}; new: {newMenu})");
+        // every campaign owns one save file named after it: the name on disk is a slug, whatever the player types
+        check(Web.Slug("Gulf, Iran – 2026") == "gulf-iran-2026" && Web.Slug(new string('x', 60)).Length == 40, "save name is slugged");
         Web.W = keepW;
 
         sw.Restart();
