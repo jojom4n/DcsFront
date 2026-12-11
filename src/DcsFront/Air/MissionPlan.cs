@@ -60,7 +60,7 @@ class MissionPlan
         // A package is one launch onto the station: 1..n flights in one window. Every rotation of the track
         // opens its own package - start is the previous OrbitEnd, so the windows [Tot, OrbitEnd] on one
         // station never overlap and the track is never covered twice at the same time.
-        var p = Packages.NewPkg(w, s, st.Task, key, -1, st.Name, st.Task == "CAP" ? $"{st.Name}: protect the airspace over the front" : $"{st.Name}: continuous support");
+        var p = Packages.NewPkg(w, s, st.Task, key, -1, st.Show, st.Task == "CAP" ? $"{st.Show}: protect the airspace over the front" : $"{st.Show}: continuous support");
         p.Tot = start;
         var f = FlightOps.NewFlight(w, p, q, st.Task, sz, st.Pos, start, st.Alt, minutes);
         f.TargetKind = key;

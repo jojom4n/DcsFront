@@ -4,7 +4,10 @@ namespace DcsFront;
 /// Stations and bases: where the orbiting flights stand (CAP over the front, AWACS
 /// and tanker tracks), which airfield a squadron flies from and whether it can.
 
-record Station(string Name, P Pos, double Alt, string Task, bool Night = false);
+record Station(string Name, P Pos, double Alt, string Task, bool Night = false, string Zone = "")   // Name: the track as the campaign declares it (its identity); Zone: what the crew reads - the place it guards
+{
+    public string Show => Zone == "" ? Name : Zone;
+}
 
 static class Stations
 {
@@ -24,17 +27,33 @@ static class Stations
     }
     internal static DateTime OrbitEnd(Flight f) => f.Route.LastOrDefault(r => r.Kind == "orbit2")?.T ?? f.Tot;
     /// CAP: over own front position on an axis (30 km back) or fixed (start layout); Night = held at night too. Never inside the screen of known SAMs.
-    internal static IEnumerable<Station> CapStations(World w, Side s) => RawCaps(w, s).Select(st => st with { Pos = Clear(w, s, st.Pos, st.Alt) });
+    internal static IEnumerable<Station> CapStations(World w, Side s)
+    {
+        foreach (var st in RawCaps(w, s))
+        {
+            var p = Clear(w, s, st.Pos, st.Alt);
+            yield return st with { Pos = p, Zone = Place(w, p, st.Name) };
+        }
+    }
     internal static IEnumerable<Station> RawCaps(World w, Side s)
     {
         foreach (var (name, ax, night, side, x, z) in w.S.Caps)
         {
-            if (ax < 0) { if (side == s) yield return new Station($"CAP {name}", new(x, z), 8000, "CAP", night); continue; }
+            if (ax < 0) { if (side == s) yield return new Station(name, new(x, z), 8000, "CAP", night); continue; }
             if (ax >= w.Axes.Count || FrontGeo.Front(w, w.Axes[ax]) is not var (rf, bf)) continue;
             var own = w.Nodes[s == Side.Red ? rf : bf]; var en = w.Nodes[s == Side.Red ? bf : rf];
             double brg = Geo.Brg(new P(en.X, en.Z), new P(own.X, own.Z));
-            yield return new Station($"CAP {name}", Geo.Move(new P(own.X, own.Z), brg, 30000), 8000, "CAP", night);
+            yield return new Station(name, Geo.Move(new P(own.X, own.Z), brg, 30000), 8000, "CAP", night);
         }
+    }
+    /// What a station is called in an order: the nearest place worth naming - the biggest settlement within 60 km
+    /// counts, so a track over the hills reads "CAP Senaki" and not the hamlet beside it. Over open water the
+    /// declared name stays (Hormuz, the carrier).
+    static string Place(World w, P p, string fallback)
+    {
+        var near = w.Nodes.Select(n => (n.Name, n.Size, D: Geo.Dist(n.X, n.Z, p.X, p.Z))).Where(x => x.D < 60000).ToList();
+        if (near.Count == 0) return fallback;
+        return near.Where(x => x.Size >= near.Max(x => x.Size) * 0.4).OrderBy(x => x.D).First().Name;
     }
 
     internal static IEnumerable<Station> SupportStations(World w, Side s) => w.S.Support.Where(t => t.S == s).Select(t => new Station(t.Name, Clear(w, s, new(t.X, t.Z), t.Alt), t.Alt, t.Task));
