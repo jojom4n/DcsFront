@@ -25,6 +25,12 @@ static class MissionBrief
         var b = new List<string> { $"{w.Name} campaign, {x.T0:dd.MM.yyyy HH:mm}", "", "SITUATION" };
         foreach (var ax in w.Axes)
             b.Add(FrontGeo.Front(w, ax) is var (r, bl) ? $"{ax.Name}: Front {w.Nodes[r].Name} (Red) – {w.Nodes[bl].Name} (Blue)" : $"{ax.Name}: broken through");
+        foreach (var g in w.Goals)                                          // what the campaign is about (declaration)
+        {
+            string what = g.Kind + (g.Target.Length > 0 ? " " + g.Target : "") + (g.Kind == "hold" ? $" to day {w.DeadlineDays}" : ""),
+                   state = GroundWar.Met(w, g) ? "achieved" : "open";
+            b.Add($"Objective ({g.For.Label()}): {state} - {what}");
+        }
         b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "supply" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
         b.Add("");
         b.Add("FRAG ORDER");

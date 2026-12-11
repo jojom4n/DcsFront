@@ -87,6 +87,7 @@ static class CampaignView
         return new
         {
             w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.Name, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
+            w.DeadlineDays, Goals = w.Goals.Select(g => new { g.Kind, g.Target, Side = g.For.ToString(), g.Hours, Done = GroundWar.Met(w, g) }),
             Online = Web.Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && lan > 0 ? new { Port = lan, Code = Web.Code, Ips = Web.Ips } : null, Cmd = w.CmdOf(me),
             Owners = w.Nodes.Select(n => (int)n.Owner),
             Fronts = w.Axes.Select(a => FrontGeo.Front(w, a) is var (r, b) ? new[] { r, b } : null),

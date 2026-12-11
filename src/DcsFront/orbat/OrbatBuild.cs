@@ -43,6 +43,7 @@ static class OrbatBuild
         if (w.Version < 7) w.Version = 7;
         if (w.Version < 8) { AddNavy(w); w.Version = 8; }
         if (w.Version < 9) { w.Esc = 2; AddTels(w); w.Version = 9; }       // wars in progress: no cap retrofitted afterwards
+        if (w.Version < 10) w.Version = 10;                               // campaign goals: an old save simply carries the empty goal list
         foreach (var e in w.Edges.Where(e => e.Pass))
             e.Snow = new[] { w.Nodes[e.A].Name, w.Nodes[e.B].Name } is var n && w.S.Snow.Any(p => n.Contains(p.A) && n.Contains(p.B));
         if (w.Edges.Any(e => e.Rail) || w.S.Rail.Length == 0) return;
