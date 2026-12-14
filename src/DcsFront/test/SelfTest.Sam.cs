@@ -17,7 +17,7 @@ static class SamTest
                 .Select(o => (o.Name, Over: o.Ring - w.Nodes.Where(n => n.Owner == o.Side.Enemy()).Select(n => Geo.Dist(n.X, n.Z, o.X, o.Z)).DefaultIfEmpty(1e9).Min()))
                 .Where(t => t.Over > 0).Select(t => $"{t.Name} +{t.Over / 1000:0} km").ToList();
             check(near.Count == 0, $"{set.Name}: SAMs not on the border {string.Join(", ", near)}");
-            var sea = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && Theater.Get(set.Map).Sea(o.X, o.Z)).Select(o => o.Name).ToList();
+            var sea = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge or OK.Port) && Theater.Get(set.Map).Sea(o.X, o.Z)).Select(o => o.Name).ToList();   // a harbour stands in its roadstead
             check(sea.Count == 0, $"{set.Name}: no objects in the sea {string.Join(", ", sea)}");
         }
     }

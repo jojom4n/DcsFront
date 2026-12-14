@@ -141,7 +141,7 @@ static class Auto
         if (lines.Count < 2) return null;
         var entry = Path.Combine(dir, "entry.lua");
         var title = File.Exists(entry) && Regex.Match(File.ReadAllText(entry), @"\['localizedName'\]\s*=\s*""([^""]+)""") is { Success: true } ln ? ln.Groups[1].Value : map;
-        return new MapDef(map, title, lon0, fe, fn, 0, string.Join('\n', lines), tac);
+        return new MapDef(map, title, lon0, fe, fn, 0, string.Join('\n', lines), tac, MapGeo.Of(map).TownBox);
     }
 
     // ---------- erzeugte Startlage ----------
@@ -265,7 +265,8 @@ static class Auto
         foreach (var (_, keys) in pick.OrderBy(p => p.La))
         {
             var n = axes.Count;
-            axes.Add(((d?.AxNames ?? []).Length > n ? d!.AxNames[n] : $"Axis {n + 1} ({keys.First(k => SideAt(k.X, k.Z) == Side.Blue).Name})", Side.Red, [.. keys.Select(k => k.Name)]));
+            var push = (d?.AxPush ?? []).Length > n ? d!.AxPush[n] : Side.Red;
+            axes.Add(((d?.AxNames ?? []).Length > n ? d!.AxNames[n] : $"Axis {n + 1} ({keys.First(k => SideAt(k.X, k.Z) == Side.Blue).Name})", push, [.. keys.Select(k => k.Name)]));
         }
         // a declared template pool gets a neutral unit name, our default keeps the curated one
         string UnitName(Side s, UK k, int i, int div) => Has(s, k)
@@ -308,24 +309,32 @@ static class Auto
         var taken = new HashSet<string>();
         void Obj(OK k, Side s, string at, string name, double v, string sys = "") { if (taken.Add(name)) objs.Add((k, s, at, name, v, sys)); }
         bool Coast(Town t) => new[] { (3000.0, 0.0), (-3000.0, 0.0), (0.0, 3000.0), (0.0, -3000.0) }.Any(o => th.Water(t.X + o.Item1, t.Z + o.Item2));
+        // a harbour needs water in front of it that a freighter can reach without crossing the land: without such an approach
+        // the place is a coast town, not a port. The approach is water, not the front line's half-plane:
+        // who holds the shore decides the port, the lane only has to stay on water.
+        List<P> Approach(Town t) => Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
+            .Where(q => th.Water(q.X, q.Z) && Scenario.Lane(th, q.X, q.Z, t.X, t.Z)).ToList();
         var decoys = new List<(Side S, string At, string Name, string Sys)>();
         foreach (var s in new[] { Side.Red, Side.Blue })
         {
             bool red = s == Side.Red;
-            var mine = land.Where(t => SideAt(t.X, t.Z) == s).OrderByDescending(t => t.Light).ToList();
+            var dry = land.Where(t => SideAt(t.X, t.Z) == s && !th.Sea(t.X, t.Z)).OrderByDescending(t => t.Light).ToList();   // a place standing on water holds no depot, no HQ and no launcher
+            var mine = dry.Count > 0 ? dry : land.Where(t => SideAt(t.X, t.Z) == s).OrderByDescending(t => t.Light).ToList();
             double Depth(Town t) => Math.Abs(D(t.X, t.Z));
             var res = red ? redRes : blueRes;
             var army = mine.FirstOrDefault(t => InWar(t.X, t.Z) && Depth(t) is > 50000 and < 135000) ?? mine.First();
             var hq = mine.FirstOrDefault(t => Depth(t) > 80000 && t != army) ?? army;
-            var plants = mine.Where(t => Depth(t) > 60000 && t != army && t != hq).Take(2).ToList();
-            var radars = mine.Where(t => Depth(t) is > 35000 and < 110000 && t != army).Take(2).ToList();
-            var port = mine.FirstOrDefault(Coast);
+            var plants = mine.Where(t => Depth(t) > 60000 && t != army && t != hq).Take(3).ToList();
+            var radars = mine.Where(t => Depth(t) is > 35000 and < 110000 && t != army).Take(3).ToList();
+            List<Town> harbour = d?.Ports.Length > 0
+                ? [.. d!.Ports.Where(p => p.S == s).Select(p => th.Towns.FirstOrDefault(t => t.Name.Equals(p.At, StringComparison.OrdinalIgnoreCase))).Where(t => t != null).Select(t => t!)]   // a harbour town may stand on the water line, so it need not be in `land`
+                : [.. new[] { mine.Where(Coast).Select(t => (t, Reach: Approach(t).Count)).FirstOrDefault(x => x.Reach > 0).t }.Where(t => t != null).Select(t => t!)];   // the harbour of a side: the largest coastal place its freighters can reach by water
             Obj(OK.Depot, s, army.Name, $"Army Depot {army.Name}", 4);
             foreach (var r in res.Distinct()) Obj(OK.Depot, s, r, $"Forward Depot {r}", 3);
             for (int i = 0; i < plants.Count; i++) Obj(OK.Factory, s, plants[i].Name, i == 0 ? $"Arms Plant {plants[i].Name}" : $"Refinery {plants[i].Name}", i == 0 ? 4 : 3);
             Obj(OK.Cp, s, hq.Name, red ? $"HQ Southern Front {hq.Name}" : $"General Staff {hq.Name}", 5);
             Obj(OK.Cp, s, army.Name, $"Command Post {army.Name}", 4);
-            if (port != null) Obj(OK.Port, s, port.Name, $"Port {port.Name}", 4);
+            foreach (var t in harbour.Where(t => Approach(t).Count > 0)) Obj(OK.Port, s, t.Name, $"Port {t.Name}", 4);
             foreach (var r in radars) Obj(OK.Ewr, s, r.Name, $"Radar {r.Name}", 3, red ? "EWR-RU" : "EWR-BL");
             var sa = red ? new[] { "SA-10", "SA-15", "SA-11", "SA-6" } : new[] { "Patriot", "Patriot", "Hawk", "NASAMS" };
             string Sam(int i) => SamOf(s, sa[Math.Min(i, sa.Length - 1)], i);
@@ -334,7 +343,9 @@ static class Auto
             int sm = 2;
             foreach (var r in res.Distinct().Take(2)) { var sy = Sam(sm++); Obj(OK.Sam, s, r, $"{sy} {r}", red ? 4 : 3, sy); }
             foreach (var r in res.Distinct().Skip(2).Take(1).Concat(radars.Take(1).Select(t => t.Name))) { var sy = Sam(sm); Obj(OK.Sam, s, r, $"{sy} {r}", 3, sy); }
-            if (axes.Count > 0)
+            if (d?.Decoys.Length > 0)
+                foreach (var g in d!.Decoys.Where(g => g.S == s)) decoys.Add((s, g.At, $"{g.Sys} {g.At}", g.Sys));
+            else if (axes.Count > 0)
             {
                 var k = axes[0].Keys; var sides = k.Select(n => SideAt(land.First(t => t.Name == n).X, land.First(t => t.Name == n).Z)).ToList();
                 var at = red ? k[Math.Max(0, sides.LastIndexOf(Side.Red) - 1)] : k[Math.Min(k.Length - 1, sides.IndexOf(Side.Blue) + 1)];
@@ -344,25 +355,28 @@ static class Auto
 
         // supply: road from the rear (start/end of the middle axis), shipping from sea to the ports
         var gates = new List<(Side S, string At, double Mun, double Pol)>();
-        var reinf = new List<(int H, Side S, UK K, string At, string Tpl, string Name)>();
+        var reinf = new List<(int H, Side S, UK K, string At, string Tpl, string Name, int N)>();
         string rearR = "", rearB = "";
         if (axes.Count > 0)
         {
             var mid = axes[axes.Count / 2].Keys;
             rearR = mid[0]; rearB = mid[^1];
-            gates.Add((Side.Red, mid[0], 250, 350)); gates.Add((Side.Blue, mid[^1], 300, 450));
-            reinf.AddRange([(24, Side.Red, UK.Armor, mid[0], "RU-Armor", "1st Guards Tank Army 1st Bn"), (48, Side.Red, UK.Mech, mid[0], "RU-Mech", "76th Airborne Div 104th Rgt"),
-                (72, Side.Red, UK.Art, mid[0], "RU-Art", "1st Guards Tank Army Artillery Bn"), (30, Side.Blue, UK.Mech, mid[^1], "US-Mech", "2/7 Inf (US) Bradley Bn"),
-                (54, Side.Blue, UK.Armor, mid[^1], "US-Armor", "3/69 Armor (US) Tank Bn"), (96, Side.Blue, UK.Art, mid[^1], "US-Art", "1/41 FA (US) Artillery Bn")]);
+            if (d?.Gates.Length > 0) gates.AddRange(d!.Gates);                                 // the file names where its supplies come in from outside the map
+            else { gates.Add((Side.Red, mid[0], 250, 350)); gates.Add((Side.Blue, mid[^1], 300, 450)); }
+            reinf.AddRange([(24, Side.Red, UK.Armor, mid[0], "RU-Armor", "1st Guards Tank Army 1st Bn", 1), (48, Side.Red, UK.Mech, mid[0], "RU-Mech", "76th Airborne Div 104th Rgt", 1),
+                (72, Side.Red, UK.Art, mid[0], "RU-Art", "1st Guards Tank Army Artillery Bn", 1), (30, Side.Blue, UK.Mech, mid[^1], "US-Mech", "2/7 Inf (US) Bradley Bn", 1),
+                (54, Side.Blue, UK.Armor, mid[^1], "US-Armor", "3/69 Armor (US) Tank Bn", 1), (96, Side.Blue, UK.Art, mid[^1], "US-Art", "1/41 FA (US) Artillery Bn", 1)]);
         }
         string Rear(Side s) => s == Side.Red ? rearR : rearB;
         var sea = new List<(Side S, double X, double Z, string From)>();
         foreach (var (k, s, at, _, _, _) in objs.Where(o => o.K == OK.Port))
         {
-            var t = land.First(x => x.Name == at);
-            var cand = Enumerable.Range(0, 24).SelectMany(i => new[] { 60000.0, 100000, 150000 }.Select(d => Geo.Move(new P(t.X, t.Z), i * 15, d)))
-                .Where(q => SideAt(q.X, q.Z) == s && th.Water(q.X, q.Z) && Scenario.Lane(th, q.X, q.Z, t.X, t.Z)).ToList();
-            if (cand.Count > 0) { var p = cand.MaxBy(q => Math.Abs(D(q.X, q.Z))); sea.Add((s, Math.Round(p.X), Math.Round(p.Z), "")); }
+            var t = th.Towns.First(x => x.Name == at);
+            var cand = Approach(t);
+            if (cand.Count == 0) continue;                                        // no water in front of this place: not a harbour, no freighter
+            // the entry point of a harbour: the nearest open-water point whose lane to the quay stays water to the last kilometre
+            var gate = (cand.Where(q => Scenario.Lane(th, q.X, q.Z, t.X, t.Z, 8000)).ToList() is { Count: > 0 } strict ? strict : cand).MinBy(q => Geo.Dist(q.X, q.Z, t.X, t.Z))!;
+            sea.Add((s, Math.Round(gate.X), Math.Round(gate.Z), ""));
         }
 
         // places: side by position or by the declaration; squadrons in front (ground attack, helicopters), in the rear (AWACS, tankers, transport), otherwise in turn
@@ -428,6 +442,7 @@ static class Auto
         P Place(string name) => th.Towns.FirstOrDefault(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } t ? new P(t.X, t.Z) : new P(0, 0);
         int BaseOf(Side s, string air) => bases.FirstOrDefault(b => Own(b, s) && b.Name.Equals(air, StringComparison.OrdinalIgnoreCase))?.Id ?? sqns.First(q => q.S == s).Base;
         string Unit(int k) => new[] { "Tank", "Mechanized", "Motorized", "Artillery", "Air Defense" }[k];
+        var geo = MapGeo.Of(th.Map.Id);
         var (la0, _) = Geo.ToLL(cx, cz);
         var set = (d == null ? Light(th.Map.Id) : d.Light()) with
         {
@@ -442,13 +457,15 @@ static class Auto
                 : [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", sqns.First(q => q.S == Side.Blue).Base, 10, "CAP,Sweep,Escort"),
                    (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", sqns.First(q => q.S == Side.Red).Base, 12, "Strike,Interdiction,OCA,BAI")],
             Axes = [.. axes], Oob = [.. oob], Objs = [.. objs], Decoys = [.. decoys], Gates = [.. gates], Sea = [.. sea], Sqns = [.. sqns],
-            Reinf = d?.Rein.Length > 0 ? [.. d!.Rein.Select(x => (x.H, x.S, Enum.Parse<UK>(x.Kind), x.At.Length > 0 ? x.At : Rear(x.S), x.Tpl, $"{Unit((int)Enum.Parse<UK>(x.Kind))} Bn"))] : [.. reinf],
+            Passes = geo.Passes, Snow = geo.Snow, SnowText = geo.SnowText, Rail = geo.Rail, Bridges = geo.Bridges,
+            Reinf = d?.Rein.Length > 0 ? [.. d!.Rein.Select(x => (x.H, x.S, Enum.Parse<UK>(x.Kind), x.At.Length > 0 ? x.At : Rear(x.S), x.Tpl,
+                       x.Name.Length > 0 ? x.Name : $"{Unit((int)Enum.Parse<UK>(x.Kind))} Bn", x.N))] : [.. reinf],
             Tels = [.. (d?.Rockets ?? []).Select(x => (x.S, x.At.Length > 0 ? x.At : Rear(x.S), x.N, x.Sys))],
             Rockets = [.. (d?.Rockets ?? []).Select(x => (x.S, $"{x.Sys} launcher {(x.At.Length > 0 ? x.At : Rear(x.S))}-1", x.PerDay))],
-            Held = [.. d?.Held ?? []], Join = [.. d?.Join ?? []], Cv = d?.Cv ?? (0, 0),
+            Held = [.. d?.Held ?? []], Join = [.. d?.Join ?? []], Cv = d?.Cv ?? (0, 0), CarrierSqns = [.. d?.CarrierSqns ?? []],
             Names = d == null ? [] : d.Names.Where(p => p.Key is not ("red" or "blue" or "host")).ToDictionary(p => p.Key, p => p.Value),
             Cargo = (d?.Cargo ?? []).Length == 0 ? _ => (400.0, 400.0)
-                  : p => d!.Cargo.FirstOrDefault(c => p.Name.Contains(c.At, StringComparison.OrdinalIgnoreCase)) is (var at, var mun, var pol) && at.Length > 0 ? (mun, pol) : (400.0, 400.0),
+                  : p => d!.Cargo.FirstOrDefault(c => c.At.Length > 0 && p.Name.Contains(c.At, StringComparison.OrdinalIgnoreCase)) is (var at, var mun, var pol) && at is { Length: > 0 } ? (mun, pol) : (400.0, 400.0),
             Support = (d?.Support ?? []).Length > 0
                 ? [.. d!.Support.Select((o, i) => { var p = o.At.Length > 0 ? Place(o.At) : Pt(o.S == Side.Red ? 130000 : -120000 - 20000 * i, lc + (i % 2) * 80000); return (o.S, o.Name, p.X, p.Z, o.Alt, o.Task); })]
                 : [(Side.Blue, "Magic", Pt(-120000, lc).X, Pt(-120000, lc).Z, 9000, "AWACS"), (Side.Blue, "Texaco", Pt(-90000, lc - 80000).X, Pt(-90000, lc - 80000).Z, 7000, "Tanker"),

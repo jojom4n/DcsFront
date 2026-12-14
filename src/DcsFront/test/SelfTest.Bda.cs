@@ -56,7 +56,9 @@ static class BdaTest
         pl.Player = true;
         string l0 = ai.Load;
         bool aiOk = FlightOps.Launch(a, ai), plOk = FlightOps.Launch(a, pl);
-        var cap = a.Flights.First(f => f.Status == "planned" && f.Task == "CAP" && Loadout.A2aCount(f.Load) > 0);   // unfired missiles come back
+        bool Cap(Flight f) => f.Status == "planned" && f.Task == "CAP" && Loadout.A2aCount(f.Load) > 0;
+        for (int i = 0; i < 8 && !a.Flights.Any(Cap); i++) War.Advance(a, a.Time.AddMinutes(30));   // the tracks rotate: the next CAP pair is planned soon
+        var cap = a.Flights.First(Cap);                                                     // unfired missiles come back
         var cb = a.Objs.First(o => o.Id == Sar.SqnOf(a, cap).Base);
         int aam = Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);
         FlightOps.Launch(a, cap); int out_ = aam - Loadout.Stores(a, cb).Where(kv => kv.Key.StartsWith("AAM")).Sum(kv => kv.Value);

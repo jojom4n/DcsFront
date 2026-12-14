@@ -1,0 +1,599 @@
+{
+  "id": "gulf-dubai",
+  "name": "Gulf: Iran Outside Dubai",
+  "map": "PersianGulf",
+  "date": "2005-06-01",
+  "story": {
+    "summary": "Iran has overrun the Northern Emirates up to Sharjah, Al Dhaid and Khor Fakkan. Front outside Dubai, Al Madam and Fujairah – Blue must hold and strike back.",
+    "opening": "War in the Gulf: Iranian forces stand outside Dubai and Fujairah. The USA supports the Emirates from the air.",
+    "blue": "Blue – Emirates, Oman + USA",
+    "red": "Red – Iran"
+  },
+  "coalitions": {
+    "red": [
+      "Iran"
+    ],
+    "blue": [
+      "United Arab Emirates",
+      "USA",
+      "Oman"
+    ]
+  },
+  "airports": {
+    "red": [
+      "Bandar Abbas Intl",
+      "Bandar Lengeh",
+      "Lar",
+      "Shiraz Intl",
+      "Kerman",
+      "Havadarya",
+      "Ras Al Khaimah Intl",
+      "Sharjah Intl"
+    ],
+    "blue": [
+      "Al Dhafra AFB",
+      "Al Minhad AFB",
+      "Al Maktoum Intl",
+      "Dubai Intl",
+      "Abu Dhabi Intl",
+      "Al Ain Intl",
+      "Fujairah Intl",
+      "Al-Bateen",
+      "Liwa AFB"
+    ],
+    "neutral": [
+      "Khasab"
+    ]
+  },
+  "axes": {
+    "max": 3,
+    "names": [
+      "Coast (Dubai)",
+      "Center (Al Ain)",
+      "East Coast (Oman)"
+    ]
+  },
+  "ground": {
+    "red": [
+      "IR-Mech",
+      "IR-Armor",
+      "IR-Motor",
+      "IR-Art",
+      "IR-Shorad"
+    ],
+    "blue": [
+      "AE-Mech",
+      "AE-Armor",
+      "AE-Motor",
+      "AE-Art",
+      "AE-Shorad"
+    ]
+  },
+  "sam": {
+    "red": [
+      "SA-6",
+      "SA-11",
+      "SA-15",
+      "Hawk"
+    ],
+    "blue": [
+      "Patriot",
+      "Hawk",
+      "NASAMS"
+    ]
+  },
+  "squadrons": [
+    {
+      "side": "Red",
+      "name": "81st Fighter Squadron (Tomcat)",
+      "type": "F-14A-135-GR",
+      "base": "Bandar Abbas Intl",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Tiger Squadron Bandar Abbas",
+      "type": "F-5E-3",
+      "base": "Bandar Abbas Intl",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "91st Fighter-Bomber Squadron (Phantom)",
+      "type": "F-4E",
+      "base": "Shiraz Intl",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "OCA",
+        "SEAD",
+        "BAI",
+        "CAS",
+        "Interdiction"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "61st Fighter-Bomber Squadron (Phantom)",
+      "type": "F-4E",
+      "base": "Kerman",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "OCA",
+        "SEAD",
+        "BAI",
+        "Interdiction"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "23rd Fighter Squadron (Fulcrum)",
+      "type": "MiG-29A",
+      "base": "Lar",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "72nd Bomber Squadron (Fencer)",
+      "type": "Su-24M",
+      "base": "Kerman",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "IRGC Ground Attack Squadron",
+      "type": "Su-25",
+      "base": "Havadarya",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "IRGC Rescue Squadron (CSAR)",
+      "type": "Mi-8MT",
+      "base": "Havadarya",
+      "n": 4,
+      "roles": [
+        "CSAR"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VFA-87 Golden Warriors",
+      "type": "FA-18C_hornet",
+      "base": "Al Dhafra AFB",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike",
+        "SEAD",
+        "CAS",
+        "BAI",
+        "Interdiction",
+        "OCA"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "1st Shaheen Squadron (UAE)",
+      "type": "F-16C_50",
+      "base": "Al Dhafra AFB",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Strike",
+        "SEAD",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "480th FS Warhawks",
+      "type": "F-16C_50",
+      "base": "Al Minhad AFB",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "74th FS Flying Tigers",
+      "type": "A-10A",
+      "base": "Al Minhad AFB",
+      "n": 10,
+      "roles": [
+        "CAS",
+        "BAI",
+        "Interdiction"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "493rd FS Grim Reapers",
+      "type": "F-15C",
+      "base": "Dubai Intl",
+      "n": 8,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "71st Squadron (UAE)",
+      "type": "Mirage 2000-5",
+      "base": "Al Ain Intl",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort",
+        "Strike"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "Apache Squadron Al Dhafra (UAE)",
+      "type": "AH-64D_BLK_II",
+      "base": "Fujairah Intl",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "Rescue Squadron Khasab (CSAR)",
+      "type": "UH-1H",
+      "base": "Fujairah Intl",
+      "n": 6,
+      "roles": [
+        "CSAR"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "961st AACS",
+      "type": "E-3A",
+      "base": "Abu Dhabi Intl",
+      "n": 2,
+      "roles": [
+        "AWACS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "909th ARS (Basket)",
+      "type": "KC135MPRS",
+      "base": "Al Ain Intl",
+      "n": 3,
+      "roles": [
+        "Tanker"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "909th ARS (Boom)",
+      "type": "KC-135",
+      "base": "Dubai Intl",
+      "n": 3,
+      "roles": [
+        "Tanker"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VF-31 Tomcatters",
+      "type": "F-14B",
+      "base": "Abu Dhabi Intl",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VMFA-232 Red Devils",
+      "type": "AV8BNA",
+      "base": "Liwa AFB",
+      "n": 12,
+      "roles": [
+        "CAS",
+        "BAI",
+        "Strike",
+        "Interdiction"
+      ]
+    }
+  ],
+  "reinforcements": [
+    {
+      "h": 18,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "IR-Mech",
+      "at": "Ras Al Khaimah",
+      "n": 2,
+      "name": "IRGC 14th Imam Hussein Div Mech Bn"
+    },
+    {
+      "h": 36,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "IR-Armor",
+      "at": "Ras Al Khaimah",
+      "n": 1,
+      "name": "IRGC 31st Ashura Div Tank Bn"
+    },
+    {
+      "h": 54,
+      "side": "Red",
+      "kind": "Art",
+      "template": "IR-Art",
+      "at": "Khasab",
+      "name": "Iranian 55th Artillery Bn"
+    },
+    {
+      "h": 72,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "IR-Mech",
+      "at": "Sharjah",
+      "n": 2,
+      "name": "IRGC 14th Imam Hussein Div Mech Bn"
+    },
+    {
+      "h": 24,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "AE-Mech",
+      "at": "Abu Dhabi",
+      "name": "UAE 2nd Mech Brigade 1st Bn"
+    },
+    {
+      "h": 42,
+      "side": "Blue",
+      "kind": "Armor",
+      "template": "US-Armor",
+      "at": "Jebel Ali Port",
+      "name": "3/69 Armor (US) Tank Bn"
+    },
+    {
+      "h": 66,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "US-Mech",
+      "at": "Jebel Ali Port",
+      "name": "2/7 Inf (US) Bradley Bn"
+    },
+    {
+      "h": 90,
+      "side": "Blue",
+      "kind": "Art",
+      "template": "US-Art",
+      "at": "Abu Dhabi",
+      "name": "1/41 FA (US) Artillery Bn"
+    }
+  ],
+  "airframeReinf": [
+    {
+      "h": 36,
+      "side": "Blue",
+      "type": "F-15C",
+      "name": "44th FS Vampire Bats",
+      "base": "Al Dhafra AFB",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "h": 48,
+      "side": "Red",
+      "type": "F-4E",
+      "name": "31st Fighter-Bomber Squadron (Phantom)",
+      "base": "Shiraz Intl",
+      "n": 10,
+      "roles": [
+        "Strike",
+        "OCA",
+        "SEAD",
+        "BAI",
+        "Interdiction"
+      ]
+    },
+    {
+      "h": 72,
+      "side": "Blue",
+      "type": "F-16C_50",
+      "name": "555th FS Triple Nickel",
+      "base": "Al Minhad AFB",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    }
+  ],
+  "rocket": [
+    {
+      "side": "Red",
+      "perDay": 6,
+      "system": "Scud",
+      "at": "Bastak",
+      "n": 3
+    }
+  ],
+  "caps": [
+    {
+      "name": "North",
+      "ax": 0,
+      "night": true
+    },
+    {
+      "name": "East",
+      "ax": 2,
+      "night": false
+    },
+    {
+      "name": "Hormuz",
+      "side": "Red",
+      "at": "Qeshm Island",
+      "night": true
+    }
+  ],
+  "support": [
+    {
+      "side": "Blue",
+      "name": "Magic",
+      "alt": 9000,
+      "task": "AWACS"
+    },
+    {
+      "side": "Blue",
+      "name": "Texaco",
+      "alt": 7000,
+      "task": "Tanker"
+    },
+    {
+      "side": "Blue",
+      "name": "Shell",
+      "alt": 7600,
+      "task": "Tanker"
+    }
+  ],
+  "cargo": [
+    {
+      "at": "Jebel Ali",
+      "mun": 300,
+      "pol": 600
+    },
+    {
+      "at": "Fujairah",
+      "mun": 300,
+      "pol": 600
+    }
+  ],
+  "names": {
+    "red": [
+      "Ahmadi",
+      "Hosseini",
+      "Karimi",
+      "Moradi",
+      "Rahimi",
+      "Rezaei",
+      "Jafari",
+      "Mohammadi",
+      "Sadeghi",
+      "Ghasemi",
+      "Kazemi",
+      "Bagheri",
+      "Nouri",
+      "Shirazi",
+      "Tehrani",
+      "Farahani",
+      "Abbasi",
+      "Kamali",
+      "Yazdani",
+      "Soltani"
+    ],
+    "host": [
+      "Al Mansouri",
+      "Al Mazrouei",
+      "Al Ketbi",
+      "Al Shamsi",
+      "Al Nuaimi",
+      "Al Dhaheri",
+      "Al Hammadi",
+      "Al Kaabi",
+      "Al Suwaidi",
+      "Al Falasi"
+    ]
+  },
+  "carrier": {
+    "at": [
+      25.0,
+      53.8
+    ],
+    "squadrons": [
+      "VFA-87 Golden Warriors",
+      "VF-31 Tomcatters",
+      "VMFA-232 Red Devils"
+    ]
+  },
+  "gates": [
+    {
+      "side": "Blue",
+      "at": "Abu Dhabi",
+      "mun": 300,
+      "pol": 450
+    },
+    {
+      "side": "Blue",
+      "at": "Sohar",
+      "mun": 150,
+      "pol": 250
+    }
+  ],
+  "held": [
+    {
+      "place": "Ras Al Khaimah",
+      "side": "Red"
+    },
+    {
+      "place": "Ajman",
+      "side": "Red"
+    },
+    {
+      "place": "Sharjah",
+      "side": "Red"
+    },
+    {
+      "place": "Al Dhaid",
+      "side": "Red"
+    }
+  ]
+}

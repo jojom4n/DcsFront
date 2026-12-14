@@ -28,9 +28,10 @@ public sealed record Setup
     public (string Name, double Lat, double Lon)[] Bridges = [];
     public (Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] Sqns = [];
     public (Side S, string At, string Name, string Sys)[] Decoys = [];
-    public (int H, Side S, UK K, string At, string Tpl, string Name)[] Reinf = [];   // hour after the start of the war
+    public (int H, Side S, UK K, string At, string Tpl, string Name, int N)[] Reinf = [];   // hour after the start of the war, N battalions
     public (int H, Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] AirReinf = [];   // new squadrons during the war (hour after the start of the war)
     public (double Lat, double Lon) Cv;                                      // carrier position on the open sea (0 = no carrier possible)
+    public string[] CarrierSqns = [];                                        // the squadrons on the deck (names); empty = every naval airframe squadron the campaign fields
     public (Side S, string From, int PerDay)[] Rockets = [];                // missiles/drones from a launch position (object; destroyed = none), PerDay divides 24
     public (string At, Side S)[] Held = [];                                 // places that had already changed side at the start of the war (key place together with its surroundings)
     public (Side S, string At, int N, string Sys)[] Tels = [];              // mobile missile launchers (Scud/MLRS) in the area of At
@@ -43,25 +44,17 @@ public sealed record Setup
 
 static class Scenario
 {
-    static List<Setup> Hand => [Caucasus, CaucasusCounter, CaucasusOffensive, Gulf.Landing, Gulf.Dubai, Gulf.Tanker, .. Syria.Sets];
-    /// To choose from: declarations (shipped and the modder's own), hand-made orders of battle, and one generated
-    /// per further installed map that has neither.
+    /// To choose from: the campaign files (shipped and the modder's own) and, for every further installed map
+    /// without a file, one generated opening position.
     public static List<Setup> All
     {
         get
         {
             var dec = Decl.All().Select(d => d.Light()).ToList();
-            List<Setup> h = [.. dec, .. Hand];
-            return [.. h, .. Auto.List().Where(a => h.All(x => x.Map != a.Map))];
+            return [.. dec, .. Auto.List().Where(a => dec.All(x => x.Map != a.Map))];
         }
     }
-    public static Setup Get(string id) => Decl.Of(id) is { } dd ? Auto.For(Theater.Get(dd.Map), dd) : Auto.Get(id) ?? Hand.FirstOrDefault(x => x.Id == id) ?? Caucasus;
-
-    // ---------- Gebiete (Lon, Lat) ----------
-    static readonly (double Lon, double Lat)[] RuBorder = [(40.00, 43.38), (40.25, 43.58), (40.70, 43.57), (41.05, 43.52), (41.40, 43.39), (41.85, 43.23), (42.30, 43.17), (42.60, 43.20), (43.10, 42.98), (43.55, 42.83), (43.90, 42.67), (44.30, 42.72), (44.63, 42.73), (45.10, 42.62), (45.65, 42.28), (46.20, 41.90)];
-    static readonly (double Lon, double Lat)[] South = [(41.30, 41.52), (42.00, 41.58), (42.60, 41.50), (43.30, 41.35), (43.60, 41.15), (44.20, 41.13), (44.80, 41.20), (45.20, 41.25), (45.60, 41.45), (46.20, 41.60)];
-    static readonly (double Lon, double Lat)[] Abkhazia = [(40.00, 43.38), (40.25, 43.58), (40.70, 43.57), (41.05, 43.52), (41.40, 43.39), (41.85, 43.23), (42.15, 43.00), (42.12, 42.75), (41.95, 42.62), (41.80, 42.50), (41.62, 42.43), (41.55, 42.39), (41.00, 42.50), (39.90, 43.30)];
-    static readonly (double Lon, double Lat)[] Ossetia = [(43.40, 42.55), (43.55, 42.80), (43.90, 42.67), (44.30, 42.72), (44.45, 42.55), (44.40, 42.35), (44.15, 42.20), (44.02, 42.17), (43.93, 42.15), (43.80, 42.22), (43.62, 42.30), (43.45, 42.40)];
+    public static Setup Get(string id) => Decl.Of(id) is { } dd ? Auto.For(Theater.Get(dd.Map), dd) : Auto.Get(id) ?? Auto.For(Theater.Get("Caucasus"));
 
     public static double LineLat((double Lon, double Lat)[] l, double lon)
     {
@@ -79,34 +72,6 @@ static class Scenario
     }
     /// Side of a point at the start of the war; None = neutral.
     public static Side Owner(World w, double x, double z) { var (lat, lon) = Geo.ToLL(x, z); return w.S.Owner(lat, lon); }
-    static Side CaucasusOwner(double lat, double lon) =>
-        lat < LineLat(South, lon) ? Side.None                                // Turkey/Armenia
-        : lon < 40.0 || lat > LineLat(RuBorder, lon) || In(Abkhazia, lon, lat) || In(Ossetia, lon, lat) ? Side.Red : Side.Blue;
-
-    // ---------- Caucasus: axes (Red -> Blue) ----------
-    static readonly (string Name, Side Push, string[] Keys)[] AxesDef =
-    [
-        ("West (Inguri)", Side.Red, ["Sochi", "Adler", "Gagra", "Gudauta", "Sukhumi", "Ochamchira", "Gali", "Zugdidi", "Senaki", "Samtredia", "Kutaisi", "Zestafoni"]),
-        ("Coast (Poti)", Side.Red, ["Gali", "Anaklia", "Zeni", "Poti", "Lanchhuti", "Ozurgeti", "Kobuleti", "Batumi"]),
-        ("East (Gori)", Side.Red, ["Alagir", "Java", "Tskhinvali", "Gori", "Kaspi", "Mtskheta", "Tbilisi"]),
-        ("Center (Khashuri)", Side.Red, ["Tskhinvali", "Kareli", "Khashuri", "Zestafoni", "Kutaisi"]),
-        ("North (Darial)", Side.Red, ["Vladikavkaz", "Kazbegi", "Pasanauri", "Dusheti", "Mtskheta"]),
-    ];
-    // passes the 512 m grid does not yield
-    static readonly (string A, string B, string Name)[] Passes = [("Alagir", "Java", "Roki Tunnel"), ("Vladikavkaz", "Kazbegi", "Darial"), ("Kazbegi", "Pasanauri", "Jvari Pass")];
-
-    // rail lines (stations in running order, branches as their own line): coastal railway Tuapse–Sochi–Sukhumi–Zugdidi,
-    // Transcaucasian railway Senaki–Kutaisi–Tbilisi, Batumi-/Poti lines, North Caucasus Mineralnye Vody–Prokhladny–Vladikavkaz.
-    static readonly string[][] RailLines =
-    [
-        ["Golovinka", "Loo", "Dagomys", "Sochi", "Hosta", "Adler", "Veseloe", "Gagra", "Gudauta", "Psyrtsha", "Sukhumi", "Ochamchira", "Gali", "Zugdidi",
-         "Senaki", "Abasha", "Samtredia", "Kutaisi", "Zestafoni", "Shrosha", "Khashuri", "Gori", "Kaspi", "Mtskheta", "Tbilisi", "Lilo", "Sagarejo"],
-        ["Ochamchira", "Tkvarcheli"], ["Senaki", "Poti"], ["Samtredia", "Lanchhuti", "Zemo-natanebi", "Kobuleti", "Batumi"], ["Zemo-natanebi", "Ozurgeti"],
-        ["Kutaisi", "Tkibuli"], ["Zestafoni", "Chiatura", "Sachhere"], ["Gori", "Tskhinvali"], ["Tbilisi", "Rustavi"], ["Tbilisi", "Marneuli"],
-        ["Vladikavkaz", "Beslan", "Elhotovo", "Prohladniy", "Novopavlovsk", "Georgievsk", "Mineral'nye Vody", "Pyatigorsk", "Essentuki", "Kislovodsk"],
-        ["Prohladniy", "Nartkala", "Nal'chik"], ["Prohladniy", "Ekaterinogradskaya", "Mozdok"], ["Beslan", "Nazran", "Karabulak"], ["Beslan", "Alagir"],
-    ];
-
     /// Where the freighter for this port comes from (nearest sea lane of its side) and with what share of the cargo – null: port of origin destroyed.
     public static (double X, double Z, double K)? SeaGate(World w, Obj port)
     {
@@ -266,149 +231,16 @@ static class Scenario
         return l.Length - 1;
     }
 
-    // side, type, axis, role, place, template, name
-    static readonly (Side S, UK K, int Ax, string Role, string At, string Tpl, string Name)[] Oob =
-    [
-        (Side.Red, UK.Mech, 0, "front", "Gali", "RU-Mech", "7th Guards Brigade (Abkhazia) 1st Bn"),
-        (Side.Red, UK.Armor, 0, "front", "Gali", "RU-Armor", "131st Motor Rifle Bde Tank Bn"),
-        (Side.Red, UK.Art, 0, "front", "Ochamchira", "RU-Art", "131st Bde Artillery Bn"),
-        (Side.Red, UK.Shorad, 0, "front", "Gali", "RU-Shorad", "131st Bde Air Defense"),
-        (Side.Red, UK.Mech, 0, "reserve", "Ochamchira", "RU-Mech", "131st Bde 2nd Motor Rifle Bn"),
-        (Side.Red, UK.Motor, 1, "front", "Gali", "RU-Motor", "Abkhazian Motorized Bn Gali"),
-        (Side.Red, UK.Motor, 0, "reserve", "Sukhumi", "RU-Motor", "Abkhazian Reserve Sukhumi"),
-        (Side.Red, UK.Armor, 2, "front", "Tskhinvali", "RU-Armor", "19th Motor Rifle Div Tank Bn"),
-        (Side.Red, UK.Mech, 2, "front", "Tskhinvali", "RU-Mech", "19th Div 503rd Motor Rifle Rgt"),
-        (Side.Red, UK.Mech, 3, "front", "Tskhinvali", "RU-Mech", "19th Div 693rd Motor Rifle Rgt"),
-        (Side.Red, UK.Art, 2, "front", "Java", "RU-Art", "19th Div Artillery Rgt"),
-        (Side.Red, UK.Shorad, 2, "front", "Tskhinvali", "RU-Shorad", "19th Div Air Defense Rgt"),
-        (Side.Red, UK.Motor, 3, "front", "Tskhinvali", "RU-Motor", "South Ossetian Bn"),
-        (Side.Red, UK.Armor, 2, "reserve", "Java", "RU-Armor", "58th Army Tank Reserve"),
-        (Side.Red, UK.Mech, 2, "reserve", "Alagir", "RU-Mech", "42nd Motor Rifle Div 70th Rgt"),
-        (Side.Red, UK.Mech, 4, "front", "Vladikavkaz", "RU-Mech", "42nd Div 71st Rgt"),
-        (Side.Red, UK.Motor, 4, "front", "Vladikavkaz", "RU-Motor", "58th Army Recon"),
-        (Side.Red, UK.Shorad, 4, "reserve", "Vladikavkaz", "RU-Shorad", "58th Army Air Defense"),
-
-        (Side.Blue, UK.Mech, 0, "front", "Zugdidi", "GE-Mech", "2nd Inf Brigade 21st Bn"),
-        (Side.Blue, UK.Mech, 0, "front", "Zugdidi", "GE-Mech", "2nd Inf Brigade 22nd Bn"),
-        (Side.Blue, UK.Art, 0, "front", "Senaki", "GE-Art", "Artillery Brigade West"),
-        (Side.Blue, UK.Shorad, 0, "front", "Zugdidi", "US-Shorad", "NATO Air Defense West"),
-        (Side.Blue, UK.Armor, 0, "reserve", "Senaki", "US-Armor", "2/7 Cav (US) Tank Bn"),
-        (Side.Blue, UK.Motor, 1, "front", "Anaklia", "GE-Motor", "Coastal Defense Bn Anaklia"),
-        (Side.Blue, UK.Mech, 2, "front", "Gori", "GE-Mech", "4th Inf Brigade 41st Bn"),
-        (Side.Blue, UK.Armor, 2, "front", "Gori", "GE-Armor", "1st Tank Bn Gori"),
-        (Side.Blue, UK.Art, 2, "front", "Kaspi", "GE-Art", "Artillery Brigade East"),
-        (Side.Blue, UK.Shorad, 2, "front", "Gori", "GE-Shorad", "Air Defense Bn East"),
-        (Side.Blue, UK.Motor, 3, "front", "Kareli", "GE-Motor", "3rd Inf Brigade 31st Bn"),
-        (Side.Blue, UK.Mech, 2, "reserve", "Mtskheta", "US-Mech", "1/8 Inf (US) Bradley Bn"),
-        (Side.Blue, UK.Armor, 2, "reserve", "Tbilisi", "US-Armor", "1/64 Armor (US) Tank Bn"),
-        (Side.Blue, UK.Motor, 4, "front", "Kazbegi", "GE-Motor", "Mountain Infantry Bn Kazbegi"),
-        (Side.Blue, UK.Mech, 4, "front", "Pasanauri", "GE-Mech", "1st Inf Brigade 11th Bn"),           // depth: north and centre would otherwise fall to Mzcheta/Kutaissi on day 2
-        (Side.Blue, UK.Mech, 3, "front", "Khashuri", "GE-Mech", "3rd Inf Brigade 32nd Bn"),
-        (Side.Blue, UK.Motor, 3, "reserve", "Khashuri", "US-Motor", "2/2 SCR (US) Stryker Bn"),
-    ];
-
-    // objects: kind, side, place (town), name, value, system
-    static readonly (OK K, Side S, string At, string Name, double Value, string Sys)[] ObjDef =
-    [
-        (OK.Depot, Side.Red, "Ochamchira", "Forward Depot Ochamchira", 3, ""),
-        (OK.Depot, Side.Red, "Java", "Forward Depot Java", 3, ""),
-        (OK.Depot, Side.Red, "Vladikavkaz", "Army Depot Vladikavkaz", 4, ""),
-        (OK.Depot, Side.Red, "Sukhumi", "Depot Sukhumi", 3, ""),
-        (OK.Depot, Side.Red, "Sochi", "Army Depot Sochi", 4, ""),
-        (OK.Factory, Side.Red, "Vladikavkaz", "Arms Plant Vladikavkaz", 4, ""),
-        (OK.Factory, Side.Red, "Nal'chik", "Plant Nalchik", 3, ""),
-        (OK.Port, Side.Red, "Sochi", "Port Sochi", 3, ""),
-        (OK.Cp, Side.Red, "Vladikavkaz", "HQ 58th Army", 5, ""),
-        (OK.Cp, Side.Red, "Sukhumi", "HQ Group West", 4, ""),
-        (OK.Cp, Side.Red, "Tskhinvali", "Command Post Tskhinvali", 3, ""),
-        (OK.Ewr, Side.Red, "Gudauta", "Radar Gudauta", 3, "EWR-RU2"),
-        (OK.Ewr, Side.Red, "Java", "Radar Java", 3, "EWR-RU"),
-        (OK.Ewr, Side.Red, "Sochi", "Radar Sochi", 2, "EWR-RU2"),
-        (OK.Ewr, Side.Red, "Mozdok", "Radar Mozdok", 2, "EWR-RU"),
-        (OK.Sam, Side.Red, "Gudauta", "SA-10 Gudauta", 5, "SA-10"),
-        (OK.Sam, Side.Red, "Alagir", "SA-10 Alagir", 5, "SA-10"),
-        (OK.Sam, Side.Red, "Ochamchira", "SA-11 Ochamchira", 4, "SA-11"),
-        (OK.Sam, Side.Red, "Java", "SA-11 Java", 4, "SA-11"),
-        (OK.Sam, Side.Red, "Sochi", "SA-11 Sochi", 3, "SA-11"),
-        (OK.Sam, Side.Red, "Sukhumi", "SA-6 Sukhumi", 3, "SA-6"),
-        (OK.Sam, Side.Red, "Java", "SA-6 Java", 3, "SA-6"),
-        (OK.Sam, Side.Red, "Gudauta", "SA-15 Gudauta Airfield", 2, "SA-15"),
-        (OK.Sam, Side.Red, "Vladikavkaz", "SA-15 Vladikavkaz", 2, "SA-15"),
-
-        (OK.Depot, Side.Blue, "Senaki", "Forward Depot Senaki", 3, ""),
-        (OK.Depot, Side.Blue, "Kaspi", "Forward Depot Kaspi", 3, ""),
-        (OK.Depot, Side.Blue, "Dusheti", "Depot Dusheti", 2, ""),
-        (OK.Depot, Side.Blue, "Kutaisi", "Army Depot Kutaisi", 4, ""),
-        (OK.Depot, Side.Blue, "Tbilisi", "Army Depot Tbilisi", 4, ""),
-        (OK.Factory, Side.Blue, "Rustavi", "Steel Works Rustavi", 4, ""),
-        (OK.Factory, Side.Blue, "Zestafoni", "Plant Zestafoni", 3, ""),
-        (OK.Factory, Side.Blue, "Tbilisi", "Aircraft Plant Tbilisi", 3, ""),
-        (OK.Port, Side.Blue, "Poti", "Port Poti", 4, ""),
-        (OK.Port, Side.Blue, "Batumi", "Port Batumi", 4, ""),
-        (OK.Cp, Side.Blue, "Tbilisi", "General Staff Tbilisi", 5, ""),
-        (OK.Cp, Side.Blue, "Kutaisi", "HQ Command West", 4, ""),
-        (OK.Ewr, Side.Blue, "Kutaisi", "Radar Kutaisi", 3, "EWR-BL"),
-        (OK.Ewr, Side.Blue, "Tbilisi", "Radar Tbilisi", 3, "EWR-BL"),
-        (OK.Ewr, Side.Blue, "Senaki", "Radar Senaki", 2, "EWR-BL"),
-        (OK.Sam, Side.Blue, "Tbilisi", "Patriot Tbilisi", 5, "Patriot"),
-        (OK.Sam, Side.Blue, "Kutaisi", "Patriot Kutaisi", 5, "Patriot"),
-        (OK.Sam, Side.Blue, "Samtredia", "Hawk Samtredia", 3, "Hawk"),
-        (OK.Sam, Side.Blue, "Batumi", "Hawk Batumi", 3, "Hawk"),
-        (OK.Sam, Side.Blue, "Kaspi", "NASAMS Kaspi", 3, "NASAMS"),
-    ];
-
-    // bridges (Lat, Lon): hang off the nearest edge of the road network
-    static readonly (string Name, double Lat, double Lon)[] Bridges =
-    [
-        ("Inguri Bridge Rukhi", 42.552, 41.806), ("Kodori Bridge", 42.832, 41.180), ("Gumista Bridge Sukhumi", 43.030, 40.960),
-        ("Psou Bridge", 43.385, 40.005), ("Rioni Bridge Poti", 42.150, 41.690), ("Rioni Bridge Samtredia", 42.165, 42.350),
-        ("Kura Bridge Gori", 41.980, 44.100), ("Aragvi Bridge Mtskheta", 41.845, 44.715), ("Liakhvi Bridge", 42.150, 43.990),
-        ("Roki Tunnel", 42.640, 44.000), ("Darial Bridge", 42.760, 44.630), ("Tskhenis Bridge", 42.230, 42.540),
-    ];
-
-    // squadrons: side, country, type, name, place id, number, roles, playable
-    static readonly (Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] Squadrons =
-    [
-        (Side.Blue, "USA", "FA-18C_hornet", "VFA-87 Golden Warriors", 25, 12, "CAP,Escort,Sweep,Strike,SEAD,CAS,BAI,Interdiction,OCA"),
-        (Side.Blue, "USA", "F-14B", "VF-103 Jolly Rogers", 22, 10, "CAP,Escort,Sweep,Strike"),
-        (Side.Blue, "USA", "F-15ESE", "336th FS Rocketeers", 31, 12, "Strike,Interdiction,OCA,BAI,CAS,Escort"),
-        (Side.Blue, "USA", "F-16C_50", "480th FS Warhawks", 23, 12, "SEAD,Strike,CAP,BAI,CAS"),
-        (Side.Blue, "USA", "F-15C", "493rd FS Grim Reapers", 29, 12, "CAP,Sweep,Escort"),
-        (Side.Blue, "USA", "A-10C_2", "74th FS Flying Tigers", 24, 10, "CAS,BAI,Interdiction"),
-        (Side.Blue, "Georgia", "Su-25T", "Georgian Air Force 1st Squadron", 23, 8, "CAS,BAI"),
-        (Side.Blue, "USA", "E-3A", "961st AACS", 29, 2, "AWACS"),
-        (Side.Blue, "USA", "KC135MPRS", "909th ARS (Basket)", 30, 3, "Tanker"),
-        (Side.Blue, "USA", "KC-135", "909th ARS (Boom)", 30, 3, "Tanker"),
-
-        (Side.Red, "Russia", "Su-27", "3rd Fighter Aviation Regiment", 21, 12, "CAP,Sweep,Escort"),
-        (Side.Red, "Russia", "MiG-29S", "31st Fighter Aviation Regiment", 18, 12, "CAP,Escort,Sweep"),
-        (Side.Red, "Russia", "Su-30", "3624th Air Base", 15, 12, "Sweep,CAP,Strike,SEAD"),
-        (Side.Red, "Russia", "MiG-31", "Interceptor Squadron Mozdok", 28, 8, "CAP"),
-        (Side.Red, "Russia", "Su-24M", "559th Bomber Regiment", 16, 10, "Strike,Interdiction,OCA,SEAD"),
-        (Side.Red, "Russia", "Su-25", "368th Assault Aviation Regiment", 27, 12, "CAS,BAI"),
-        (Side.Red, "Russia", "Su-25", "Assault Squadron Sukhumi", 20, 8, "CAS,BAI"),
-        (Side.Red, "Russia", "Su-34", "47th Bomber Regiment", 26, 12, "Strike,Interdiction,OCA,BAI"),
-        (Side.Red, "Russia", "Tu-22M3", "52nd Bomber Regiment", 28, 6, "Strike"),
-        (Side.Red, "Russia", "A-50", "A-50 Squadron", 26, 2, "AWACS"),
-
-        (Side.Blue, "USA", "AH-64D_BLK_II", "1-227th ARB Apache", 23, 8, "CAS,BAI"),
-        (Side.Blue, "USA", "AH-64D_BLK_II", "1-227th ARB Apache (B Company)", 30, 6, "CAS,BAI"),
-        (Side.Blue, "USA", "UH-1H", "Dustoff Kutaisi (CSAR)", 25, 6, "CSAR"),
-        (Side.Red, "Russia", "Mi-24P", "55th Helicopter Regiment", 27, 8, "CAS,BAI"),
-        (Side.Red, "Russia", "Mi-24P", "Helicopter Squadron Gudauta", 21, 6, "CAS,BAI"),
-        (Side.Red, "Russia", "Mi-8MT", "Rescue Squadron Gudauta (CSAR)", 21, 4, "CSAR"),
-
-        (Side.Blue, "USA", "C-130J-30", "37th Airlift Squadron", 22, 6, "Transport"),
-        (Side.Blue, "USA", "C-17A", "62nd Airlift Wing", 29, 3, "Transport"),
-        (Side.Red, "Russia", "IL-76MD", "235th Transport Aviation Regiment", 26, 4, "Transport"),
-        (Side.Red, "Russia", "An-26B", "Transport Squadron Maykop", 16, 4, "Transport"),
-    ];
-
     /// Selectable carriers (DCS type): Supercarrier module or free
     public static readonly Dictionary<string, (string Name, int Tacan, string Cs)> Carriers = new()
     {
         ["CVN_75"] = ("CVN-75 Harry S. Truman", 75, "TRU"), ["Stennis"] = ("CVN-74 John C. Stennis", 74, "STN"),
+        ["Tarawa"] = ("LHA-1 Tarawa", 71, "TRW"),            // the amphibious assault ship: the deck of the Harriers
     };
+
+    /// What a deck takes: the catapult carriers fly the fleet fighters and the Hornets, the LHA the short-length Harrier and the helicopters.
+    public static bool Deck(string ship, string type) => ship == "Tarawa" ? type == "AV8BNA" || Airframe.Helo(type) : type == "FA-18C_hornet" || type.StartsWith("F-14");
+    public static bool Catapult(string ship) => ship != "Tarawa";
 
     public static Node Town(World w, string name) => Find(w, name) ?? throw new Exception("Town missing from the road network: " + name);
     public static Node? Find(World w, string name) => w.Nodes.FirstOrDefault(n => n.Name == name);   // save of an older generated position: places of the newly generated one may be missing
@@ -422,32 +254,8 @@ static class Scenario
             if (w.Th.Height(nx, nz) > 3 && !w.Th.Clipped(nx, nz) && w.Objs.All(o => Geo.Dist(o.X, o.Z, nx, nz) > 1500)) return (nx, nz);   // criterion as in the .miz snap (Theater.Land): nothing in the sea, save == .miz
         }
         var p = w.Th.Land(x + dist, z, 24000);                // shallow coast: land can lie beyond 8 km
-        return (p.X, p.Z);
+        return w.Th.Sea(p.X, p.Z) ? (x, z) : (p.X, p.Z);      // an island with nothing near: stay at the place itself rather than in the water
     }
-
-    // decoys: air defence like any other for the enemy (radar warning, cartridge, target), but they never fire. Recon flights expose them.
-    static readonly (Side S, string At, string Name, string Sys)[] Decoys =
-        [(Side.Red, "Sukhumi", "SA-11 Sukhumi", "SA-11"), (Side.Red, "Gagra", "SA-6 Gagra", "SA-6"), (Side.Blue, "Kutaisi", "Hawk Kutaisi", "Hawk"), (Side.Blue, "Khashuri", "NASAMS Khashuri", "NASAMS")];
-    // reinforcements: hour after the start of the war, side, type, place, template, name
-    static readonly (int H, Side S, UK K, string At, string Tpl, string Name)[] Reinforcements =
-    [
-        (18, Side.Red, UK.Armor, "Sochi", "RU-Armor", "20th Guards Motor Rifle Div Tank Bn"),
-        (24, Side.Red, UK.Mech, "Vladikavkaz", "RU-Mech", "19th Div 429th Motor Rifle Rgt"),
-        (36, Side.Red, UK.Mech, "Sochi", "RU-Mech", "7th Air Assault Div 108th Rgt"),
-        (48, Side.Red, UK.Armor, "Vladikavkaz", "RU-Armor", "58th Army 2nd Tank Bn"),
-        (60, Side.Red, UK.Art, "Sochi", "RU-Art", "20th Div Artillery Bn"),
-        (72, Side.Red, UK.Mech, "Vladikavkaz", "RU-Mech", "76th Airborne Div 104th Rgt"),
-        (30, Side.Blue, UK.Mech, "Tbilisi", "GE-Mech", "5th Inf Brigade 51st Bn"),
-        (54, Side.Blue, UK.Armor, "Batumi", "US-Armor", "3/69 Armor (US) Tank Bn"),
-        (78, Side.Blue, UK.Mech, "Batumi", "US-Mech", "2/7 Inf (US) Bradley Bn"),
-        (96, Side.Blue, UK.Art, "Kutaisi", "US-Art", "1/41 FA (US) Artillery Bn"),
-        (120, Side.Blue, UK.Motor, "Tbilisi", "US-Motor", "1/2 SCR (US) Stryker Bn"),
-        (-6, Side.Blue, UK.Armor, "Batumi", "TR-Armor", "Turkish 1st Armored Bde Tank Bn"),         // H < 0: after joining the war (Setup.Join)
-        (-18, Side.Blue, UK.Mech, "Batumi", "TR-Mech", "Turkish 14th Mech Bde 1st Bn"),
-        (-30, Side.Blue, UK.Art, "Batumi", "TR-Art", "Turkish 14th Mech Bde Artillery Bn"),
-        (-8, Side.Red, UK.Armor, "Vladikavkaz", "RU-Armor", "4th Guards Tank Div Tank Bn"),
-        (-20, Side.Red, UK.Mech, "Sochi", "RU-Mech", "2nd Guards Motor Rifle Div 1st Bn"),
-    ];
 
     public static Unit NewUnit(World w, Side s, UK k, int ax, string role, Node n, string tpl, string name)
     {
@@ -476,49 +284,4 @@ static class Scenario
         return (s, o.Country, type, name, o.Base, Math.Clamp((int?)x["N"] ?? 8, 1, 24), o.Type == type || pf.Roles == "" ? o.Roles : pf.Roles);
     }
 
-    // opening position Caucasus (at the end: needs the fields above)
-    public static readonly Setup Caucasus = new()
-    {
-        Id = "caucasus", Map = "Caucasus", Name = "Caucasus", Cv = (41.85, 40.95),           // carrier: Black Sea west of Batumi
-        Text = "Red (Russia, Abkhazia, South Ossetia) attacks Georgia, NATO supports Blue. Five axes, supply by rail, road and sea.",
-        BlueText = "Blue – Georgia + NATO", RedText = "Red – Russia",
-        Start = "War in the Caucasus: Russian forces attack from Abkhazia and South Ossetia. NATO supports Georgia from the air.",
-        RedC = "Russia", BlueC = "Georgia", BlueSite = "USA", RedIds = [0, 18, 19], BlueIds = [2, 16, 3],
-        BullBlue = new(-284583, 685030), BullRed = new(-165163, 460902),      // Kutaisi and Sochi respectively
-        Owner = CaucasusOwner, InWar = (x, z) => x > -400000 && x < 20000 && z > 420000 && z < 965000,
-        BlueBases = [22, 23, 24, 25, 29, 30, 31],
-        Axes = AxesDef, Passes = Passes, Snow = [("Kazbegi", "Pasanauri"), ("Alagir", "Java")], SnowText = "Jvari Pass and Roki Tunnel", Rail = RailLines,
-        Sea = [(Side.Blue, -300000, 470000, ""), (Side.Red, -170000, 360000, "")],    // Blue over the open Black Sea, Red from Novorossiysk/Crimea
-        Gates = [(Side.Red, "Mineral'nye Vody", 250, 350), (Side.Red, "Golovinka", 150, 250), (Side.Blue, "Rustavi", 300, 450)],   // rail: Red from Rostov and Tuapse, Blue from Azerbaijan
-        Cargo = port => port.Name.Contains("Batumi") ? (250, 550) : (400, 400),   // Batumi has the oil terminal
-        Oob = Oob, Objs = ObjDef, Bridges = Bridges, Sqns = Squadrons, Decoys = Decoys, Reinf = Reinforcements,
-        AirReinf = [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", 29, 10, "CAP,Sweep,Escort"), (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", 26, 12, "Strike,Interdiction,OCA,BAI"),
-                    (60, Side.Blue, "USA", "F-16C_50", "555th FS Triple Nickel", 31, 12, "SEAD,Strike,CAP,BAI,CAS"), (72, Side.Red, "Russia", "Su-27", "790th Fighter Aviation Regiment", 15, 12, "CAP,Sweep,Escort"),
-                    (-12, Side.Blue, "Turkey", "F-16C_50", "191st Filo Kobra", 22, 12, "CAP,Escort,Strike,SEAD,BAI,CAS"), (-12, Side.Red, "Russia", "Su-30", "120th Fighter Aviation Regiment", 15, 12, "Sweep,CAP,Strike,SEAD")],
-        Tels = [(Side.Red, "Gudauta", 2, "Scud"), (Side.Red, "Alagir", 2, "Scud"), (Side.Blue, "Khashuri", 2, "MLRS")],
-        Join = [(Side.Blue, "Turkey enters the war on the side of Georgia: armour lands at Batumi, F-16s join the air war."), (Side.Red, "Moscow commits its strategic reserves: fresh tank and motor rifle divisions roll south.")],
-        Names = new() { ["Turkey"] = Syria.TurkishNames },
-        Support = [(Side.Blue, "Magic", -352000, 760000, 9000, "AWACS"), (Side.Blue, "Texaco", -330000, 690000, 7000, "Tanker"), (Side.Blue, "Shell", -345000, 845000, 7600, "Tanker"), (Side.Red, "A-50", -105000, 640000, 9000, "AWACS")],
-        Caps = [("West", 0, true, Side.None, 0, 0), ("East", 2, false, Side.None, 0, 0)],
-        RedNames = Callsigns.RedNames, BlueNames = Callsigns.UsNames, BlueFirst = Callsigns.UsFirst, HostNames = Callsigns.GeoNames, Temp = 12,
-    };
-
-    // further opening positions as in BMS: counterattack after the first losses, own offensive
-    static readonly Setup CaucasusCounter = Caucasus with
-    {
-        Id = "caucasus-counter", Name = "Caucasus: Counterstrike",
-        Text = "Day three: Russia holds Zugdidi, Anaklia, Senaki and Gori. Georgia and NATO strike back before the line hardens.",
-        Start = "Counterstrike in the Caucasus: Russian forces stand at Senaki and Gori. NATO air power must stop them and open the way back.",
-        Held = [("Zugdidi", Side.Red), ("Anaklia", Side.Red), ("Senaki", Side.Red), ("Gori", Side.Red)],
-        Axes = [.. AxesDef.Select(a => a.Name.StartsWith("West") || a.Name.StartsWith("East") ? a with { Push = Side.Blue } : a)],
-        Reinf = [.. Reinforcements.Select(r => r.S == Side.Blue && r.H > 0 ? r with { H = r.H / 2 } : r)],
-    };
-    static readonly Setup CaucasusOffensive = Caucasus with
-    {
-        Id = "caucasus-offensive", Name = "Caucasus: Liberation",
-        Text = "Blue attacks: Georgia and NATO move to retake Abkhazia and South Ossetia. Russian reserves are days away.",
-        Start = "Operation Liberation: Georgian and NATO forces cross into Abkhazia and South Ossetia.",
-        Axes = [.. AxesDef.Select(a => a with { Push = Side.Blue })],
-        Reinf = [.. Reinforcements.Select(r => r.H < 0 ? r : r.S == Side.Blue ? r with { H = r.H / 2 } : r with { H = r.H + 24 })],
-    };
 }

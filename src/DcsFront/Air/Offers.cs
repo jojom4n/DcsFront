@@ -56,7 +56,8 @@ class MissionBoard
         var bb = Stations.BaseOf(w, q);
         var t0 = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(Geo.Dist(bb.X, bb.Z, x.Pos.X, x.Pos.Z) * 1.15 / Airframe.PerfOf(q.Type).Spd));
         var dup = Stations.Similar(w, s, x.Pos, task, t0);
-        if (dup != null) throw new ArgumentException($"{task} at {Stations.TargetName(w, kind, id)} is already planned for {dup.Tot:HH:mm} – pick another target or fly with that package");
+        // the list keeps a planned target at half score for a second strike: only a neighbouring target inside the band is a duplicate
+        if (dup != null && !(dup.TargetKind == kind && dup.Target == id)) throw new ArgumentException($"{task} at {Stations.TargetName(w, kind, id)} is already planned for {dup.Tot:HH:mm} – pick another target or fly with that package");
         var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, sqn) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
         return Lead(w, w.Flights.First(f => f.Pkg == pk.Id && f.Sqn == sqn));
     }

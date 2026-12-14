@@ -27,16 +27,17 @@ static class MissionAir
         var up = Geo.Move(c, hdg, 40000);
         x.Cv = ++x.Uid;
         bool sc = cv.Sys.StartsWith("CVN_");
-        var tasks = new List<Dictionary<string, object?>>
+        var tasks = new List<Dictionary<string, object?>?>
         {
             MissionTasks.Wrapped("ActivateBeacon", Mission.D(("type", 4), ("system", 3), ("AA", false), ("unitId", x.Cv), ("modeChannel", "X"), ("channel", ch), ("callsign", cs), ("bearing", true), ("frequency", (1087.0 + ch) * 1e6))),
-            MissionTasks.Wrapped("ActivateICLS", Mission.D(("type", 131584), ("channel", 11), ("unitId", x.Cv))),
+            Scenario.Catapult(cv.Sys) ? MissionTasks.Wrapped("ActivateICLS", Mission.D(("type", 131584), ("channel", 11), ("unitId", x.Cv))) : null,   // the Tarawa recovers short and vertical: no approach system
         };
         if (sc) { tasks.Add(MissionTasks.Wrapped("ActivateLink4", Mission.D(("unitId", x.Cv), ("frequency", 336000000)))); tasks.Add(MissionTasks.Wrapped("ActivateACLS", Mission.D(("unitId", x.Cv)))); }
-        for (int i = 0; i < tasks.Count; i++) tasks[i]["number"] = i + 1;
+        var shot = tasks.Where(t => t != null).Select(t => t!).ToList();
+        for (int i = 0; i < shot.Count; i++) shot[i]["number"] = i + 1;
         var pts = Enumerable.Range(0, 10).Select(i => (object?)Mission.D(("x", (i % 2 == 0 ? c : up).X), ("y", (i % 2 == 0 ? c : up).Z), ("alt", 0), ("alt_type", "BARO"), ("type", "Turning Point"), ("action", "Turning Point"),
             ("speed", 12.9), ("speed_locked", true), ("ETA", 0), ("ETA_locked", i == 0), ("name", ""), ("formation_template", ""),
-            ("task", Mission.D(("id", "ComboTask"), ("params", Mission.D(("tasks", i == 0 ? tasks.Cast<object?>().ToList() : Mission.L()))))))).ToList();
+            ("task", Mission.D(("id", "ComboTask"), ("params", Mission.D(("tasks", i == 0 ? shot.Cast<object?>().ToList() : Mission.L()))))))).ToList();
         double rad = hdg * Math.PI / 180;
         object? Ship(string type, string n, int id, P p) => Mission.D(("type", type), ("unitId", id), ("name", n), ("skill", "Excellent"), ("x", p.X), ("y", p.Z), ("heading", rad),
             ("frequency", 127500000), ("modulation", 0), ("transportable", Mission.D(("randomTransportable", false))));
@@ -44,7 +45,7 @@ static class MissionAir
         x.Add(Side.Blue, "USA", "ship", Mission.D(("groupId", ++x.Gid), ("name", "CV " + name), ("hidden", false), ("visible", false), ("start_time", 0), ("tasks", Mission.D()),
             ("hiddenOnMFD", false), ("hiddenOnPlanner", false), ("lateActivation", false), ("uncontrolled", false), ("route", Mission.D(("points", pts))), ("units", units), ("x", c.X), ("y", c.Z)));
         if (x.Mine.Any(f => Home(w, f).Id < 0))
-            x.Notes.Add($"Carrier {name}: TACAN {ch}X {cs}, ICLS 11{(sc ? ", Link 4 336.0, ACLS" : "")}, radio 127.5 AM, heading {hdg:000}° into the wind.");
+            x.Notes.Add($"Carrier {name}: TACAN {ch}X {cs}{(Scenario.Catapult(cv.Sys) ? ", ICLS 11" + (sc ? ", Link 4 336.0, ACLS" : "") : ", no ICLS – short and vertical recovery")}, radio 127.5 AM, heading {hdg:000}° into the wind.");
     }
 
     internal static P Wing(P lead, double hdg, int n) => n == 1 ? lead : Geo.Move(lead, hdg + 180 + (n % 2 == 0 ? -35 : 35), 250.0 * (n - 1));

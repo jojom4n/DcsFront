@@ -32,10 +32,14 @@ static class BaseTest
         var w = OrbatBuild.Create(th, 1);
         Console.WriteLine($"       setup {sw.ElapsedMilliseconds} ms: {w.Nodes.Count} places, {w.Edges.Count(e => !e.Rail)} roads, {w.Edges.Count(e => e.Rail)} rail lines, {w.Objs.Count} objects, {w.Units.Count} units, {w.Sqns.Count} squadrons");
         check(w.Axes.All(a => a.Keys.Count >= 4 && FrontGeo.Front(w, a) != null), "axes with a front");
-        var seaObjs = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge) && th.Sea(o.X, o.Z)).Select(o => o.Name).ToList();
-        check(seaObjs.Count == 0, "no objects in the sea " + string.Join(", ", seaObjs));   // bridges span rivers, airbases come from DCS
+        var seaObjs = w.Objs.Where(o => o.Kind is not (OK.Airbase or OK.Bridge or OK.Port) && th.Sea(o.X, o.Z)).Select(o => o.Name).ToList();
+        check(seaObjs.Count == 0, "no objects in the sea " + string.Join(", ", seaObjs));   // bridges span rivers, airbases come from DCS, a harbour stands in its own roadstead
+        // supply comes in at the field army's depot and at the places named as gates: everything of a side must stand on
+        // a road or rail line leading back to one of them, over ground that side holds
+        int[] Sources(Side s) => [.. w.Objs.Where(d => d.Side == s && d.Name.StartsWith("Army") && d.Node >= 0).Select(d => d.Node)
+            .Concat(w.S.Gates.Where(g => g.S == s).Select(g => w.Nodes.FirstOrDefault(n => n.Name == g.At)?.Id ?? -1)).Where(n => n >= 0)];
         var cut = w.Objs.Where(o => o.Node >= 0 && o.Kind is OK.Depot or OK.Airbase or OK.Factory or OK.Port)
-            .Where(o => !w.Objs.Any(d => d.Side == o.Side && d.Name.StartsWith("Army") && FrontGeo.Path(w, d.Node, o.Node, o.Side, true) != null)).Select(o => o.Name).ToList();
+            .Where(o => !Sources(o.Side).Any(n => FrontGeo.Path(w, n, o.Node, o.Side, true) != null || FrontGeo.Path(w, n, o.Node, o.Side, true, rail: true) != null)).Select(o => o.Name).ToList();
         check(cut.Count == 0, "supply network connected " + string.Join(", ", cut));
         var json = w.ToJson();
         check(World.FromJson(json, th).ToJson() == json, $"save/load lossless ({json.Length / 1024} KB)");
@@ -145,7 +149,9 @@ static class BaseTest
             "rail blocked: factories send truck convoys over the road");
         var g = OrbatBuild.Create(th, 4);
         War.Advance(g, g.Time.AddHours(3));
-        var mf = g.Flights.FirstOrDefault(f => f.Status == "planned" && !f.Player && f.TargetKind == "obj" && f.Takeoff > g.Time.AddMinutes(2));
+        bool Next(Flight f) => f.Status == "planned" && !f.Player && f.TargetKind == "obj" && Loadout.Attack.Contains(f.Task) && f.Takeoff > g.Time.AddMinutes(2);   // Recon stays on a destroyed target on purpose
+        for (int i = 0; i < 8 && g.Flights.FirstOrDefault(Next) is null; i++) War.Advance(g, g.Time.AddHours(1));   // the next strike launch is still on the ground
+        var mf = g.Flights.FirstOrDefault(Next);
         if (mf != null) { g.Objs.First(o => o.Id == mf.Target).Health = 0; War.Advance(g, g.Time.AddMinutes(1)); }
         check(mf?.Status == "cancelled", $"ATO cancels the attack on a destroyed target ({mf?.Callsign}: {mf?.Result})");
 
@@ -182,7 +188,9 @@ static class BaseTest
 
         var m = OrbatBuild.Create(th, 5, at: SelfTest.Dawn);
         War.Advance(m, m.Time.AddHours(3));
-        var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(m, f).Player && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target"))
+        var pf = m.Flights.Where(f => f.Side == Side.Blue && f.Status == "planned" && Sar.SqnOf(m, f).Player && Loadout.Attack.Contains(f.Task) && f.Route.Any(r => r.Kind == "target")
+                && m.Objs.Any(o => o.Kind == OK.Airbase && o.BaseId > 0 && Geo.Dist(o.X, o.Z, f.Route[0].X, f.Route[0].Z) < 30000)
+                && Mission.Fit(f, "cold", m.Time) == "cold")   // on a ramp, not on the carrier: the test reads the hardstand warehouse; and the mission build still starts it cold, not in the air
             .OrderBy(f => f.Type == "FA-18C_hornet" ? 0 : 1).ThenBy(f => f.Takeoff).FirstOrDefault();      // prefer the Hornet: test the cartridge with it
         check(pf != null, "a playable attack flight in the ATO");
         var cap = m.Flights.First(f => f.Status == "planned" && f.Route.Any(r => r.Kind == "orbit2"));

@@ -21,23 +21,27 @@ public sealed class Decl
     // what else the file may name: the order of battle by name, the tracks to fly, the logistics of the ports.
     // Where they stand stays ours; only what exists and in what quantity comes from the file.
     public (Side S, string Name, string Type, string Base, int N, string Roles, bool Carrier)[] Sqns = [];
-    public (int H, Side S, string Kind, string Tpl, string At, int N)[] Rein = [];           // ground reinforcements, hour after the start (H < 0: after Join)
+    public (int H, Side S, string Kind, string Tpl, string At, int N, string Name)[] Rein = [];   // ground reinforcements, hour after the start (H < 0: after Join)
     public (int H, Side S, string Type, string Name, string Base, int N, string Roles)[] AirReinf = [];
     public string[] SamRed = [], SamBlue = [];                                              // keys of Scenario.Sams, placed in the listed order
     public string[] GroundRed = [], GroundBlue = [];                                        // keys of Scenario.Templates for the units on the axes
     public int AxMax = 3; public string[] AxNames = [];                                     // how many axes and what they are called
+    public Side[] AxPush = [];                                                              // who attacks on each axis (in the order of the names; missing = Red)
     public (double Lat, double Lon) Cv = (0, 0); public string[] CarrierSqns = [];          // carrier on the open sea, and which squadrons embark
     public Dictionary<string, string[]> Names = [];                                         // pilot name pools by country (or red / blue / host)
     public (Side S, int PerDay, string Sys, string At, int N)[] Rockets = [];                // missile or drone brigades and their launchers
     public (string Name, int Ax, bool Night, Side S, string At)[] Caps = [];                 // CAP tracks: at the front of an axis (Ax ≥ 0) or fixed over At
     public (Side S, string Name, string At, double Alt, string Task)[] Support = [];         // AWACS / tanker orbits
     public (string At, double Mun, double Pol)[] Cargo = [];                                 // what a port delivers (munitions, fuel in tons)
+    public (Side S, string At)[] Ports = [];                                          // the harbours of a side; without them the largest coastal place with a sea approach is one
+    public (Side S, string At, string Sys)[] Decoys = [];                             // air defence that never fires: reconnaissance exposes it
+    public (Side S, string At, double Mun, double Pol)[] Gates = [];                         // feed-in from outside the map (rail town or port), every 12 h
     public (string Place, Side S)[] Held = [];                                              // places already in the other side's hands at the start
     public (Side S, string Text)[] Join = [];                                               // allies that join during the war
 
     static readonly string[] Kinds = ["capture", "hold", "airbase", "blockade", "airsup", "decapitate"];
     static readonly string[] Keys = ["id", "name", "map", "date", "story", "coalitions", "airports", "objectives", "deadlineDays",
-        "axes", "sam", "ground", "squadrons", "carrier", "reinforcements", "airframeReinf", "names", "rocket", "caps", "support", "cargo", "held", "join"];
+        "axes", "sam", "ground", "squadrons", "carrier", "reinforcements", "airframeReinf", "names", "rocket", "caps", "support", "cargo", "ports", "decoys", "gates", "held", "join"];
     /// Roles a squadron may be given: the task vocabulary of tasks.txt plus the two support roles that fly orbits.
     static readonly string[] Roles = [.. Tasks.All.Keys, "AWACS", "Tanker"];
 
@@ -59,7 +63,7 @@ public sealed class Decl
     {
         Id = Id, Map = Map, Name = Name, Text = Summary, Start = Opening, BlueText = BlueText, RedText = RedText,
         RedC = RedC.Length > 0 ? RedC[0] : "", BlueC = BlueC.Length > 0 ? BlueC[0] : "",
-        Date = Date, Objectives = Objectives, DeadlineDays = DeadlineDays,
+        Date = Date, Objectives = Objectives, DeadlineDays = DeadlineDays, Cv = Cv, CarrierSqns = [.. CarrierSqns],
     };
 
     public bool Red(string airfield) => RedAir.Contains(airfield, StringComparer.OrdinalIgnoreCase);
@@ -120,7 +124,12 @@ public sealed class Decl
             return string.Join(",", rs);
         }
 
-        if (j["axes"] is JsonObject ax) { d.AxMax = Int(ax["max"], 3, "axes.max"); d.AxNames = Arr(ax["names"], "axes.names"); }
+        if (j["axes"] is JsonObject ax)
+        {
+            d.AxMax = Int(ax["max"], 3, "axes.max"); d.AxNames = Arr(ax["names"], "axes.names");
+            if (ax["push"] is JsonArray pl) d.AxPush = [.. pl.Select((p, i) => Sd(p!, $"axes.push[{i}]"))];
+            else if (ax["push"] is { } p1) d.AxPush = [Sd(p1, "axes.push")];
+        }
         else if (j["axes"] is JsonArray axl) d.AxNames = Arr(axl, "axes");
         if (j["sam"] is JsonObject sm) { d.SamRed = Arr(sm["red"], "sam.red"); d.SamBlue = Arr(sm["blue"], "sam.blue"); }
         else if (j["sam"] is JsonArray ams) d.SamRed = d.SamBlue = Arr(ams, "sam");
@@ -153,7 +162,7 @@ public sealed class Decl
                 if (!Enum.TryParse<UK>(kind, true, out var uk)) throw Bad($"reinforcements.kind {kind} is not one of {string.Join(", ", Enum.GetNames<UK>())}");
                 var tpl = Text(g, "template", "");
                 if (!Scenario.Templates.ContainsKey(tpl)) throw Bad($"ground template {tpl} is not in the catalogue");
-                d.Rein = [.. d.Rein, (Int(g["h"], 24, "reinforcements.h"), Sd(g["side"], "reinforcements.side"), uk.ToString(), tpl, Text(g, "at", ""), Int(g["n"], 1, "reinforcements.n"))];
+                d.Rein = [.. d.Rein, (Int(g["h"], 24, "reinforcements.h"), Sd(g["side"], "reinforcements.side"), uk.ToString(), tpl, Text(g, "at", ""), Int(g["n"], 1, "reinforcements.n"), Text(g, "name", ""))];
             }
         if (j["airframeReinf"] is JsonArray ar)
             foreach (var o in ar)
@@ -196,6 +205,29 @@ public sealed class Decl
                 if (o is not JsonObject g) throw Bad("cargo: each entry is an object");
                 d.Cargo = [.. d.Cargo, (Text(g, "at", ""), Num(g["mun"], 400, "cargo.mun"), Num(g["pol"], 400, "cargo.pol"))];
             }
+        if (j["gates"] is JsonArray gt)
+            foreach (var o in gt)
+            {
+                if (o is not JsonObject g) throw Bad("gates: each entry is an object");
+                d.Gates = [.. d.Gates, (Sd(g["side"], "gates.side"), Text(g, "at", ""), Num(g["mun"], 250, "gates.mun"), Num(g["pol"], 350, "gates.pol"))];
+            }
+        else if (j["gates"] is not null) throw Bad("key gates must be a list of { side, at, mun, pol }");
+        if (j["ports"] is JsonArray pr)
+            foreach (var o in pr)
+            {
+                if (o is not JsonObject g) throw Bad("ports: each entry is an object");
+                d.Ports = [.. d.Ports, (Sd(g["side"], "ports.side"), Text(g, "at", ""))];
+            }
+        else if (j["ports"] is not null) throw Bad("key ports must be a list of { side, at }");
+        if (j["decoys"] is JsonArray dc)
+            foreach (var o in dc)
+            {
+                if (o is not JsonObject g) throw Bad("decoys: each entry is an object");
+                var sys = Text(g, "sys", "");
+                if (!Scenario.Sams.ContainsKey(sys)) throw Bad($"decoy system {sys} is not in the catalogue");
+                d.Decoys = [.. d.Decoys, (Sd(g["side"], "decoys.side"), Text(g, "at", ""), sys)];
+            }
+        else if (j["decoys"] is not null) throw Bad("key decoys must be a list of { side, at, sys }");
         if (j["held"] is JsonArray hd)
             foreach (var o in hd)
                 d.Held = [.. d.Held, o is JsonObject g ? (Text(g, "place", ""), Sd(g["side"], "held.side")) : throw Bad("held: each entry is { place, side }")];
@@ -220,7 +252,7 @@ public sealed class Decl
         foreach (var (side, list) in new[] { ("red", d.RedAir), ("blue", d.BlueAir), ("neutral", d.NeutralAir) })
             foreach (var a in list)
                 if (!known.Any(k => k.Name.Equals(a, StringComparison.OrdinalIgnoreCase)))
-                    r.Add($"airfield {a} ({side}) is not on {th.Map.Name}; the map has {string.Join(", ", known.Take(6).Select(k => k.Name))}{(known.Count > 6 ? ", ..." : "")}");
+                    r.Add($"airfield {a} ({side}) is not on {th.Map.Name}; the map has {string.Join(", ", known.Select(k => k.Name))}");
         foreach (var c in d.RedC.Concat(d.BlueC))
             if (!Mission.Countries.ContainsKey(c)) r.Add($"country {c} is not a DCS country we can spawn");
         foreach (var n in d.Names.Keys.Where(k => k is not ("red" or "blue" or "host") && !Mission.Countries.ContainsKey(k)))
@@ -265,6 +297,26 @@ public sealed class Decl
             else if (g.Kind == "blockade" && (t == null || !Coast(t.X, t.Z)))
                 r.Add($"objective blockade needs a coastal place, {place} is not one");
         }
+        bool Place(string name) => land.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        // the places a file names have to be places of this war: reinforcements march to them, launchers stand at them,
+        // a held one already changed side - all are looked up by name when the opening position is built
+        foreach (var (place, side) in d.Held)
+            if (!Place(place)) r.Add($"held {place} ({side.Label()}) is not a place the war on {th.Map.Name} has; it has {string.Join(", ", land.Select(x => x.Name))}");
+        foreach (var at in d.Rein.Where(x => x.At.Length > 0).Select(x => x.At).Concat(d.Rockets.Where(x => x.At.Length > 0).Select(x => x.At)).Distinct())
+            if (!Place(at)) r.Add($"reinforcement or rocket position {at}: not a place the war on {th.Map.Name} has");
+        foreach (var (side, at, _, _) in d.Gates)
+            if (!Place(at)) r.Add($"gate {at} ({side.Label()}): not a place the war on {th.Map.Name} has");
+        // a harbour town: water in front of it. The marker of a town on the shore can stand well inland (Sochi),
+        // so the question is whether the sea lies within reach of the place, not whether its dot is wet.
+        bool SeaNear(double x, double z) => Enumerable.Range(0, 16).Any(i => Geo.Move(new P(x, z), i * 22.5, 15000) is var q && th.Water(q.X, q.Z));
+        foreach (var (side, at) in d.Ports)
+        {
+            var t = th.Towns.FirstOrDefault(x => x.Name.Equals(at, StringComparison.OrdinalIgnoreCase));
+            if (t == null) r.Add($"port {at} ({side.Label()}): not a place of {th.Map.Name}");
+            else if (!SeaNear(t.X, t.Z)) r.Add($"port {at} ({side.Label()}): the sea is more than 15 km from this place");
+        }
+        foreach (var (side, at, sys) in d.Decoys)
+            if (!Place(at)) r.Add($"decoy {sys} {at} ({side.Label()}): not a place the war on {th.Map.Name} has");
         if (d.Cv.Lat != 0 && Geo.ToXZ(d.Cv.Lat, d.Cv.Lon) is var (cx, cz) && !th.Water(cx, cz)) r.Add($"carrier.at {d.Cv.Lat}, {d.Cv.Lon} is not on the sea");
         return r;
     }

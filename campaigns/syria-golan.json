@@ -1,0 +1,656 @@
+{
+  "id": "syria-golan",
+  "name": "Syria: Golan Counterstrike",
+  "map": "Syria",
+  "date": "2024-04-15",
+  "story": {
+    "summary": "Day two: Syrian armour holds Ghajar, Qiryat Shemona and Ramtha. Israel and Jordan counterattack while the reserves arrive.",
+    "opening": "Counterstrike on the Golan: Syrian forces stand in Galilee and northern Jordan. Israeli and Jordanian brigades attack to throw them back.",
+    "blue": "Blue – Israel, Jordan + USA",
+    "red": "Red – Syria + Russia"
+  },
+  "coalitions": {
+    "red": [
+      "Syria",
+      "Russia",
+      "Iran"
+    ],
+    "blue": [
+      "Israel",
+      "Jordan",
+      "USA"
+    ]
+  },
+  "airports": {
+    "red": [
+      "Damascus",
+      "Mezzeh",
+      "Dumayr",
+      "Marj Ruhayyil",
+      "Khalkhalah",
+      "Sayqal",
+      "Shayrat",
+      "Tiyas",
+      "Hama",
+      "Latakia",
+      "Minakh",
+      "Abu al-Duhur",
+      "Palmyra"
+    ],
+    "blue": [
+      "Ramat David",
+      "Megiddo",
+      "Rosh Pina",
+      "Kiryat Shmona",
+      "Eyn Shemer",
+      "Tel Nof",
+      "Hatzerim",
+      "Nevatim",
+      "Hatzor",
+      "Palmachim",
+      "Ben Gurion",
+      "Herzliya",
+      "Kedem",
+      "Muwaffaq Salti",
+      "Prince Hassan",
+      "King Abdullah II",
+      "Amman",
+      "Zarqa",
+      "King Hussein"
+    ],
+    "neutral": [
+      "Beirut",
+      "Rayak",
+      "Rene Mouawad",
+      "As Suwayda",
+      "H3",
+      "H3 Northwest",
+      "H3 Southwest",
+      "T2",
+      "H4",
+      "H4 Emergency",
+      "Incirlik",
+      "Adana",
+      "Hatay",
+      "Gaziantep",
+      "Sanliurfa",
+      "Diyarbakir"
+    ]
+  },
+  "axes": {
+    "max": 3,
+    "names": [
+      "Golan Heights",
+      "Yarmouk (Irbid)",
+      "Center (Homs)"
+    ],
+    "push": [
+      "Red",
+      "Blue"
+    ]
+  },
+  "ground": {
+    "red": [
+      "SY-Mech",
+      "SY-Armor",
+      "SY-Motor",
+      "SY-Art",
+      "RU-Mech",
+      "RU-Armor"
+    ],
+    "blue": [
+      "US-Mech",
+      "US-Armor",
+      "US-Motor",
+      "US-Art",
+      "IL-Mech",
+      "IL-Armor",
+      "JO-Mech",
+      "JO-Armor"
+    ]
+  },
+  "sam": {
+    "red": [
+      "SA-6",
+      "SA-11",
+      "SA-15",
+      "SA-10"
+    ],
+    "blue": [
+      "Patriot",
+      "Hawk",
+      "NASAMS"
+    ]
+  },
+  "squadrons": [
+    {
+      "side": "Red",
+      "name": "697th Fighter Squadron (Fulcrum)",
+      "type": "MiG-29A",
+      "base": "Damascus",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "698th Fighter Squadron (Fulcrum)",
+      "type": "MiG-29S",
+      "base": "Damascus",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "819th Bomber Squadron (Fencer)",
+      "type": "Su-24M",
+      "base": "Sayqal",
+      "n": 10,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "SEAD"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "120th Mixed Aviation Regiment",
+      "type": "Su-30",
+      "base": "Latakia",
+      "n": 12,
+      "roles": [
+        "Sweep",
+        "CAP",
+        "Strike",
+        "SEAD"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "47th Bomber Regiment",
+      "type": "Su-34",
+      "base": "Latakia",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "368th Assault Aviation Regiment",
+      "type": "Su-25",
+      "base": "Marj Ruhayyil",
+      "n": 10,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Helicopter Squadron Marj Ruhayyil",
+      "type": "Mi-24P",
+      "base": "Marj Ruhayyil",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Rescue Squadron Mezzeh (CSAR)",
+      "type": "Mi-8MT",
+      "base": "Mezzeh",
+      "n": 4,
+      "roles": [
+        "CSAR"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "A-50 Detachment Hmeimim",
+      "type": "A-50",
+      "base": "Minakh",
+      "n": 2,
+      "roles": [
+        "AWACS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "117th Squadron First Jet",
+      "type": "F-16C_50",
+      "base": "Ramat David",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "69th Squadron Hammers",
+      "type": "F-15ESE",
+      "base": "Tel Nof",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "BAI",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "133rd Squadron Twin Tail Knights",
+      "type": "F-15C",
+      "base": "Tel Nof",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "253rd Squadron Negev",
+      "type": "F-16C_50",
+      "base": "Hatzerim",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "113th Squadron Hornet",
+      "type": "AH-64D_BLK_II",
+      "base": "Nevatim",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "Unit 669 (CSAR)",
+      "type": "UH-1H",
+      "base": "Ramat David",
+      "n": 6,
+      "roles": [
+        "CSAR"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "1st Squadron RJAF",
+      "type": "F-16C_50",
+      "base": "Muwaffaq Salti",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Strike",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "961st AACS",
+      "type": "E-3A",
+      "base": "Ben Gurion",
+      "n": 2,
+      "roles": [
+        "AWACS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "909th ARS",
+      "type": "KC-135",
+      "base": "Ben Gurion",
+      "n": 3,
+      "roles": [
+        "Tanker"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VFA-87 Golden Warriors",
+      "type": "FA-18C_hornet",
+      "base": "Hatzor",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike",
+        "SEAD",
+        "CAS",
+        "BAI",
+        "Interdiction",
+        "OCA"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VF-31 Tomcatters",
+      "type": "F-14B",
+      "base": "Hatzor",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike"
+      ]
+    }
+  ],
+  "reinforcements": [
+    {
+      "h": 24,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "SY-Armor",
+      "at": "Damascus",
+      "n": 2,
+      "name": "SAA 5th Division Tank Bde"
+    },
+    {
+      "h": 48,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "RU-Mech",
+      "at": "Damascus",
+      "name": "Russian 810th Naval Infantry Bn"
+    },
+    {
+      "h": 30,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "US-Mech",
+      "at": "Afula",
+      "name": "2/7 Inf (US) Bradley Bn"
+    },
+    {
+      "h": 96,
+      "side": "Blue",
+      "kind": "Art",
+      "template": "US-Art",
+      "at": "Irbid",
+      "name": "1/41 FA (US) Artillery Bn"
+    },
+    {
+      "h": 12,
+      "side": "Blue",
+      "kind": "Armor",
+      "template": "IL-Armor",
+      "at": "Khirbet Ghazaleh",
+      "n": 2,
+      "name": "188th Armored Brigade Tank Bn"
+    },
+    {
+      "h": 18,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "SY-Mech",
+      "at": "As Sawara",
+      "n": 2,
+      "name": "SAA 9th Division Motor Bde"
+    },
+    {
+      "h": 6,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "SY-Armor",
+      "at": "Joub Jannine",
+      "n": 2,
+      "name": "SAA 5th Division Tank Bde"
+    },
+    {
+      "h": 10,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "IL-Mech",
+      "at": "Khirbet Ghazaleh",
+      "n": 2,
+      "name": "Golani Brigade Mech Bn"
+    }
+  ],
+  "airframeReinf": [
+    {
+      "h": 36,
+      "side": "Blue",
+      "type": "F-16C_50",
+      "name": "480th FS Warhawks",
+      "base": "Ramat David",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "h": 48,
+      "side": "Red",
+      "type": "MiG-29S",
+      "name": "3rd Fighter Aviation Regiment",
+      "base": "Shayrat",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "h": 72,
+      "side": "Blue",
+      "type": "F-15ESE",
+      "name": "336th FS Rocketeers",
+      "base": "Ben Gurion",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "BAI",
+        "CAS",
+        "Escort"
+      ]
+    }
+  ],
+  "rocket": [
+    {
+      "side": "Red",
+      "perDay": 6,
+      "system": "Scud",
+      "at": "Damascus",
+      "n": 3
+    },
+    {
+      "side": "Blue",
+      "perDay": 6,
+      "system": "MLRS",
+      "at": "Irbid",
+      "n": 2
+    }
+  ],
+  "caps": [
+    {
+      "name": "Golan",
+      "ax": 0,
+      "night": true
+    },
+    {
+      "name": "Yarmouk",
+      "ax": 1,
+      "night": false
+    }
+  ],
+  "support": [
+    {
+      "side": "Blue",
+      "name": "Magic",
+      "alt": 9000,
+      "task": "AWACS"
+    },
+    {
+      "side": "Blue",
+      "name": "Texaco",
+      "alt": 7000,
+      "task": "Tanker"
+    },
+    {
+      "side": "Red",
+      "name": "A-50",
+      "alt": 9000,
+      "task": "AWACS"
+    }
+  ],
+  "cargo": [
+    {
+      "at": "Latakia",
+      "mun": 300,
+      "pol": 500
+    },
+    {
+      "at": "Banias",
+      "mun": 250,
+      "pol": 600
+    }
+  ],
+  "join": [
+    {
+      "side": "Red",
+      "text": "Russia puts its Hmeimim and Tartus detachments on a war footing: more aircraft arrive over the Black Sea."
+    }
+  ],
+  "names": {
+    "red": [
+      "Haddad",
+      "Khoury",
+      "Mansour",
+      "Darwish",
+      "Hamdan",
+      "Saleh",
+      "Qassem",
+      "Ibrahim",
+      "Youssef",
+      "Hassan",
+      "Nasser",
+      "Suleiman",
+      "Shami",
+      "Halabi",
+      "Hamwi",
+      "Assaf",
+      "Rifai",
+      "Zein"
+    ],
+    "host": [
+      "Cohen",
+      "Levi",
+      "Mizrahi",
+      "Peretz",
+      "Biton",
+      "Friedman",
+      "Shapiro",
+      "Katz",
+      "Avraham",
+      "Dahan",
+      "Golan",
+      "Ben-David",
+      "Segal",
+      "Barak",
+      "Navon"
+    ],
+    "Jordan": [
+      "Al-Majali",
+      "Al-Khasawneh",
+      "Al-Zoubi",
+      "Al-Fayez",
+      "Obeidat",
+      "Al-Rawashdeh",
+      "Haddadin",
+      "Al-Hmoud",
+      "Al-Tarawneh",
+      "Bani Hani"
+    ]
+  },
+  "carrier": {
+    "at": [
+      34.1,
+      34.4
+    ],
+    "squadrons": [
+      "VFA-87 Golden Warriors",
+      "VF-31 Tomcatters"
+    ]
+  },
+  "gates": [
+    {
+      "side": "Red",
+      "at": "Homs",
+      "mun": 300,
+      "pol": 400
+    },
+    {
+      "side": "Red",
+      "at": "Damascus",
+      "mun": 150,
+      "pol": 250
+    },
+    {
+      "side": "Blue",
+      "at": "Afula",
+      "mun": 300,
+      "pol": 450
+    },
+    {
+      "side": "Blue",
+      "at": "Irbid",
+      "mun": 150,
+      "pol": 250
+    }
+  ],
+  "held": [
+    {
+      "place": "Ghajar",
+      "side": "Red"
+    },
+    {
+      "place": "Qiryat Shemona",
+      "side": "Red"
+    },
+    {
+      "place": "Ramtha",
+      "side": "Red"
+    }
+  ]
+}

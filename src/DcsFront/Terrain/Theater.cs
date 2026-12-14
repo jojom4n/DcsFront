@@ -46,7 +46,7 @@ public sealed class Theater
         ["Caucasus"] = new("Caucasus", "Caucasus", 33, -99516.9999999732, -4998114.999999984, 5650, CaucasusBases,
             new() { ["Batumi"] = "16X", ["Kobuleti"] = "67X", ["Senaki-Kolkhi"] = "31X", ["Kutaisi"] = "44X", ["Vaziani"] = "22X" }, [-470000, 60000, 100000, 960000]),
         ["PersianGulf"] = new("PersianGulf", "Persian Gulf", 57, 75755.99999999645, -2894933.0000000377, 4400, GulfBases,
-            new() { ["Al Minhad AFB"] = "99X", ["Bandar Abbas Intl"] = "78X", ["Havadarya"] = "47X", ["Kish Intl"] = "112X", ["Kerman"] = "97X", ["Shiraz Intl"] = "94X", ["Bandar-e-Jask"] = "110X", ["Tunb Kochak"] = "89X" }, Land: Gulf.Land),
+            new() { ["Al Minhad AFB"] = "99X", ["Bandar Abbas Intl"] = "78X", ["Havadarya"] = "47X", ["Kish Intl"] = "112X", ["Kerman"] = "97X", ["Shiraz Intl"] = "94X", ["Bandar-e-Jask"] = "110X", ["Tunb Kochak"] = "89X" }, Land: MapGeo.GulfLand),
     };
     static readonly Dictionary<string, Theater> Cache = [];
     /// Load the map (once per process) and switch on its projection.

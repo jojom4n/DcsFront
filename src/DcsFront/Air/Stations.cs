@@ -37,14 +37,21 @@ static class Stations
     }
     internal static IEnumerable<Station> RawCaps(World w, Side s)
     {
+        var at = new List<P>();
         foreach (var (name, ax, night, side, x, z) in w.S.Caps)
         {
-            if (ax < 0) { if (side == s) yield return new Station(name, new(x, z), 8000, "CAP", night); continue; }
+            if (ax < 0) { if (side == s) { at.Add(new P(x, z)); yield return new Station(name, new(x, z), 8000, "CAP", night); } continue; }
             if (ax >= w.Axes.Count || FrontGeo.Front(w, w.Axes[ax]) is not var (rf, bf)) continue;
             var own = w.Nodes[s == Side.Red ? rf : bf]; var en = w.Nodes[s == Side.Red ? bf : rf];
             double brg = Geo.Brg(new P(en.X, en.Z), new P(own.X, own.Z));
-            yield return new Station(name, Geo.Move(new P(own.X, own.Z), brg, 30000), 8000, "CAP", night);
+            var p = Geo.Move(new P(own.X, own.Z), brg, 30000);
+            at.Add(p);
+            yield return new Station(name, p, 8000, "CAP", night);
         }
+        // the deck is an airfield like any other: its own CAP, unless a declared track already covers the water here
+        foreach (var cv in w.Objs.Where(o => o.Kind == OK.Airbase && o.BaseId < 0 && o.Side == s && o.Health > 0.3))
+            if (at.All(p => Geo.Dist(p.X, p.Z, cv.X, cv.Z) > 40000))
+                yield return new Station($"CAP {cv.Name}", new(cv.X, cv.Z), 8000, "CAP", true);
     }
     /// What a station is called in an order: the nearest place worth naming - the biggest settlement within 60 km
     /// counts, so a track over the hills reads "CAP Senaki" and not the hamlet beside it. Over open water the

@@ -165,3 +165,4 @@ sam	Scud	1960	9999	src: Jane's, R-17 / Scud-B 1960
 sam	MLRS	1983	9999	src: Jane's, M270 MLRS fielded 1983
 ship	CVN_75	1998	9999	src: IISS MB, USS Harry S. Truman commissioned 1998
 ship	Stennis	1995	9999	src: IISS MB, USS John C. Stennis commissioned 1995
+ship	Tarawa	1976	9999	src: IISS MB, Tarawa class LHA commissioned 1976; the DCS model stands in for the class as the deck of the Harriers

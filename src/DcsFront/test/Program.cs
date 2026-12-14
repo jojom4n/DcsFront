@@ -18,7 +18,11 @@ static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args.Contains("--test")) return SelfTest.Test(Theater.Get("Caucasus"), args.Contains("gulf"));
         if (args.Contains("--data")) { var folder = args.SkipWhile(a => a != "--data").Skip(1).FirstOrDefault(a => !a.StartsWith("-")); return DataTest.Validate(folder ?? Path.Combine(AppContext.BaseDirectory, "campaigns")); }
-        if (args.Contains("--balance")) { var set = Scenario.All.FirstOrDefault(s => args.Contains(s.Id)) ?? Scenario.Caucasus; Balance.Run(Theater.Get(set.Map), args.Select(a => int.TryParse(a, out var n) ? n : 0).FirstOrDefault(n => n > 0, 7), [1, 2, 3, 4], set.Id); return 0; }
+        if (args.Contains("--sqns")) { var th = Theater.Get("Caucasus"); var w = OrbatBuild.Create(th, 1);
+            Console.WriteLine("sqns: " + string.Join("\n  ", w.Sqns.Select(q => $"{q.Side} {q.Type,-14} {q.Name} base={q.Base} player={q.Player}")));
+            Console.WriteLine("helos=" + w.Sqns.Count(q => Airframe.Helo(q.Type)) + " transports=" + string.Join(",", w.Sqns.Where(q => q.Roles.Contains("Transport")).Select(q => q.Type)));
+            return 0; }
+        if (args.Contains("--balance")) { var set = Scenario.All.FirstOrDefault(s => args.Contains(s.Id)) ?? Scenario.All.First(); Balance.Run(Theater.Get(set.Map), args.Select(a => int.TryParse(a, out var n) ? n : 0).FirstOrDefault(n => n > 0, 7), [1, 2, 3, 4], set.Id); return 0; }
         return Web.Serve(Dev == null ? 8642 : 8643);     // 8787 is taken here by the Foundry companion; developer run next to the installed version
     }
 }

@@ -1,0 +1,751 @@
+{
+  "id": "caucasus-counter",
+  "name": "Caucasus: Counterstrike",
+  "map": "Caucasus",
+  "date": "2006-04-08",
+  "story": {
+    "summary": "Day three: Russia holds Zugdidi, Anaklia, Senaki and Gori. Georgia and NATO strike back before the line hardens.",
+    "opening": "Counterstrike in the Caucasus: Russian forces stand at Senaki and Gori. NATO air power must stop them and open the way back.",
+    "blue": "Blue – Georgia + NATO",
+    "red": "Red – Russia"
+  },
+  "coalitions": {
+    "red": [
+      "Russia"
+    ],
+    "blue": [
+      "Georgia",
+      "USA",
+      "Turkey"
+    ]
+  },
+  "airports": {
+    "red": [
+      "Anapa-Vityazevo",
+      "Krasnodar-Center",
+      "Krymsk",
+      "Sochi-Adler",
+      "Sukhumi-Babushara",
+      "Gudauta",
+      "Mineralnye Vody",
+      "Mozdok"
+    ],
+    "blue": [
+      "Batumi",
+      "Senaki-Kolkhi",
+      "Kutaisi",
+      "Tbilisi-Lochini",
+      "Vaziani",
+      "Kobuleti"
+    ],
+    "neutral": []
+  },
+  "axes": {
+    "max": 5,
+    "names": [
+      "West (Inguri)",
+      "Coast (Poti)",
+      "Center (Khashuri)",
+      "East (Gori)",
+      "North (Darial)"
+    ],
+    "push": [
+      "Blue",
+      "Red",
+      "Red",
+      "Blue",
+      "Red"
+    ]
+  },
+  "squadrons": [
+    {
+      "side": "Red",
+      "name": "3rd Fighter Aviation Regiment",
+      "type": "Su-27",
+      "base": "Gudauta",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Helicopter Squadron Gudauta",
+      "type": "Mi-24P",
+      "base": "Krymsk",
+      "n": 6,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "31st Fighter Aviation Regiment",
+      "type": "MiG-29S",
+      "base": "Sukhumi-Babushara",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Assault Squadron Sukhumi",
+      "type": "Su-25",
+      "base": "Sukhumi-Babushara",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "3624th Air Base",
+      "type": "Su-30",
+      "base": "Krasnodar-Center",
+      "n": 12,
+      "roles": [
+        "Sweep",
+        "CAP",
+        "Strike",
+        "SEAD"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Interceptor Squadron Mozdok",
+      "type": "MiG-31",
+      "base": "Mozdok",
+      "n": 8,
+      "roles": [
+        "CAP"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "52nd Bomber Regiment",
+      "type": "Tu-22M3",
+      "base": "Mozdok",
+      "n": 6,
+      "roles": [
+        "Strike"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "559th Bomber Regiment",
+      "type": "Su-24M",
+      "base": "Krymsk",
+      "n": 10,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "SEAD"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "368th Assault Aviation Regiment",
+      "type": "Su-25",
+      "base": "Sochi-Adler",
+      "n": 12,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "55th Helicopter Regiment",
+      "type": "Mi-24P",
+      "base": "Sochi-Adler",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "47th Bomber Regiment",
+      "type": "Su-24M",
+      "base": "Krasnodar-Pashkovsky",
+      "n": 12,
+      "roles": [
+        "Strike",
+        "Interdiction",
+        "OCA",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "A-50 Squadron",
+      "type": "A-50",
+      "base": "Mineralnye Vody",
+      "n": 2,
+      "roles": [
+        "AWACS"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "235th Transport Aviation Regiment",
+      "type": "IL-76MD",
+      "base": "Mineralnye Vody",
+      "n": 4,
+      "roles": [
+        "Transport"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Rescue Squadron Anapa (CSAR)",
+      "type": "Mi-8MT",
+      "base": "Gudauta",
+      "n": 4,
+      "roles": [
+        "CSAR"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "Transport Squadron Maykop",
+      "type": "An-26B",
+      "base": "Maykop-Khanskaya",
+      "n": 4,
+      "roles": [
+        "Transport"
+      ]
+    },
+    {
+      "side": "Red",
+      "name": "368th Fighter Squadron Novorossiysk",
+      "type": "Su-27",
+      "base": "Novorossiysk",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "VFA-87 Golden Warriors",
+      "type": "FA-18C_hornet",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike",
+        "SEAD",
+        "CAS",
+        "BAI",
+        "Interdiction",
+        "OCA"
+      ],
+      "base": "Batumi"
+    },
+    {
+      "side": "Blue",
+      "name": "VF-103 Jolly Rogers",
+      "type": "F-14B",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Sweep",
+        "Strike"
+      ],
+      "base": "Kobuleti"
+    },
+    {
+      "side": "Blue",
+      "name": "480th FS Warhawks",
+      "type": "F-16C_50",
+      "base": "Vaziani",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "493rd FS Grim Reapers",
+      "type": "F-15C",
+      "base": "Vaziani",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "74th FS Flying Tigers",
+      "type": "A-10C",
+      "base": "Kutaisi",
+      "n": 10,
+      "roles": [
+        "CAS",
+        "BAI",
+        "Interdiction"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "961st AACS",
+      "type": "E-3A",
+      "base": "Tbilisi-Lochini",
+      "n": 2,
+      "roles": [
+        "AWACS"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "Georgian Air Force 1st Squadron",
+      "type": "Su-25T",
+      "base": "Senaki-Kolkhi",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "1-227th ARB Apache",
+      "type": "AH-64D_BLK_II",
+      "base": "Senaki-Kolkhi",
+      "n": 8,
+      "roles": [
+        "CAS",
+        "BAI"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "909th ARS (Basket)",
+      "type": "KC135MPRS",
+      "base": "Batumi",
+      "n": 3,
+      "roles": [
+        "Tanker"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "37th Airlift Squadron",
+      "type": "C-130J-30",
+      "base": "Tbilisi-Lochini",
+      "n": 6,
+      "roles": [
+        "Transport"
+      ]
+    },
+    {
+      "side": "Blue",
+      "name": "Dustoff Tbilisi (CSAR)",
+      "type": "UH-1H",
+      "base": "Kutaisi",
+      "n": 6,
+      "roles": [
+        "CSAR"
+      ]
+    }
+  ],
+  "reinforcements": [
+    {
+      "h": 24,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "RU-Armor",
+      "at": "Vladikavkaz",
+      "n": 2,
+      "name": "1st Guards Tank Army Tank Bn"
+    },
+    {
+      "h": 48,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "RU-Mech",
+      "at": "Vladikavkaz",
+      "n": 2,
+      "name": "76th Airborne Div Motor Rifle Bn"
+    },
+    {
+      "h": 72,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "RU-Mech",
+      "at": "Sochi",
+      "n": 1,
+      "name": "76th Airborne Div Motor Rifle Bn"
+    },
+    {
+      "h": 15,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "GE-Mech",
+      "at": "Tbilisi",
+      "n": 1,
+      "name": "Georgian 1st Brigade Combat Team 1st Bn"
+    },
+    {
+      "h": 27,
+      "side": "Blue",
+      "kind": "Armor",
+      "template": "US-Armor",
+      "at": "Batumi",
+      "n": 1,
+      "name": "3/69 Armor (US) Tank Bn"
+    },
+    {
+      "h": 39,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "US-Mech",
+      "at": "Batumi",
+      "n": 1,
+      "name": "2/7 Inf (US) Bradley Bn"
+    },
+    {
+      "h": 48,
+      "side": "Blue",
+      "kind": "Art",
+      "template": "US-Art",
+      "at": "Kutaisi",
+      "n": 1,
+      "name": "1/41 FA (US) Artillery Bn"
+    },
+    {
+      "h": -8,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "RU-Armor",
+      "at": "Vladikavkaz",
+      "n": 2,
+      "name": "1st Guards Tank Army Tank Bn"
+    },
+    {
+      "h": -6,
+      "side": "Blue",
+      "kind": "Armor",
+      "template": "TR-Armor",
+      "at": "Batumi",
+      "n": 1,
+      "name": "Turkish 1st Armored Brigade Tank Bn"
+    },
+    {
+      "h": -18,
+      "side": "Blue",
+      "kind": "Mech",
+      "template": "TR-Mech",
+      "at": "Batumi",
+      "n": 1,
+      "name": "Turkish 5th Armored Brigade Mech Bn"
+    },
+    {
+      "h": -30,
+      "side": "Blue",
+      "kind": "Art",
+      "template": "TR-Art",
+      "at": "Batumi",
+      "n": 1,
+      "name": "Turkish 2nd Army Artillery Rgt"
+    },
+    {
+      "h": -8,
+      "side": "Red",
+      "kind": "Armor",
+      "template": "RU-Armor",
+      "at": "Vladikavkaz",
+      "n": 1,
+      "name": "1st Guards Tank Army Tank Bn"
+    },
+    {
+      "h": -20,
+      "side": "Red",
+      "kind": "Mech",
+      "template": "RU-Mech",
+      "at": "Sochi",
+      "n": 1,
+      "name": "76th Airborne Div Motor Rifle Bn"
+    }
+  ],
+  "airframeReinf": [
+    {
+      "h": 18,
+      "side": "Blue",
+      "type": "F-15C",
+      "name": "493rd FS Grim Reapers",
+      "base": "Vaziani",
+      "n": 10,
+      "roles": [
+        "CAP",
+        "Sweep",
+        "Escort"
+      ]
+    },
+    {
+      "h": 30,
+      "side": "Blue",
+      "type": "F-16C_50",
+      "name": "555th FS Triple Nickel",
+      "base": "Kutaisi",
+      "n": 12,
+      "roles": [
+        "SEAD",
+        "Strike",
+        "CAP",
+        "BAI",
+        "CAS"
+      ]
+    },
+    {
+      "h": 48,
+      "side": "Red",
+      "type": "Su-30",
+      "name": "120th Mixed Aviation Regiment",
+      "base": "Sukhumi-Babushara",
+      "n": 12,
+      "roles": [
+        "Sweep",
+        "CAP",
+        "Strike",
+        "SEAD"
+      ]
+    },
+    {
+      "h": -12,
+      "side": "Blue",
+      "type": "F-16C_50",
+      "name": "191st Filo Kobra",
+      "base": "Batumi",
+      "n": 12,
+      "roles": [
+        "CAP",
+        "Escort",
+        "Strike",
+        "SEAD",
+        "BAI",
+        "CAS"
+      ]
+    }
+  ],
+  "rocket": [
+    {
+      "side": "Red",
+      "perDay": 4,
+      "system": "Scud",
+      "at": "Gudauta",
+      "n": 2
+    },
+    {
+      "side": "Red",
+      "perDay": 3,
+      "system": "Scud",
+      "at": "Vladikavkaz",
+      "n": 2
+    },
+    {
+      "side": "Blue",
+      "perDay": 6,
+      "system": "MLRS",
+      "at": "Khashuri",
+      "n": 2
+    }
+  ],
+  "caps": [
+    {
+      "name": "West",
+      "ax": 0,
+      "night": true
+    },
+    {
+      "name": "East",
+      "ax": 3,
+      "night": false
+    }
+  ],
+  "support": [
+    {
+      "side": "Blue",
+      "name": "Magic",
+      "alt": 9000,
+      "task": "AWACS"
+    },
+    {
+      "side": "Blue",
+      "name": "Texaco",
+      "alt": 7000,
+      "task": "Tanker"
+    },
+    {
+      "side": "Blue",
+      "name": "Shell",
+      "alt": 7600,
+      "task": "Tanker"
+    },
+    {
+      "side": "Red",
+      "name": "A-50",
+      "alt": 9000,
+      "task": "AWACS"
+    }
+  ],
+  "cargo": [
+    {
+      "at": "Batumi",
+      "mun": 250,
+      "pol": 550
+    },
+    {
+      "at": "Poti",
+      "mun": 300,
+      "pol": 400
+    },
+    {
+      "at": "Sochi",
+      "mun": 250,
+      "pol": 350
+    }
+  ],
+  "join": [
+    {
+      "side": "Blue",
+      "text": "Turkey enters the war on the side of Georgia: armour lands at Batumi, F-16s join the air war."
+    },
+    {
+      "side": "Red",
+      "text": "Moscow commits its strategic reserves: fresh tank and motor rifle divisions roll south."
+    }
+  ],
+  "names": {
+    "host": [
+      "Gelani",
+      "Beridze",
+      "Kobalia",
+      "Lortkipanidze",
+      "Chkhikvadze",
+      "Mgeladze",
+      "Tqemaladze",
+      "Gaprindashvili",
+      "Sulkhanishvili",
+      "Diasamidze"
+    ],
+    "Turkey": [
+      "Yilmaz",
+      "Kaya",
+      "Demir",
+      "Sahin",
+      "Celik",
+      "Yildiz",
+      "Aydin",
+      "Ozturk",
+      "Arslan",
+      "Dogan",
+      "Kilic",
+      "Aslan",
+      "Cetin",
+      "Kurt",
+      "Koc",
+      "Ozdemir"
+    ]
+  },
+  "carrier": {
+    "at": [
+      41.85,
+      40.95
+    ],
+    "squadrons": [
+      "VFA-87 Golden Warriors",
+      "VF-103 Jolly Rogers"
+    ]
+  },
+  "gates": [
+    {
+      "side": "Red",
+      "at": "Mineral'nye Vody",
+      "mun": 250,
+      "pol": 350
+    },
+    {
+      "side": "Red",
+      "at": "Golovinka",
+      "mun": 150,
+      "pol": 250
+    },
+    {
+      "side": "Blue",
+      "at": "Rustavi",
+      "mun": 300,
+      "pol": 450
+    }
+  ],
+  "held": [
+    {
+      "place": "Zugdidi",
+      "side": "Red"
+    },
+    {
+      "place": "Senaki",
+      "side": "Red"
+    },
+    {
+      "place": "Gori",
+      "side": "Red"
+    }
+  ],
+  "ports": [
+    {
+      "side": "Red",
+      "at": "Sochi"
+    },
+    {
+      "side": "Blue",
+      "at": "Poti"
+    },
+    {
+      "side": "Blue",
+      "at": "Batumi"
+    }
+  ],
+  "decoys": [
+    {
+      "side": "Red",
+      "at": "Sukhumi",
+      "sys": "SA-11"
+    },
+    {
+      "side": "Red",
+      "at": "Gagra",
+      "sys": "SA-6"
+    },
+    {
+      "side": "Blue",
+      "at": "Kutaisi",
+      "sys": "Hawk"
+    },
+    {
+      "side": "Blue",
+      "at": "Khashuri",
+      "sys": "NASAMS"
+    }
+  ]
+}

@@ -100,7 +100,7 @@ export function ratioSvg(H) {
     + ser.map(([k, , c]) => `<path d="${H.map((p, i) => (i ? 'L' : 'M') + x(i) + ',' + y(share(p, k))).join('')}" stroke="${c}" fill="none" stroke-width="1.6"/>`).join('') + '</svg>'
     + ser.map(([k, t, c]) => `<span style="color:${c}">■</span> ${t} ${pct(share(H[H.length - 1], k))}`).join(' &nbsp;') + ` <span class="dim">· own share, ${H.length} days</span>`;
 }
-export const CVS = [['CVN_75', 'Supercarrier (CVN-75 Truman)'], ['Stennis', 'Stennis (no module)'], ['', 'no carrier']];
+export const CVS = [['CVN_75', 'Supercarrier (CVN-75 Truman)'], ['Stennis', 'Stennis (no module)'], ['Tarawa', 'Tarawa (LHA, the Harriers)'], ['', 'no carrier']];
 export const PCT = [50, 75, 100, 125, 150].map(v => [v, v + ' %']);
 export const DIFF = [['Air', 'Air', PCT], ['Ground', 'Ground', PCT], ['Sam', 'Air defense', PCT], ['Skill', 'Pilots', [[-1, 'Rookie'], [0, 'Normal'], [1, 'Veteran'], [2, 'Ace']]], ['Supply', 'Supply', PCT]];
 
