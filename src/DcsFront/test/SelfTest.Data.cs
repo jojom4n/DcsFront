@@ -78,8 +78,26 @@ internal static class DataTest
         return f;
     }
 
+    /// Every campaign file at hand (the shipped ones and a modder's own) starts and fights two hours.
+    static void Starts(Action<bool, string> check)
+    {
+        foreach (var d in Decl.All().Where(d => !d.Id.StartsWith("data-") && Theater.Installed(d.Map)))
+            try
+            {
+                var th = Theater.Get(d.Map);
+                var err = Decl.Errors(d, th);
+                if (err.Count > 0) { check(false, $"{d.Id}: will not start - {string.Join("; ", err)}"); continue; }
+                var w = OrbatBuild.Create(th, 3, d.Id);
+                War.Advance(w, w.Time.AddHours(2));
+                check(w.Over == "" && w.Axes.All(a => FrontGeo.Front(w, a) != null) && w.Flights.Any(f => f.Side == w.Player) && w.Events.Count(e => e.Kind == "air") > 5,
+                    $"{d.Id}: starts and fights ({w.Nodes.Count} places, {w.Axes.Count} axes, {w.Sqns.Count} squadrons, {w.Events.Count(e => e.Kind == "air")} air events in 2 h)");
+            }
+            catch (Exception e) { check(false, $"{d.Id}: building or two hours of war threw {e.GetType().Name}: {e.Message}"); }
+    }
+
     internal static void Run(Action<bool, string> check)
     {
+        Starts(check);
         var file = Write("data-test", Json);
         try
         {

@@ -357,8 +357,8 @@
     },
     {
       "side": "Blue",
-      "name": "VF-31 Tomcatters",
-      "type": "F-14B",
+      "name": "VFA-15 Greyhawks",
+      "type": "FA-18C_hornet",
       "base": "Hatzor",
       "n": 10,
       "roles": [
@@ -610,7 +610,7 @@
     ],
     "squadrons": [
       "VFA-87 Golden Warriors",
-      "VF-31 Tomcatters"
+      "VFA-15 Greyhawks"
     ]
   },
   "gates": [
