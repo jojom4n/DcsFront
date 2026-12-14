@@ -165,6 +165,7 @@ static class Auto
         Id = "auto-" + map, Map = map, Name = $"{Def(map)?.Name ?? map}: Generated War", BlueText = "Blue – NATO", RedText = "Red – Russia",
         Text = "Generated from the DCS map: front line through the middle of the airfields, Red attacks on up to three axes. Airfields, towns and targets come from the map itself.",
         Sqns = [.. Air.OrderBy(a => a.S != Side.Red).Select(a => (a.S, a.S == Side.Red ? "Russia" : "USA", a.Type, a.Name, 0, a.N, a.Roles))],
+        Air = [.. Air.OrderBy(a => a.S != Side.Red).Select(a => (a.S, a.Type, a.Name, "", a.N, a.Roles, false))],   // no deck here: only a declaration has a ship at sea
     };
 
     /// For the selection (without loading the map)
@@ -457,6 +458,8 @@ static class Auto
                 : [(36, Side.Blue, "USA", "F-15C", "44th FS Vampire Bats", sqns.First(q => q.S == Side.Blue).Base, 10, "CAP,Sweep,Escort"),
                    (48, Side.Red, "Russia", "Su-34", "277th Bomber Regiment", sqns.First(q => q.S == Side.Red).Base, 12, "Strike,Interdiction,OCA,BAI")],
             Axes = [.. axes], Oob = [.. oob], Objs = [.. objs], Decoys = [.. decoys], Gates = [.. gates], Sea = [.. sea], Sqns = [.. sqns],
+            Air = [.. sqns.Select(q => (q.S, q.Type, q.Name, bases.FirstOrDefault(b => b.Id == q.Base)?.Name ?? "", q.N, q.Roles,
+                   d != null && d.Cv.Lat != 0 && (d.CarrierSqns.Length == 0 ? Scenario.DeckAny(q.Type) : d.CarrierSqns.Contains(q.Name, StringComparer.OrdinalIgnoreCase))))],   // the deck of the declaration's ship: the LHA takes the Harriers and the helicopters
             Passes = geo.Passes, Snow = geo.Snow, SnowText = geo.SnowText, Rail = geo.Rail, Bridges = geo.Bridges,
             Reinf = d?.Rein.Length > 0 ? [.. d!.Rein.Select(x => (x.H, x.S, Enum.Parse<UK>(x.Kind), x.At.Length > 0 ? x.At : Rear(x.S), x.Tpl,
                        x.Name.Length > 0 ? x.Name : $"{Unit((int)Enum.Parse<UK>(x.Kind))} Bn", x.N))] : [.. reinf],

@@ -27,6 +27,7 @@ public sealed record Setup
     public (OK K, Side S, string At, string Name, double Value, string Sys)[] Objs = [];   // At: place in the road network or (hinterland) any place on the map
     public (string Name, double Lat, double Lon)[] Bridges = [];
     public (Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] Sqns = [];
+    public (Side S, string Type, string Name, string Base, int N, string Roles, bool Carrier)[] Air = [];   // the same air force as the start dialog edits it: airfield by name, deck as a flag
     public (Side S, string At, string Name, string Sys)[] Decoys = [];
     public (int H, Side S, UK K, string At, string Tpl, string Name, int N)[] Reinf = [];   // hour after the start of the war, N battalions
     public (int H, Side S, string Country, string Type, string Name, int Base, int N, string Roles)[] AirReinf = [];   // new squadrons during the war (hour after the start of the war)
@@ -240,6 +241,8 @@ static class Scenario
 
     /// What a deck takes: the catapult carriers fly the fleet fighters and the Hornets, the LHA the short-length Harrier and the helicopters.
     public static bool Deck(string ship, string type) => ship == "Tarawa" ? type == "AV8BNA" || Airframe.Helo(type) : type == "FA-18C_hornet" || type.StartsWith("F-14");
+    public static bool DeckAny(string type) => Carriers.Keys.Any(s => Deck(s, type));     // one of the decks we know can take it
+    public static Dictionary<string, bool> Decks(string type) => Carriers.ToDictionary(k => k.Key, k => Deck(k.Key, type));   // per ship, for the start dialog
     public static bool Catapult(string ship) => ship != "Tarawa";
 
     public static Node Town(World w, string name) => Find(w, name) ?? throw new Exception("Town missing from the road network: " + name);
@@ -271,17 +274,28 @@ static class Scenario
         return (s == Side.Red ? "" : w.Pick(w.S.BlueFirst) + " ") + last;
     }
 
-    /// Squadron from the start dialog: known ones (I) keep place and land, a new pattern flies its usual roles, new squadrons look for a place.
-    public static (Side, string, string, string, int, int, string) Sqn(Setup set, System.Text.Json.Nodes.JsonNode x)
+    /// Squadron from the start dialog: by its name it keeps country, land and roles; the airfield comes by name (an airfield of
+    /// the map, the deck follows from the deck flag), a new type flies its usual roles, a new squadron looks for a place.
+    public static (Side, string, string, string, int, int, string) Sqn(Setup set, Theater th, System.Text.Json.Nodes.JsonNode x)
     {
         var s = (string?)x["Side"] == "Red" ? Side.Red : Side.Blue;
         var type = (string?)x["Type"] ?? "";
         if (!Airframe.Perfs.TryGetValue(type, out var pf)) throw new ArgumentException($"Unknown aircraft {type}");
-        int i = (int?)x["I"] ?? -1;
-        (Side S, string Country, string Type, string Name, int Base, int N, string Roles) o = i >= 0 && i < set.Sqns.Length && set.Sqns[i].S == s ? set.Sqns[i]
-            : (s, set.Sqns.Where(q => q.S == s).GroupBy(q => q.Country).MaxBy(g => g.Count())?.Key ?? (s == Side.Red ? "Russia" : "USA"), type, "", 0, 0, pf.Roles);
         var name = ((string?)x["Name"])?.Trim() is { Length: > 0 } nm ? nm : $"{type} Squadron";
-        return (s, o.Country, type, name, o.Base, Math.Clamp((int?)x["N"] ?? 8, 1, 24), o.Type == type || pf.Roles == "" ? o.Roles : pf.Roles);
+        (Side S, string Country, string Type, string Name, int Base, int N, string Roles)? o = null;
+        foreach (var q in set.Sqns) if (q.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) { o = q; break; }
+        var own = set.Sqns.Where(q => q.S == s).GroupBy(q => q.Country).MaxBy(g => g.Count());
+        var country = o == null ? own?.Key ?? (s == Side.Red ? "Russia" : "USA") : o.Value.Country;
+        int baseId = o?.Base ?? 0;                                                 // 0 = no place given: the opening position looks for one
+        if (((string?)x["Base"])?.Trim() is { Length: > 0 } b)
+        {
+            if (th.Bases.FirstOrDefault(q => q.Name.Equals(b, StringComparison.OrdinalIgnoreCase)) is not { } bo)
+                throw new ArgumentException($"airfield {b} is not an airfield of {th.Map.Name}");
+            baseId = bo.Id;
+        }
+        return (s, country, type, name, baseId, Math.Clamp((int?)x["N"] ?? 8, 1, 24),
+                ((string?)x["Roles"])?.Trim() is { Length: > 0 } rr ? rr
+              : o == null || o.Value.Type == type || pf.Roles == "" ? o?.Roles ?? pf.Roles : pf.Roles);
     }
 
 }

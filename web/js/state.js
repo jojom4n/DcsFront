@@ -45,6 +45,12 @@ export function bar(v, w) { return v < 0 ? '<span class="dim">?</span>' : `<span
 export function chip(t) { return `<span class="chip"><i style="background:${TASKC[t] || '#ccc'}"></i>${esc(t)}</span>`; }
 export function kv(rows) { return `<div class="kv">${rows.filter(Boolean).map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`; }
 export function typ(t) { return TYP[t] || t; }
+export function deckable(t, ship) { return ((S.Types.find(x => x.Type === t)?.Decks || {})[ship] === true); }   // can this type fly from the chosen carrier's deck
+export function deckShip(rows) {                                    // the ship whose deck takes the most of the embarked squadrons: the Harriers and the helicopters go to the Tarawa
+  const on = (rows || []).filter(q => q.Carrier);
+  if (!on.length) return '';
+  return ['CVN_75', 'Stennis', 'Tarawa'].sort((a, b) => on.filter(q => deckable(q.Type, b)).length - on.filter(q => deckable(q.Type, a)).length)[0];
+}
 export function own(x) { return x.Side === W.Player; }
 export function up(f) { return UP.includes(f.Status) || !!f.Src; }
 export function fname(p) { return String(p || '').split(/[\\/]/).pop(); }

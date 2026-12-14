@@ -65,7 +65,16 @@ static partial class Web
                 var set = Scenario.Get((string?)j["Setup"] ?? "caucasus");
                 if (!Theater.Installed(set.Map)) throw new ArgumentException($"Map {set.Map} is not installed in DCS");
                 var th = Theater.Get(set.Map);
-                if (j["Sqns"] is JsonArray { Count: > 0 } qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog; a declaration brings its own until the dialog can edit them
+                if (j["Sqns"] is JsonArray { Count: > 0 } qs)                                                 // air forces from the start dialog: the declaration's own squadrons, edited there
+                {
+                    var ship = (string?)j["Carrier"] ?? "";
+                    // "no carrier" chosen: the deck flags mean nothing; a deck only takes what its flight deck can handle (the LHA the Harriers and the
+                    // helicopters, the catapult ship the Hornets and the Tomcats), the rest of the ticked squadrons stay on land as the campaign built them
+                    List<string> deck = ship.Length == 0 ? [] : [.. qs.Where(x => (bool?)x!["Carrier"] == true && Scenario.Deck(ship, (string?)x!["Type"] ?? ""))
+                                                                    .Select(x => ((string?)x!["Name"])?.Trim() ?? "").Where(n => n.Length > 0)];
+                    if (deck.Count > 2) throw new ArgumentException($"{deck.Count} squadrons embark on one carrier deck, two at most");
+                    set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, th, x!))], CarrierSqns = [.. deck] };
+                }
                 TimeSpan? at = TimeSpan.TryParse((string?)j["Start"], out var tt) && tt >= TimeSpan.Zero && tt < TimeSpan.FromDays(1) ? tt : null;
                 var seed = (int?)j["Seed"] ?? Environment.TickCount & 0xffff;
                 W = OrbatBuild.Create(th, seed, set.Id, (string?)j["Carrier"] ?? "", set, at);

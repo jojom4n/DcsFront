@@ -1,7 +1,7 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/forms.js';
 import { basemap, center, draw, fit, initMap, map, redraw } from './map/map.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
-import { $, FT, KT, S, W, WINS, api, assess, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
+import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, me, ofClear, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
@@ -17,6 +17,8 @@ export async function flt(x) { setAssess({ id: W.pf.Id, key: '', lines: await ap
 
 export const setSpeed = v => run(() => api('speed', { Speed: v }));
 
+/// the ship of the start dialog: the one whose deck takes the squadrons the campaign embarks (the Harriers and helicopters go to the Tarawa, the Tomcats to the catapult ship)
+function shipFor(id) { return deckShip(S.Setups.find(x => x.Id === id)?.Air) || (S.Supercarrier ? 'CVN_75' : 'Stennis'); }   // '' when the campaign fields nothing for a deck: the usual ship
 export const ACT = {
   play: () => setSpeed(W.Speed ? 0 : st.run),
   spdd: () => { spdOpen = !spdOpen; topbar(); },
@@ -37,11 +39,12 @@ export const ACT = {
   },
   rename: () => dlg(`<div class="card-h">Name this campaign?</div><div class="nc-b"><p><input data-cname value="${esc(sname(W.Save))}" style="width:260px"></p><p class="dim">The save file follows the name: <span class="mono">saves\\name.json</span>. Letters, digits and dashes.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="saveas">Name</button></div>`),
   saveas: () => run(async () => { await api('saveas', { Name: $('[data-cname]').value.trim() }); dlgClose(); getSaves(); }),   // a refused name (taken, empty) leaves the dialog open for another try
-  newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: S.Supercarrier ? 'CVN_75' : 'Stennis', Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },
-  ncv: d => { newc.cv = d.v; render(); },
-  nset: d => { newc.set = d.v; newc.sq = null; render(); },
-  nsqa: d => { const t = S.Types.find(x => x.Fly).Type; newc.sq.push({ Side: d.v, Type: t, Name: `${typ(t)} Squadron`, N: 8, I: -1 }); render(); },
+  newc: () => { newc = { step: 0, set: S.Scen, side: 'Blue', fog: true, seed: '', start: '10:00', cv: shipFor(S.Scen), Air: 100, Ground: 100, Sam: 100, Skill: 0, Supply: 100 }; st.screen = 'new'; render(); },
+  ncv: d => { newc.cv = d.v; (newc.sq || []).forEach(q => { if (q.Carrier && !deckable(q.Type, d.v)) q.Carrier = false; }); render(); },   // another ship, another deck: the Harriers stay on the LHA
+  nset: d => { newc.set = d.v; newc.sq = null; newc.cv = shipFor(d.v); render(); },
+  nsqa: d => { const t = S.Types.find(x => x.Fly).Type; newc.sq.push({ Side: d.v, Type: t, Name: `${typ(t)} Squadron`, N: 8, Base: '', Carrier: false }); render(); },
   nsqc: d => { const q = newc.sq[+d.i]; q.N = Math.min(24, Math.max(1, q.N + +d.v)); render(); },
+  nsqd: d => { const q = newc.sq[+d.i]; q.Carrier = !q.Carrier; if (q.Carrier) q.Base = ''; render(); },
   nsqx: d => { newc.sq.splice(+d.i, 1); render(); },
   nside: d => { newc.side = d.v; render(); },
   nfog: () => { newc.fog = !newc.fog; render(); },
@@ -131,7 +134,8 @@ export const CHG = {
   atoplay: (v, d, t) => { atoPlay = t.checked; render(); },
   nseed: v => { newc.seed = v; },
   nstart: v => { newc.start = v || '10:00'; },
-  nsqt: (v, d) => { const q = newc.sq[+d.i]; if (q.I < 0 && q.Name === `${typ(q.Type)} Squadron`) q.Name = `${typ(v)} Squadron`; q.Type = v; render(); },
+  nsqb: (v, d) => { newc.sq[+d.i].Base = v; render(); },        // another airfield of the map: '' = the opening position looks for one
+  nsqt: (v, d) => { const q = newc.sq[+d.i]; if (!q.Name || q.Name === `${typ(q.Type)} Squadron`) q.Name = `${typ(v)} Squadron`; if (q.Carrier && !deckable(v, newc.cv)) q.Carrier = false; q.Type = v; render(); },
   nsqn: (v, d) => { newc.sq[+d.i].Name = v; },
   ndiff: (v, d) => { newc[d.k] = +v; render(); },
 };

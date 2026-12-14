@@ -64,6 +64,8 @@ public sealed class Decl
         Id = Id, Map = Map, Name = Name, Text = Summary, Start = Opening, BlueText = BlueText, RedText = RedText,
         RedC = RedC.Length > 0 ? RedC[0] : "", BlueC = BlueC.Length > 0 ? BlueC[0] : "",
         Date = Date, Objectives = Objectives, DeadlineDays = DeadlineDays, Cv = Cv, CarrierSqns = [.. CarrierSqns],
+        Air = [.. Sqns.Select(q => (q.S, q.Type, q.Name, q.Base, q.N, q.Roles,
+            q.Carrier || Cv.Lat != 0 && (CarrierSqns.Length == 0 ? Scenario.DeckAny(q.Type) : CarrierSqns.Contains(q.Name, StringComparer.OrdinalIgnoreCase))))],
     };
 
     public bool Red(string airfield) => RedAir.Contains(airfield, StringComparer.OrdinalIgnoreCase);

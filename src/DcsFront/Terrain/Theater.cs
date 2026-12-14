@@ -55,6 +55,8 @@ public sealed class Theater
     public static bool Installed(string map) => Directory.Exists(Path.Combine(FindDcs(), @"Mods\terrains", map));
     /// Hand-tended map or computed from the installation (auto)
     public static MapDef Def(string map) => Maps.TryGetValue(map, out var m) ? m : Auto.Def(map) ?? throw new ArgumentException($"Map {map} is not installed or not readable");
+    /// The airfields of a map by name, without loading it (the start dialog offers them as bases).
+    public static string[] Airfields(string map) => Def(map).Bases.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(';')[1]).ToArray();
 
     /// What goes on each station: DCS standard table (pylons.txt, generated with pydcs) + all loaded payloads (own ones from the mission editor, new CLSIDs).
     static readonly Dictionary<string, SortedDictionary<int, List<string>>> PylonTable = ReadPylons();
