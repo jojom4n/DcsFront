@@ -291,8 +291,8 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .comm td { padding: 3px 6px; } .comm input.f { width: 96px; } .comm input.n { width: 100%; min-width: 80px; }
 .comm tr.own td:first-child, .comm tr.own input { color: var(--accent); }
 .pf[data-act]:hover .lbl { color: var(--text); }
-.ftbl td:nth-child(2), .ftbl td:nth-child(3) { white-space: nowrap; }
-.ftbl.off td:nth-child(3) { white-space: normal; }
+.ftbl td:nth-child(2), .ftbl td:nth-child(3) { overflow-wrap: anywhere; }   /* a long base or target name wraps instead of widening the table past the window */
+.ftbl td.n { white-space: nowrap; }                                          /* the take-seat button and the chevron stay on one line, never clipped */
 .steps button i { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; font-style: normal; font-size: 10px; }
 .steps button.on i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .steps button:disabled { opacity: .35; }
