@@ -1,5 +1,5 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/forms.js';
-import { basemap, center, draw, fit, focus, initMap, map, redraw } from './map/map.js';
+import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
@@ -20,6 +20,19 @@ export const setSpeed = v => run(() => api('speed', { Speed: v }));
 
 /// the ship of the start dialog: the one whose deck takes the squadrons the campaign embarks (the Harriers and helicopters go to the Tarawa, the Tomcats to the catapult ship)
 function shipFor(id) { return deckShip(S.Setups.find(x => x.Id === id)?.Air) || (S.Supercarrier ? 'CVN_75' : 'Stennis'); }   // '' when the campaign fields nothing for a deck: the usual ship
+// The map screen of a page that booted without a campaign: /api/static then carries an empty height-grid frame, so
+// boot skips initMap(). If a war appears while that page stays open - started in another tab, or resumed by an
+// instance the page did not start - Continue switches to a map screen that was never built: a black page. So build
+// the map on the way in, and send a reason back to the menu when none can be built (an older instance upstairs).
+async function enterMap() {
+  await getStatic();                                                     // the frame of the war that appeared since boot
+  if (typeof S.Map !== 'object') return healFail('An older DcsFront instance is still serving this page – close its console window and start DcsFront again');
+  if (!gridReady()) return healFail('No campaign on this instance – start a new one or load a save');
+  await initMap();                                                       // a throw here is caught by run(): the menu stays, the reason shows
+  st.screen = 'map'; saveSt(); render();
+}
+function healFail(msg) { st.screen = 'menu'; saveSt(); getSaves(); toast(msg, false, true); }
+
 export const ACT = {
   play: () => setSpeed(W.Speed ? 0 : st.run),
   spdd: () => { spdOpen = !spdOpen; topbar(); },
@@ -27,7 +40,7 @@ export const ACT = {
   plus1: () => { spdOpen = false; run(() => api('advance', { Minutes: 60 })); },
   menu: () => { st.screen = 'menu'; saveSt(); spdOpen = false; getSaves(); if (W.Speed && !W.Mission) setSpeed(0); else render(); },
   cont: () => {                                       // war only on the board (no auto-load at startup): load first, then the map
-    if (!W.Nowar) { st.screen = 'map'; saveSt(); render(); return; }
+    if (!W.Nowar) { if (map) { st.screen = 'map'; saveSt(); render(); } else run(enterMap); return; }   // no map yet: build it (boot had no war to build one from)
     run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
   },
   save: d => { setSaveSel(+d.i); render(); },
@@ -208,8 +221,9 @@ async function init() {
   $('#toast').hidden = true;
   const oldServer = typeof S.Map !== 'object';                       // older instance (before MapLibre): no TM parameters
   if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
-  const theater = !oldServer && S.Terrain.X1 > S.Terrain.X0 && S.Tiles.dem.MaxZoom > 0;   // without a campaign /api/static returns an empty height-grid frame: MapLibre would crash on degenerate bounds in the camera matrix - no war, no map, the menu fills the screen
+  const theater = !oldServer && gridReady();                                               // without a campaign /api/static returns an empty height-grid frame: MapLibre would crash on degenerate bounds in the camera matrix - no war, no map, the menu fills the screen
   if (webgl2 && theater) await initMap();
+  if (st.screen === 'map' && !map) { st.screen = 'menu'; saveSt(); }                      // restored onto a map screen this instance cannot show: the menu holds the Continue that builds it
   await load();
   if (st.screen === 'menu') getSaves();
   setInterval(() => loading || document.hidden || load(), 1000);

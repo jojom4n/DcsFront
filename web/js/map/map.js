@@ -272,6 +272,9 @@ export async function loadImg(src) {
   return c;
 }
 
+/// The height grid a MapLibre map needs: without a campaign /api/static returns an empty frame, and degenerate
+/// bounds crash the camera matrix - no war, no map. Checked after every getStatic(), at boot and on the way in.
+export const gridReady = () => S.Terrain.X1 > S.Terrain.X0 && S.Tiles.dem.MaxZoom > 0;
 /// The MapLibre map: sources, layer stack, the first frame. Called once at startup, after the height grid is known.
 export async function initMap() {
   await loadSea();
