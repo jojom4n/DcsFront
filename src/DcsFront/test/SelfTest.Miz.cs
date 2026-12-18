@@ -271,6 +271,8 @@ static class MizTest
             var r = db.Sorties.FirstOrDefault(x => x.Flight == sf.Id);
             check(r is { Grade: 0, Ground: 1, Player: true } && r.Log.Any(l => l.Contains("takes off")) && db.News.LastOrDefault()?.Contains(sf.Callsign) == true && db.Sorties.All(x => db.Flights.First(f => f.Id == x.Flight).Pkg == sf.Pkg),
                 $"after-action review: {sf.Callsign} {sf.Task} -> {(r == null ? "no grade" : $"{new[] { "success", "partial", "failure" }[r.Grade]}: {r.Why}, {r.Log.Count} reports")}; package: {db.Sorties.Count} flights graded");
+            check(r is { Before: >= 0, Damage: >= 0 } && (r.Up == "" || r.Up.Length == 5) && (r.Land == "" || r.Land.Length == 5),
+                $"structured debrief: target {r?.Before:P0} -> {r?.After:P0} (damage {r?.Damage:P0}), times: up '{r?.Up}' land '{r?.Land}'");
         }
 
         // Multiplayer: seats as client per the crew, AI on the rest, no Player seat

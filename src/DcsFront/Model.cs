@@ -127,7 +127,11 @@ public class Kit
 }
 public class Ch { public double F; public string N = ""; }
 /// Assessment of a flight after the DCS mission: 0 success, 1 partial, 2 failure; Log = reports naming the flight or the target
-public class Rating { public int Flight, Grade, Lost, Air, Ground; public bool Player; public string Callsign = "", Type = "", Task = "", Owner = "", Why = ""; public List<string> Log = []; }
+public class Rating { public int Flight, Grade, Lost, Air, Ground; public bool Player; public string Callsign = "", Type = "", Task = "", Owner = "", Why = ""; public List<string> Log = [];
+    /// Target condition before/after the sortie (0–1, -1 = unknown), damage dealt (0–1)
+    public double Before = -1, After = -1, Damage;
+    /// Takeoff and landing time (HH:mm), empty if not flown
+    public string Up = "", Land = ""; }
 /// Equipment profiles per type (name → Kit) – stored next to the saves and valid for all campaigns; every new campaign gets "Default".
 public static class Profiles
 {
@@ -148,6 +152,8 @@ public class Pkg { public int Id, Code, Target = -1; public Side Side; public st
 /// Origin: start node (feed-in from outside the map has no From object). Reinf ≥ 0: troop transport (index in w.S.Reinf).
 public class Convoy { public int Id, From, To, Trucks, Trucks0, Leg, Origin = -1, Reinf = -1, Missiles, Ssm; public Side Side; public List<int> Path = []; public double Prog, Tons, Fuel, X, Z; public bool InDcs, Rail, Ship, Navy; public string Name = ""; public List<string> Types = []; }   // Navy: warship group (Trucks = ships, To = home port, Missiles/Ssm = anti-ship missiles on board / magazine)
 public class Ev { public DateTime T; public Side Side; public string Kind = "", Text = ""; public double X, Z; }
+/// Debrief map event: takeoff, kill, loss, impact, landing — one marker per event on the map
+public class SortieEvent { public DateTime T; public string Kind = ""; public double X, Z; public string Text = ""; public Side Side; }
 public class Sight { public double X, Z, Str; public DateTime T; public string Src = ""; public bool Claim; public double[]? Parts; }   // Claim: pilot report after an attack, unconfirmed until reconnaissance (BDA)
 public class Snap { public DateTime T; public double RedG, BlueG; public int RedA, BlueA, RedS, BlueS; }   // ground strength (combat power), aircraft, SAM sites
 public class Wreck { public string Type = ""; public double X, Z, Hdg; public DateTime T; public Side Side; }
@@ -210,6 +216,8 @@ public class World
     public string LogFile = "";                 // dcs.log the mission runs in (dedicated server: own profile); empty = game profile
     public List<string> DcsNotes = [], Debrief = [];   // running DCS mission: notes (dead, landed, pilot per airframe), debrief
     public List<Rating> Sorties = [];                   // debrief per flight of the player packages (like BMS)
+    /// Events with positions for the debrief map: takeoffs, kills, losses, impacts, landings
+    public List<SortieEvent> MapEvents = [];
     public Dictionary<string, int> MissionGids = [];   // schedule of the running mission: "F12" -> groupId (live commands through the hook)
     public int MissionGid, MissionUid, MissionSeq;
     public DateTime MissionMsg;                 // situation reports fed to DCS as radio text up to here
