@@ -383,8 +383,8 @@ export const FTAB = {
         const op = open.has('p' + r.p.Id);
         rows += `<tr class="pk${sel?.t === 'p' && sel.id === r.p.Id ? ' sel' : ''}" data-pkg="${r.p.Id}" data-q="${esc(r.txt)}" data-act="pk" data-id="${r.p.Id}" title="${esc(r.p.Why)}">`
           + `<td class="mono">${hm(iso(r.tot))}<div class="rel">${r.fl.length} flights · ${r.fl.reduce((a, x) => a + x.N, 0)} ac</div></td>`
-          + `<td>${esc(r.bases.join(', ') || '–')}<div class="rel mono">${r.nm} NM</div></td>`
-          + `<td><b class="mono">${r.p.Code}</b> ${esc(pkName(r.p))}${stars(r.stars)}${risk(r.p)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
+          + `<td><b class="mono">${r.p.Code}</b><div class="rel mono">${r.nm} NM</div></td>`
+          + `<td>${esc(pkName(r.p))}${stars(r.stars)}${risk(r.p)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
           + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
         if (op) rows += r.fl.map(x => fragRow(x, r.txt)).join('');
       }
@@ -399,7 +399,7 @@ export const FTAB = {
           + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
         if (op) rows += r.q.El.map(e => propRow(r, e)).join('');
       }
-      h += `<table class="ftbl"><tr><th>TOT</th><th>Base · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
+      h += `<table class="ftbl"><tr><th>TOT</th><th>No. · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
     return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Order" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
   },
