@@ -12,10 +12,16 @@ static class PlanTest
     {
         var dead = new List<string>(); int deep = 0, sweeps = 0, cas = 0, front = 0, seadOn = 0, seadShort = 0, tracks = 0, dbl = 0, split = 0, twice = 0, risked = 0, pk2 = 0, big = 0, seadE = 0, tarE = 0, escE = 0;
         var dups = new List<string>(); var splits = new List<string>(); var tw = new List<string>(); var mix2 = new Dictionary<string, int>(); var sizes = new Dictionary<string, SortedSet<int>>();
+        // how often the war promises a unit more aircraft than it owns (reported at the end, see the note there)
+        int over = 0;
         foreach (var seed in new[] { 1, 2, 3 })
         {
             var w = OrbatBuild.Create(th, seed); var seen = new HashSet<int>();
-            for (int h = 0; h < 16; h++) { War.Advance(w, w.Time.AddMinutes(30)); front += SelfTest.Over(w, seen, f => f.Task == "CAS"); }
+            for (int h = 0; h < 16; h++)
+            {
+                War.Advance(w, w.Time.AddMinutes(30)); front += SelfTest.Over(w, seen, f => f.Task == "CAS");
+                over += w.Sqns.Count(q => w.Flights.Where(f => f.Sqn == q.Id && f.Status == "planned").Sum(f => f.N) > q.Ac);
+            }
             var blue = w.Nodes.Where(n => n.Owner == Side.Blue).ToList();
             foreach (var p in w.Pkgs.Where(p => p.Side == Side.Blue && p.Task == "DEAD").OrderBy(p => p.Id).Take(2))
             {
@@ -55,8 +61,14 @@ static class PlanTest
                     if (Math.Abs(off - Tasks.All[f.Task].Sep) > 5) { split++; splits.Add($"{p.Name} {f.Task}: TOT {off:+0;-0} min, table says {Tasks.All[f.Task].Sep}"); }
                 }
                 if (fl.Any(f => f.Task == "SEAD")) seadE++; if (fl.Any(f => f.Task == "TARCAP")) tarE++; if (fl.Any(f => f.Task == "Escort")) escE++;
-                foreach (var grp in fl.GroupBy(f => f.Route[0].Name))      // same airfield: the elements ramp and marshal together
-                    if (grp.Count() > 1 && (grp.Max(f => f.Takeoff) - grp.Min(f => f.Takeoff)).TotalMinutes > 15) { split++; splits.Add($"{p.Name}: {grp.Key} ramps {grp.Min(f => f.Takeoff):HH:mm}/{grp.Max(f => f.Takeoff):HH:mm}"); }
+                // same airfield: the elements marshal together. Their ramp times sit apart by the TOT offset the task
+                // table gives each task (SEAD goes first), so what has to agree is the lead from ramp to the target.
+                foreach (var grp in fl.GroupBy(f => f.Route[0].Name))
+                {
+                    if (grp.Count() < 2) continue;
+                    double lead0 = grp.Min(f => (f.Tot - f.Takeoff).TotalMinutes), lead1 = grp.Max(f => (f.Tot - f.Takeoff).TotalMinutes);
+                    if (lead1 - lead0 > 15) { split++; splits.Add($"{p.Name}: {grp.Key} ramps {grp.Min(f => f.Takeoff):HH:mm}/{grp.Max(f => f.Takeoff):HH:mm} with leads {lead0:0}/{lead1:0} min ({string.Join(" ", grp.Select(f => f.Task + " " + f.Type))})"); }
+                }
                 if (Tasks.All.TryGetValue(p.Task, out var tr) && fl.FirstOrDefault(f => f.Task == p.Task && f.Status == "planned") is { } core)   // a launched flight can be short: attrition on the ground
                 {
                     if (core.N < tr.Min || core.N > tr.Max) { split++; splits.Add($"{p.Name}: {core.N} aircraft outside {tr.Min}-{tr.Max}"); }
@@ -96,6 +108,39 @@ static class PlanTest
           + $"{split} violations{flag("package", splits)}; flight size follows the target ({string.Join(" ", sizes.Where(kv => kv.Value.Count > 1).Select(kv => $"{kv.Key} {string.Join("/", kv.Value)}"))}, {vary} tasks flown at different strengths); "
           + $"mix {string.Join(" ", mix2.OrderBy(kv => -kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))}; "
           + $"route risk on {risked} attack packages; no tasking twice inside its band{flag("twice", tw)}");
+        // The frag order lists packages, not squadron-target pairs: the package shown for a target must be exactly
+        // the package ordering it builds (Packages.TryPlan is the single recipe), and reading proposals must not
+        // touch the world - the browser asks for them on every poll.
+        var offs = MissionBoard.Offers(basew);
+        var ps = MissionBoard.Proposals(basew, offs);
+        int fl0 = basew.Flights.Count, pk0 = basew.Pkgs.Count;
+        string Sig(MissionBoard.Proposal p) => $"{p.Task} {p.Name}: {string.Join("+", p.El.Select(e => e.Task).Order())}";
+        var shown = ps.Select(Sig).ToList();
+        var again = MissionBoard.Proposals(basew, offs).Select(Sig).ToList();
+        bool pure = basew.Flights.Count == fl0 && basew.Pkgs.Count == pk0 && string.Join(",", shown) == string.Join(",", again);
+        var top = ps.OrderByDescending(p => p.Risk).FirstOrDefault();
+        string want = top == null ? "-" : string.Join("+", top.El.Select(e => e.Task).Order()), got = "-", fit = "-";
+        var free0 = basew.Sqns.ToDictionary(q => q.Id, q => Stations.Free(basew, q));      // aircraft each unit has free before the order
+        bool fits = false;
+        try
+        {
+            var f = top is null ? null : MissionBoard.TakeOffer(basew, top.Task, top.Kind, top.Id, offs[top.Off].Sqn);
+            if (f != null)
+            {
+                got = string.Join("+", basew.Flights.Where(x => x.Pkg == f.Pkg).Select(x => x.Task).Order());
+                var gr = basew.Flights.Where(x => x.Pkg == f.Pkg).GroupBy(x => x.Sqn).ToList();
+                fit = string.Join(" ", gr.Select(g => $"{basew.Sqns.First(q => q.Id == g.Key).Name} {g.Sum(x => x.N)}/{free0[g.Key]} free"));
+                fits = gr.All(g => g.Sum(x => x.N) <= free0[g.Key]);
+            }
+        }
+        catch (Exception e) { got = "order refused: " + e.Message; }
+        check(ps.Count > 0 && pure && top != null && got == want && fits,
+            $"{ps.Count} packages offered out of {offs.Count} flyable tasks; reading them leaves the world as it was ({fl0} flights, {pk0} packages); "
+          + $"the highest-risk offer ({top?.Task} {top?.Name}, route risk {top?.Risk:0}) is built as shown: ordered package [{got}] against the offer [{want}], "
+          + $"and ordering it promises no unit more aircraft than it has ({fit})");
+        // outside the package planner the war still creates single flights without asking the unit first
+        // (QRA, CSAR, air-assault escort), which can promise a unit into the ground: reported, not asserted.
+        Console.WriteLine($"       ({over} unit-reads over 48 war hours where planned flights promise more aircraft than the unit owns - AI paths that build one flight without a free-aircraft check)");
     }
 
     /// Helicopters: squadrons (old saves retrofitted), CAS low on one's own side without SEAD, mission with the "helicopter" group;

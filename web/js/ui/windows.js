@@ -1,7 +1,7 @@
 import { info, screen } from './forms.js';
-import { flights } from './../map/layers.js';
+import { flights, rehover } from './../map/layers.js';
 import { atoPlay, evKind, spdOpen, tplus } from './../main.js';
-import { actionFit, BMN, map, redraw } from './../map/map.js';
+import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
 import { $, C, COL, FT, KIND, KT, S, SKILL, T, TASKC, UP, W, WINS, ago, api, assess, bar, baseName, chip, day, dtg, editable, esc, fname, hm, hostOnly, iso, join, kprof, kv, lay, mapEntered, now, open, own, pad, pct, put, ruler, rt, saveSt, sel, setAssess, setKprof, setMapEntered, st, typ, wpk } from './../state.js';
 // ---------- Top bar, rail, layers ----------
 
@@ -10,7 +10,7 @@ export function render() {
   if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
   else if (W.You) st.screen = 'map';                                        // player: no main menu
   const onMap = st.screen === 'map';
-  if (onMap && !mapEntered) { setMapEntered(true); if (map) actionFit(); }   // entering the map centres on the action; the zfit button stays the whole front
+  if (onMap && !mapEntered) { setMapEntered(true); if (map) actionFit(); }   // entering the map frames the front, not the sea the terrain box also holds
   if (!onMap) setMapEntered(false);
   screen();
   for (const s of ['#top', '#rail', '#wins']) $(s).style.display = onMap ? '' : 'none';
@@ -18,6 +18,8 @@ export function render() {
   info();
   $('#over').hidden = !(W.Over || W.Truce) || !onMap;
   $('#over').innerHTML = W.Over ? esc(W.Over) : W.Truce ? `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>` : '';
+  setPad();                                                 // the map is centred in what the panels leave free: they change with every render
+  rehover();                                                // and the row under the pointer was rebuilt with them
   redraw();
 }
 
@@ -98,7 +100,7 @@ export function wins() {
 export const SUB = {
   sit: () => `Phase ${W.Cmd.Phase} · ${esc(S.Phases[W.Cmd.Phase])}`,
   ato: () => `${W.Flights.filter(f => own(f) && f.Status === 'planned').length} planned · ${W.Flights.filter(f => own(f) && UP.includes(f.Status)).length} airborne`,
-  frag: () => { const n = W.Pkgs.filter(p => T(p.Tot) > now() && W.Flights.some(f => f.Pkg === p.Id && !/landed|lost|cancelled/.test(f.Status))).length; return `${n} packages ordered · ${W.Offers.length} new tasks`; },
+  frag: () => { const n = W.Pkgs.filter(p => T(p.Tot) > now() && W.Flights.some(f => f.Pkg === p.Id && !/landed|lost|cancelled/.test(f.Status))).length; return `${n} packages ordered · ${(W.Proposals ?? []).length} packages offered`; },
   log: () => `${W.Convoys.filter(own).length} transports en route`,
   sqn: () => `${W.Sqns.filter(own).reduce((a, q) => a + q.Ac, 0)} aircraft ready`,
   ev: () => `${W.Events.length} reports`,
@@ -262,7 +264,9 @@ export const myFlight = () => W.pf && !/landed|lost|cancelled/.test(W.pf.Status)
 export const playable = f => !!W.sq.get(f.Sqn)?.Player;
 export const takeable = f => own(f) && playable(f) && !W.Mission && (!f.Player || !!W.You && !f.Owner) && (!W.You || W.Mp) && ['planned', 'airborne', 'on task'].includes(f.Status);
 export const dur = m => m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} h` : `${m} min`;
-export const tgt = f => (W.pk.get(f.Pkg)?.Name ?? '').replace(/^Package \d+\s*[–-]\s*/, '');
+export const pkName = p => (p?.Name ?? '').replace(/^Package \d+\s*[–-]\s*/, '') || 'Package ' + (p?.Id ?? '');
+export const tgt = f => pkName(W.pk.get(f.Pkg));
+export const mixTxt = mix => Object.entries(mix).map(([t, n]) => `${t} ${n.map(a => '×' + a).join(' ')}`).join('  ');
 export const kitOf = t => W.Kits[t] || {};
 
 /// Status for humans: colour + word + when
@@ -278,22 +282,29 @@ export function fstat(f) {
   }
 }
 
-/// Row of the tasking list: planned flight (r.f) or new tasking (r.o)
+/// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
+/// is over the target. Only the element marked as the seat can be ordered - ordering is what builds the package,
+/// with the elements the staff worked out for it; "with it" marks the ones that come along.
+export function propRow(r, e) {
+  const d = Math.round((T(e.Tot) - r.tot) / 6e4);
+  return `<tr data-q="${esc(qs(r))}" data-prop="q${r.i}" class="fe${e.Core ? ' me' : ''}" title="${esc(e.Why)}">`
+    + `<td class="mono">${hm(e.Tot)}<div class="rel">${d ? `${d > 0 ? '+' : ''}${d} min` : 'package TOT'}</div></td>`
+    + `<td>${typ(e.Type)} ×${e.N}<div class="rel mono">${esc(e.Name)}</div></td>`
+    + `<td>${chip(e.Task)}<div class="rel">${esc(e.Base)}${e.Core ? ' · your seat' : ''}</div></td>`
+    + `<td class="n">${e.Core ? `<button data-act="offer" data-i="${r.q.Off}" title="order ${esc(r.q.Task)} ${esc(r.q.Name)} with the elements shown">Order</button>` : '<span class="tag" title="comes with the package, flown by its own unit">with it</span>'}</td></tr>`;
+}
+
+/// Element row of an ordered package: its flight, what it is doing, whether the player can take the seat.
 /// Route risk of a package (tasks.txt): 1-4 like the difficulty stars, so the player reads both the same way
 export const band = v => v >= 14 ? 4 : v >= 8 ? 3 : v >= 4 ? 2 : 1;
 export const risk = x => x && x.Risk != null ? ` <span title="threat along the route: ${Math.round(x.Risk)} air defense${x.Arisk ? ` + ${Math.round(x.Arisk)} enemy fighters` : ''} – band ${band(x.Risk)} of 4">⚔${band(x.Risk)}</span>` : '';
 export const stars = n => n ? ` <span class="dim" title="difficulty ${n} of 4">${'★'.repeat(n)}</span>` : '';
-export function fragRow(r) {
-  if (r.f) {
-    const x = r.f, [c, t, rel] = fstat(x), up = x.Status !== 'planned';
-    return `<tr data-q="${esc(qs(r))}" class="click${x.Player ? ' me' : ''}" data-act="sel" data-t="f" data-id="${x.Id}" title="${esc(x.Why)}"><td class="mono">${hm(x.Tot)}<div class="rel">${up ? `<span class="st ${c}">${t}</span> ` : ''}${esc(rel)}</div></td>`
-      + `<td>${typ(x.Type)} ×${x.N}<div class="rel mono">${esc(x.Callsign)}</div></td><td>${chip(x.Task)}${stars(W.pk.get(x.Pkg)?.Stars)}${risk(W.pk.get(x.Pkg))}<div class="rel">${esc(tgt(x))}</div></td>`
-      + `<td class="n">${takeable(x) ? `<button data-act="take" data-id="${x.Id}" ${up ? 'title="Mission starts in the air at its current position"' : ''}>${x.Player ? 'Claim' : up ? 'Jump in' : W.Mp ? '+ add' : 'Select'}</button>` : x.Player ? `<span class="tag">${W.Mp ? esc(x.Owner || 'in mission') : 'your flight'}</span>` : ''}</td></tr>`;
-  }
-  const o = r.o, q = W.sq.get(o.Sqn), t = { obj: 'o', unit: 'u' }[o.Kind];
-  return `<tr data-q="${esc(qs(r))}" data-offer="o${r.i}" class="${t ? 'click' : ''}" ${t ? `data-act="sel" data-t="${t}" data-id="${o.Id}"` : ''} title="${esc(o.Why)}"><td class="mono">≈ ${hm(o.Tot)}<div class="rel">new · ${o.Nm} NM</div></td>`
-    + `<td>${typ(o.Type)} ×2<div class="rel mono">${esc(q ? baseName(q) : '')}</div></td><td>${chip(o.Task)}${stars(o.Stars)}${risk(o)}<div class="rel">${esc(o.Name)}</div></td>`
-    + `<td class="n"><button data-act="offer" data-i="${r.i}">${W.Mp ? '+ add' : 'Select'}</button></td></tr>`;
+export function fragRow(x, txt) {
+  const [c, t, rel] = fstat(x), up = x.Status !== 'planned';
+  return `<tr data-q="${esc(txt)}" data-fl="${x.Id}" class="fe click${x.Player ? ' me' : ''}${x.Id === sel?.id && sel.t === 'f' ? ' sel' : ''}" data-act="${x.Player ? 'cur' : 'foc'}" data-id="${x.Id}" title="${esc(x.Why)}"><td class="mono">${hm(x.Tot)}<div class="rel">${up ? `<span class="st ${c}">${t}</span> ` : ''}${esc(rel)}</div></td>`
+    + `<td>${typ(x.Type)} ×${x.N}<div class="rel mono">${esc(x.Callsign)}${playable(x) ? '' : ' · ' + esc(W.sq.get(x.Sqn)?.Name ?? '')}</div></td><td>${chip(x.Task)}<div class="rel">${esc(tgt(x))}${x.Load ? ' · ' + esc(x.Load) : ''}</div></td>`
+    + `<td class="n">${takeable(x) ? `<button data-act="take" data-id="${x.Id}" ${up ? 'title="Mission starts in the air at its current position"' : ''}>${x.Player ? 'Claim' : up ? 'Jump in' : W.Mp ? '+ add' : 'Select'}</button>`
+      : x.Player ? `<span class="tag">${W.Mp ? esc(x.Owner || 'in mission') : 'your flight'}</span>` : playable(x) ? '' : '<span class="tag" title="no cockpit in this air force – the AI always flies this element">AI</span>'}</td></tr>`;
 }
 
 /// Filter of the tasking list; the search text is matched per row
@@ -301,7 +312,7 @@ export function fragRow(r) {
 export const of = { typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '', q: '' };
 export const ofSet = (k, v) => { of[k] = v; render(); };
 export const ofClear = () => { for (const k in of) of[k] = ''; render(); };
-export const qs = r => [typ(r.Type), r.Task, r.Base, r.Q].join(' ').toLowerCase();
+export const qs = r => r.txt ?? '';
 export const tgtWp = x => x.Route.find(p => p.Kind === 'target' || p.Kind === 'orbit') || x.Route[x.Route.length - 1];
 /// Multiplayer: the host invites players (link + code), a player sees who they are in
 export const invite = () => W.You ? `<div class="msg">Joined as <b>${esc(W.You)}</b> – claim a flight below ("Claim" = slot opened by the host), plan it, the host generates the mission.</div>`
@@ -323,20 +334,43 @@ export const FTAB = {
         + `<div>${typ(f.Type)} ×${f.Alive} · ${chip(f.Task)} · ${esc(tgt(f))}</div><div class="rel mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} – ${esc(rel)}</div></div>`;
     } else if (W.pf) h += `<div class="msg ${W.pf.Status === 'lost' ? 'bad' : ''}">Last flight ${esc(W.pf.Callsign)}: ${esc(W.pf.Status)}${W.pf.Result ? ' – ' + esc(W.pf.Result) : ''}</div>`;
     if (W.Mission && W.pf?.Status === 'landed') h += '<div class="msg">Landed. End the mission in DCS – then continue here with the next flight.</div>';
-    const all = [...W.Flights.filter(x => own(x) && playable(x) && ['planned', 'airborne', 'on task'].includes(x.Status)).map(x => ({ f: x, Pkg: x.Pkg, Type: x.Type, Task: x.Task, Tot: x.Tot,
-        Base: x.Route[0]?.Name ?? '', Nm: Math.round(Math.hypot(tgtWp(x).X - x.Route[0].X, tgtWp(x).Z - x.Route[0].Z) / 1852), Start: T(x.Takeoff), Q: x.Callsign + ' ' + tgt(x), Stars: W.pk.get(x.Pkg)?.Stars || 0 })),
-      ...(W.Mission ? [] : W.Offers.map((o, i) => ({ o, i, Type: o.Type, Task: o.Task, Tot: o.Tot, Base: W.sq.get(o.Sqn) ? baseName(W.sq.get(o.Sqn)) : '', Nm: o.Nm, Start: now() + 45 * 6e4, Q: o.Name, Stars: o.Stars || 0 })))]
-      .sort((a, b) => T(a.Tot) - T(b.Tot));
-    const l = all.filter(r => (!of.typ || r.Type === of.typ) && (!of.art || (ART[of.art] ? ART[of.art].includes(r.Task) : r.Task === of.art)) && (!of.src || (of.src === 'new') === !!r.o)
-        && (!of.base || r.Base === of.base) && (!of.t || r.Start - now() <= of.t * 6e4) && (!of.dif || r.Stars === +of.dif)
-        && (!of.q || qs(r).includes(of.q.toLowerCase())))
-      .sort(of.sort === 'near' ? (a, b) => a.Nm - b.Nm : of.sort === 'typ' ? (a, b) => typ(a.Type).localeCompare(typ(b.Type))
-        : of.sort === 'dif' ? (a, b) => a.Stars - b.Stars : of.sort === 'difa' ? (a, b) => b.Stars - a.Stars : () => 0);
+    // the order of battle: one line per package, every element that belongs to it included - also the flights
+    // of squadrons the player takes no seat in, because that is what the package is worth
+    const pk = W.Pkgs.map(p => {
+      const fl = p.Flights.map(id => W.fl.get(id)).filter(x => x && !/landed|lost|cancelled/.test(x.Status));
+      if (!fl.length) return null;
+      const mix = {};                                                    // BMS "PACKAGE ELEMENTS": what still flies, per task
+      for (const x of fl) mix[x.Task] = (mix[x.Task] ?? []).concat(x.N || 0);
+      const r = { p, fl, mix, stars: p.Stars || 0,
+        bases: [...new Set(fl.map(x => x.Route[0]?.Name).filter(Boolean))],
+        tot: T(p.Tot) || Math.min(...fl.map(x => T(x.Tot) || T(x.Takeoff))),
+        nm: Math.round(Math.max(...fl.map(x => tgtWp(x) && x.Route[0] ? Math.hypot(tgtWp(x).X - x.Route[0].X, tgtWp(x).Z - x.Route[0].Z) / 1852 : 0))),
+        types: [...new Set(fl.map(x => x.Type))], tasks: [...new Set(fl.map(x => x.Task))],
+        txt: `${pkName(p)} ${p.Why} ${p.Task} ${fl.map(x => `${x.Callsign} ${typ(x.Type)} ${x.Task} ${x.Route[0]?.Name ?? ''}`).join(' ')}`.toLowerCase() };
+      return r;
+    }).filter(Boolean);
+    // The offers as packages (BMS frag order): one line per target the staff would send a package against, with
+    // the SEAD, jammer, escort and cover that come with it already worked out. The player reads the package and
+    // takes a seat in one element, instead of picking a lone flight out of a list of squadron-target pairs.
+    const off = W.Mission ? [] : (W.Proposals ?? []).map((p, i) => {
+      const mix = {};
+      for (const e of p.El) mix[e.Task] = (mix[e.Task] ?? []).concat(e.N);
+      return { q: p, i, Stars: p.Stars || 0, stars: p.Stars || 0, Nm: p.Nm, tot: T(p.Tot), nm: p.Nm,
+        types: p.El.map(e => e.Type), tasks: p.El.map(e => e.Task), bases: [...new Set(p.El.map(e => e.Base))], mix,
+        txt: `${p.Name} ${p.Why} ${p.Task} ${p.El.map(e => `${e.Task} ${typ(e.Type)} ${e.Name} ${e.Base}`).join(' ')}`.toLowerCase() };
+    });
+    const all = [...pk, ...off];
+    const has = (r, k, v) => (r.p || r.q ? r[k].some(x => x === v) : r[k] === v);
+    const l = all.filter(r => (!of.typ || has(r, 'types', of.typ)) && (!of.art || (ART[of.art] ? r.tasks.some(t => ART[of.art].includes(t)) : has(r, 'tasks', of.art)))
+        && (!of.src || (of.src === 'new') === !!r.q) && (!of.base || has(r, 'bases', of.base)) && (!of.t || r.tot - now() <= of.t * 6e4)
+        && (!of.dif || r.stars === +of.dif) && (!of.q || qs(r).includes(of.q.toLowerCase())))
+      .sort(of.sort === 'near' ? (a, b) => a.nm - b.nm : of.sort === 'typ' ? (a, b) => typ(a.types[0]).localeCompare(typ(b.types[0]))
+        : of.sort === 'dif' ? (a, b) => a.stars - b.stars : of.sort === 'difa' ? (a, b) => b.stars - a.stars : (a, b) => a.tot - b.tot);
     const opt = (k, list) => `<select data-chg="of" data-k="${k}">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === String(of[k]) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-    h += '<div class="row">' + opt('typ', [['', 'all aircraft'], ...[...new Set(all.map(r => r.Type))].map(t => [t, typ(t)])])
-      + opt('src', [['', 'ordered + new'], ['planned', 'planned flights'], ['new', 'new tasks']])
-      + opt('art', [['', 'all tasks'], ...Object.keys(ART).map(a => [a, a]), ...[...new Set(all.map(r => r.Task))].map(t => [t, t])])
-      + opt('base', [['', 'all bases'], ...[...new Set(all.map(r => r.Base))].filter(Boolean).sort().map(b => [b, b])])
+    h += '<div class="row">' + opt('typ', [['', 'all aircraft'], ...[...new Set(all.flatMap(r => r.types))].map(t => [t, typ(t)])])
+      + opt('src', [['', 'packages + offered'], ['planned', 'ordered packages'], ['new', 'offered packages']])
+      + opt('art', [['', 'all tasks'], ...Object.keys(ART).map(a => [a, a]), ...[...new Set(all.flatMap(r => r.tasks))].map(t => [t, t])])
+      + opt('base', [['', 'all bases'], ...[...new Set(all.flatMap(r => r.bases))].filter(Boolean).sort().map(b => [b, b])])
       + opt('t', [['', 'any start time'], ['30', 'start ≤ 30 min'], ['60', 'start ≤ 1 h'], ['120', 'start ≤ 2 h']])
       + opt('dif', [['', 'any difficulty'], ...[1, 2, 3, 4].map(n => [String(n), `${'★'.repeat(n)} ${n}`])])
       + opt('sort', [['', 'sort by TOT'], ['near', 'sort by distance'], ['typ', 'sort by aircraft'], ['dif', 'sort by difficulty ↑'], ['difa', 'sort by difficulty ↓']])
@@ -344,22 +378,30 @@ export const FTAB = {
       + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '') + `<span class="dim">${l.length}/${all.length}</span></div>`;
     if (!l.length) h += '<p class="note">Nothing matches right now: squadrons without free aircraft, fuel or ammo, no Su-25T at night – or change the filters.</p>';
     else {
-      const byPkg = new Map();   // one block per package: a relief flight of the same package must not open a second header
-      for (const r of l.filter(x => x.f)) { const g = byPkg.get(r.Pkg) ?? []; byPkg.set(r.Pkg, g); g.push(r); }
       let rows = '';
-      for (const [id, g] of byPkg) {
-        const p = W.pk.get(id);
-        const cnt = {};   // package elements: task and aircraft of each flight still to fly (BMS "PACKAGE ELEMENTS")
-        for (const f of W.Flights.filter(f => f.Pkg === id && !/landed|lost|cancelled/.test(f.Status))) cnt[f.Task] = (cnt[f.Task] ?? []).concat(f.N || 0);
-        const mix = Object.entries(cnt).map(([t, n]) => `${t} ${n.map(a => '×' + a).join(' ')}`).join('  ');
-        rows += `<tr class="pk"><td colspan="4"><b>${esc(p?.Name ?? 'Package ' + id)}</b>${stars(p?.Stars)}${risk(p)}<span>TOT ${hm(iso(g.reduce((m, r) => Math.min(m, T(r.Tot)), Infinity)))} · ${esc(mix)}</span></td></tr>`;
-        rows += g.map(fragRow).join('');
+      for (const r of l.filter(x => x.p)) {
+        const op = open.has('p' + r.p.Id);
+        rows += `<tr class="pk${sel?.t === 'p' && sel.id === r.p.Id ? ' sel' : ''}" data-pkg="${r.p.Id}" data-q="${esc(r.txt)}" data-act="pk" data-id="${r.p.Id}" title="${esc(r.p.Why)}">`
+          + `<td class="mono">${hm(iso(r.tot))}<div class="rel">${r.fl.length} flights · ${r.fl.reduce((a, x) => a + x.N, 0)} ac</div></td>`
+          + `<td>${esc(r.bases.join(', ') || '–')}<div class="rel mono">${r.nm} NM</div></td>`
+          + `<td><b>${esc(pkName(r.p))}</b>${stars(r.stars)}${risk(r.p)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
+          + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
+        if (op) rows += r.fl.map(x => fragRow(x, r.txt)).join('');
       }
-      const off = l.filter(x => x.o);
-      if (off.length) rows += `<tr class="pk"><td colspan="4">New tasks · order a package of your own</td></tr>` + off.map(fragRow).join('');
-      h += `<table class="ftbl"><tr><th>TOT</th><th>Type</th><th>Task · target</th><th></th></tr>${rows}</table>`;
+      const pr = l.filter(x => x.q);
+      if (pr.length) rows += `<tr class="sep"><td colspan="4">Offered packages · order one and its elements come with it</td></tr>`;
+      for (const r of pr) {
+        const op = open.has('q' + r.i);
+        rows += `<tr class="pk offer" data-prop="q${r.i}" data-q="${esc(qs(r))}" data-act="pq" data-id="${r.i}" title="${esc(r.q.Why)}">`
+          + `<td class="mono">${hm(r.q.Tot)}<div class="rel">${r.q.El.length} elements · ${r.q.Ac} ac</div></td>`
+          + `<td>${esc(r.bases.join(', ') || '–')}<div class="rel mono">${r.q.Nm} NM</div></td>`
+          + `<td><b>${esc(r.q.Task)} ${esc(r.q.Name)}</b>${stars(r.Stars)}${risk(r.q)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
+          + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
+        if (op) rows += r.q.El.map(e => propRow(r, e)).join('');
+      }
+      h += `<table class="ftbl"><tr><th>TOT</th><th>Base · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
-    return h + `<p class="note">Take a seat in an ordered flight – route, TOT and loadout stand, you fly it. "new" orders a package of your own (with SEAD and escort where needed), "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a flight above plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
+    return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Order" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
   },
 
   plan: f => card(f),
