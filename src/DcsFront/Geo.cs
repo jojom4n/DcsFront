@@ -8,6 +8,13 @@ static class Geo
     const double A = 6378137, F = 1 / 298.257223563, K0 = 0.9996;
     static double Lon0 = 33, FE = -99516.9999999732, FN = -4998114.999999984;
     public static void Use(MapDef m) => (Lon0, FE, FN) = (m.Lon0, m.FE, m.FN);
+    public readonly record struct Proj(double Lon0, double FE, double FN);
+    public static Proj Here() => new(Lon0, FE, FN);
+    static void Use(Proj p) => (Lon0, FE, FN) = (p.Lon0, p.FE, p.FN);
+    /// Look at another map without taking over its projection: reading or checking a campaign file of a map
+    /// nobody is fighting on must leave the running war's coordinates alone, because the basemap tiles, the
+    /// relief heights and every place name of the running map are computed from this one static projection.
+    public static R Borrow<R>(MapDef m, Func<R> f) { var back = Here(); Use(m); try { return f(); } finally { Use(back); } }
     static readonly double E2 = F * (2 - F), Ep2 = E2 / (1 - E2);
 
     static double M(double phi) =>

@@ -1,5 +1,6 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/forms.js';
-import { basemap, center, draw, fit, initMap, map, redraw } from './map/map.js';
+import { basemap, center, draw, fit, focus, initMap, map, redraw } from './map/map.js';
+import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, me, ofClear, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
@@ -89,6 +90,17 @@ export const ACT = {
   endok: () => run(async () => { await api('end', {}); dlgClose(); openWin('deb'); }),
   dlgclose: dlgClose,
   sel: d => { setSel({ t: d.t, id: +d.id }); form.task = ''; form.sqn = ''; const o = item(sel); if (o && (d.t !== 'f' || up(o))) center(o); render(); },
+  foc: d => { setSel({ t: 'f', id: +d.id }); focus(hovPts('f' + d.id)); render(); },   // a frag-order element: the map shows and frames that route
+  pk: d => {                                                                     // a package in the frag order: open it, and keep its routes in view
+    const k = 'p' + d.id; open.has(k) ? open.delete(k) : open.add(k);
+    setSel({ t: 'p', id: +d.id }); focus(hovPts(k)); render();
+  },
+  pq: d => {                                                                     // an offered package: open it, show its target, put its routes in view
+    const k = 'q' + d.id; open.has(k) ? open.delete(k) : open.add(k);
+    const p = (W.Proposals ?? [])[+d.id];
+    if (p && (p.Kind === 'obj' || p.Kind === 'unit')) setSel({ t: p.Kind === 'obj' ? 'o' : 'u', id: p.Id });
+    focus(hovPts(k)); render();
+  },
   unsel: () => { setSel(null); render(); },
   goto: d => { if (+d.x || +d.z) center({ X: +d.x, Z: +d.z }); },
   zin: () => map?.zoomIn(),

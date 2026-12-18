@@ -28,40 +28,129 @@ export function fitZoom(b) {
   const w = Math.max(200, innerWidth - 160), h = Math.max(200, innerHeight - 110);
   return Math.ceil(Math.log2(2 * cos * Math.max(h * 180 / (256 * (s1 - s0)), w * 180 / (256 * (w1 - w0) * cos))));
 }
-/// One frame for every basemap: the height grid's box. All basemap layers are tiles of that box, so the
-/// viewport clamp and the zoom floor cannot drift between basemaps and no basemap shows ground another one lacks.
+/// Web Mercator y of a latitude, as a fraction of the world (y = 0 at the north edge).
+const myr = la => 0.5 - Math.log(Math.tan(Math.PI / 4 + la * D2R / 2)) / (2 * Math.PI);
+/// The zoom floor, two bounds on the same decision. frontZoom: the campaign's width exactly fills what the
+/// panels leave free - under it the war shrinks to a band and the panels eat its edges again, and a front is
+/// wider than it is deep, so the width is the dimension the panels steal. latZoom: the zoom at which the
+/// window is no taller than the map itself - below it MapLibre pins the camera's latitude to the middle of
+/// the map, and on the Caucasus that middle is open Black Sea: the campaign would sit at the bottom edge,
+/// under the panels, no matter what was asked for.
+function frontZoom(fr, w) { return Math.log2(w / (512 * (fr[1][0] - fr[0][0]) / 360)); }
+function latZoom(b, h) { return Math.log2(h / (512 * (myr(b[0][1]) - myr(b[1][1])))); }
+/// The map's two frames. bnd = the height grid's box: every basemap layer is tiles of that box, and the pan
+/// clamp is that box grown by half a viewport, so the camera is never squeezed by a box smaller than the
+/// window (MapLibre answers that by zooming in on its own and sliding the front under a panel) and any point of
+/// the map can be brought to the middle of the screen - a hovered route near the map's edge is centred there
+/// instead of being held against the edge by the clamp. The camera itself obeys the campaign: fit() and
+/// focus() centre frontBnd in what the panels leave free, and the zoom floor keeps the front's width across
+/// that free area - the war can be pushed aside to look at a corner of it, but it cannot shrink to a band
+/// between the panels or sit under one.
 export function frame() {
   bnd = theaterBnd(S.Terrain);
   zFit = fitZoom(bnd);
-  return { bounds: bnd, minZoom: Math.max(0, S.Tiles.dem.MinZoom), maxZoom: 19 };
+  const fr = frontBnd(), f = free();
+  const g = slack(bnd, cw() / 2, ch() / 2, 512 * 2 ** zFit);
+  return { bounds: fr, minZoom: Math.max(0, frontZoom(fr, f.w), latZoom(bnd, ch())), maxZoom: 19, boundsSlack: g };
 }
-/// Padding of fit(): the free map area between the panels, so "whole front" centres the front between them
-export function fitPad() {
-  const w = cw(), h = ch();
-  let top = 52, right = 10;
-  for (const d of document.querySelectorAll('#wins > *')) {
-    const r = d.getBoundingClientRect();
-    if (r.width > 300 && r.height > 200) { top = Math.max(top, r.top); right = Math.max(right, w - r.left); }
+/// [top, right, bottom, left] of the map area the panels leave free, in canvas pixels: the top bar and the
+/// rail are always there, the window docks, the layer box and the target box only while they are open.
+export function padBox() {
+  const m = mapEl.getBoundingClientRect(), mid = (m.left + m.right) / 2;
+  let t = 0, r = 0, b = 0, l = 0;
+  for (const d of document.querySelectorAll('#dock-L, #dock-R, #layers, #info')) {
+    const q = d.getBoundingClientRect();
+    if (q.width < 40 || q.height < 40) continue;                              // an empty dock is display:none
+    if ((q.left + q.right) / 2 < mid) l = Math.max(l, q.right - m.left); else r = Math.max(r, m.right - q.left);
+    t = Math.max(t, q.top - m.top); b = Math.max(b, m.bottom - q.bottom);
   }
-  return [top, right, 10, 150];
+  // Past a share of the window the panels stop handing their ground to the camera and simply overlap the map:
+  // with the Frag order, the layer box and a target card open on a 1365x768 screen they took 1259 of 1365 px,
+  // and a camera with no room left neither frames the front nor answers fitBounds at all (MapLibre moves
+  // nothing when the padding eats the canvas) - a hovered package stopped showing up on the map.
+  const limW = Math.max(0, m.width * 0.66 - 72), limH = Math.max(0, m.height * 0.66 - 60);
+  if (l + r > limW) { const k = limW / (l + r); l *= k; r *= k; }
+  if (t + b > limH) { const k = limH / (t + b); t *= k; b *= k; }
+  return [Math.max(52, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the top bar and the rail are always there
 }
-export function fit() { map.fitBounds(bnd, { padding: fitPad() }); }
-/// Entry view: centred on where the action is — the ground units — with a local span, not the theatre's
-/// middle. fitBounds (not a centre jump): at the whole-front zoom the viewport is wider than maxBounds,
-/// and MapLibre then locks the centre to the bounds' middle, so the entry zoom must sit inside the box.
-export function actionFit() {
-  const us = W?.Units;
-  if (!us?.length) { fit(); return; }
-  let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9;
-  for (const u of us) { const [la, lo] = toLL(u.X, u.Z, S.Map); w0 = Math.min(w0, lo); s0 = Math.min(s0, la); w1 = Math.max(w1, lo); s1 = Math.max(s1, la); }
-  const lat = (s0 + s1) / 2, lon = (w0 + w1) / 2;
-  const hw = Math.max((w1 - w0) * 0.6, 1.2), hh = Math.max((s1 - s0) * 0.6, 0.8);   // margin, with a floor so a handful of units is not a city view
-  map.fitBounds([[lon - hw, lat - hh], [lon + hw, lat + hh]], { padding: fitPad() });
+export function free() { const [t, r, b, l] = padBox(); return { w: Math.max(200, cw() - l - r), h: Math.max(200, ch() - t - b) }; }
+/// fr grown by dx/dy world pixels: the biggest viewport that still holds the free area. The latitude grows
+/// by the stretch of the frame's own north edge, the worst case, so the margin never opens a gap there.
+function slack(fr, dx, dy, px) {
+  const dLon = dx / px * 360, dLat = dy / px * 2 * Math.PI * Math.cos(fr[1][1] * D2R) / D2R;
+  return [[fr[0][0] - dLon, Math.max(-85, fr[0][1] - dLat)], [fr[1][0] + dLon, Math.min(85, fr[1][1] + dLat)]];
 }
+/// The frame the war is fought in: the front line grown by a share of its own size, so the air war behind the
+/// line (bases, depots, staging) and the ground ahead of it are in view too. The terrain box of a DCS map is
+/// not the campaign – on the Caucasus most of it is open Black Sea – so framing the whole box pushed the front
+/// under the right-hand panel and left the view centred on water. The terrain box stays behind as the pan and
+/// zoom clamp (bnd): the sea is still there to look at, it is just not what the map opens on.
+///
+/// The line, not the union of every unit, objective and convoy: one freighter west of Crimea or a single unit
+/// at the edge of the map drags such a union to the whole terrain box, and with it the centre of the picture -
+/// the front ends up against the right-hand panel again, which is the thing this frame exists to prevent.
+/// What falls outside is still reachable: the pan clamp is the terrain box and a hovered route frames itself.
+export function frontBnd() {
+  let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
+  const add = (x, z) => { const [la, lo] = toLL(x, z, S.Map); if (!isFinite(lo) || !isFinite(la)) return; w0 = Math.min(w0, lo); s0 = Math.min(s0, la); w1 = Math.max(w1, lo); s1 = Math.max(s1, la); n++; };
+  for (const p of W?.Line ?? []) add(p.X, p.Z);
+  if (!n) { for (const o of W?.Objs ?? []) add(o.X, o.Z); for (const u of W?.Units ?? []) add(u.X, u.Z); }
+  if (!n) return bnd;                                                 // a war with no line and no target yet: the map itself
+  const gw = Math.max((w1 - w0) * 0.45, 1.2), gh = Math.max((s1 - s0) * 0.45, 0.9);
+  w0 -= gw; s0 -= gh; w1 += gw; s1 += gh;
+  const [[wb, sb], [eb, nb]] = bnd;
+  w0 = Math.max(wb, w0); s0 = Math.max(sb, s0); w1 = Math.min(eb, w1); s1 = Math.min(nb, s1);   // never ask for ground the map does not have
+  return [[w0, s0], [w1, s1]];
+}
+/// Hand the panels their share of the window over to MapLibre: the camera centre becomes the centre of the
+/// free area, and the frame clamp is loosened by exactly the surplus, so the picture stays over that area at
+/// every zoom and the player can still pan it clear of a panel. Called whenever the panels change or the zoom
+/// settles (the clamp is measured in world pixels of the current zoom).
+let padKey = '';
+export function setPad() {
+  if (!map || !bnd) return;
+  const [t, r, b, l] = padBox(), f = free();
+  const key = `${t}|${r}|${b}|${l}|${f.w}|${f.h}|${Math.round(map.getZoom() * 100)}`;   // the same layout and zoom: nothing to hand over
+  if (key === padKey) return;
+  padKey = key;
+  const fr = frontBnd();
+  map.setPadding({ top: t, right: r, bottom: b, left: l });
+  map.setMaxBounds(slack(bnd, cw() / 2, ch() / 2, 512 * 2 ** map.getZoom()));
+  map.setMinZoom(Math.max(0, frontZoom(fr, f.w), latZoom(bnd, ch())));   // never so far out that the panels cut into the front, or the map's own height pins the front to the bottom edge
+}
+/// Whole front, and the view you land in: fitBounds (not a centre jump) after the panels have handed their
+/// share over, so the front sits in the middle of what they leave free instead of under the right-hand column.
+export function fit() { setPad(); map.fitBounds(frontBnd()); }
+export const actionFit = fit;                                       // entering the map shows the campaign, not the sea
 export function center(o) {   // at the target centre + minimal zoom (as before)
   if (!o || !map) return;
   const [la, lo] = toLL(o.X, o.Z, S.Map);
   map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
+}
+/// The view the frag order asks for while a line is under the pointer: the points of those routes (or of the
+/// hop to a new tasking's target), never further out than the whole front. Their own frame is used when it
+/// fits near the whole-front zoom - a package that fights over one airfield then reads as a package instead
+/// of a dot on the theatre - and it is centred in what the panels leave free, not in the window.
+export function focus(pts) {
+  if (!map || !W || !pts?.length) return;
+  let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
+  for (const p of pts) {
+    const [la, lo] = toLL(p.X, p.Z, S.Map);
+    if (!isFinite(lo) || !isFinite(la)) continue;
+    w0 = Math.min(w0, lo); s0 = Math.min(s0, la); w1 = Math.max(w1, lo); s1 = Math.max(s1, la); n++;
+  }
+  if (!n) return;
+  if (w1 - w0 < 0.05) { w0 -= 0.3; w1 += 0.3; }                                               // one point still centres, it does not zoom the map to a street
+  if (s1 - s0 < 0.05) { s0 -= 0.3; s1 += 0.3; }
+  const [[wb, sb], [eb, nb]] = frontBnd();
+  if (w1 - w0 > (eb - wb) * 0.8 || s1 - s0 > (nb - sb) * 0.8) { fit(); return; }              // routes across the front: the whole front stays in view
+  setPad();
+  // fitBounds' padding is added to what setPad already handed to the panels, and MapLibre answers a padding
+  // that eats the whole canvas by not moving at all - a hovered package would then do nothing. Keep the
+  // breathing room only as large as the free area allows (a wide Frag order over a small window leaves little).
+  const q = map.getPadding();
+  const p = Math.max(0, Math.min(70, (cw() - q.left - q.right) / 4, (ch() - q.top - q.bottom) / 4));
+  map.fitBounds([[w0, s0], [w1, s1]], { padding: { top: p, right: p, bottom: p, left: p }, maxZoom: zFit + 1 });
 }
 
 /// Collect the labels and place them at the end by priority; whatever overlaps is dropped (priority >= 9 always).
@@ -218,13 +307,15 @@ export async function initMap() {
     style: { version: 8, sources: srcs, layers },
     bounds: pol.bounds,                                                   // framed like fit(), refined by fit() once the panels are open
     minZoom: pol.minZoom, maxZoom: pol.maxZoom,                           // minZoom = coverage floor: no zoom-out can show void beside the tiles
-    maxBounds: pol.bounds,                                                // no slack: the viewport clamp can never expose void beside the tiles
+    maxBounds: pol.boundsSlack,                                           // grown by the panel surplus: setPad() tightens it to the zoom in use
     attributionControl: false,                                            // we draw our own attribution (#attr)
   });
   map.on('error', onMapError);                                            // before load: count init errors too
   await new Promise((ok, fail) => { const t = setTimeout(() => fail(new Error('basemap did not initialize – F12 → Console')), 10000); map.once('load', () => { clearTimeout(t); ok(); }); });
   basemap();
-  fit();
+  fit();                                                       // fit() hands the panels their share first
+  map.on('zoomend', setPad);                                     // the clamp is measured in world pixels of the current zoom
+  addEventListener('resize', setPad);                             // the panels and the window change together
   bindMap();
   addEventListener('online', () => { clearTimeout(probe.h); probe.h = setTimeout(probe, 1500); });
   probe();

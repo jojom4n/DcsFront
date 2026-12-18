@@ -105,6 +105,18 @@ internal static class DataTest
             check(d.Id == "data-test" && d.Date == new DateTime(2008, 8, 8) && d.DeadlineDays == 30 && d.Objectives.Length == 2,
                 $"declaration reads ({d.RedAir.Length + d.BlueAir.Length + d.NeutralAir.Length} airfields, {d.Objectives.Length} objectives, deadline {d.DeadlineDays} d)");
             check(Scenario.All.Any(x => x.Id == "data-test"), "declaration is offered in the campaign list");
+            // the campaign list loads the map of every declaration, and loading a map switches the projection:
+            // the map the war runs on must keep its own, or every basemap tile, relief height and place name of
+            // it is computed with the coordinates of whichever campaign file was read last
+            static (double X, double Z) Batumi() => Geo.ToXZ(41.618, 41.636);
+            var th0 = Theater.Get("Caucasus"); var (bx0, bz0) = Batumi();
+            int listed = Scenario.All.Count; var (bx1, bz1) = Batumi();
+            double drift = Geo.Dist(bx0, bz0, bx1, bz1);
+            check(listed > 1 && drift < 1000, $"{listed} campaigns listed, {th0.Map.Name} still projected (Batumi {drift / 1000:0.0} km off)");
+            var (pla, plo) = Geo.ToLL(th0.PicBox!.Value.X0, th0.PicBox.Value.Z0);
+            var (iMin, iMax) = (Tiles.Meta(th0).img is { } im) ? (im.MinZoom, im.MaxZoom) : (-1, -1);
+            check(iMin >= 0 && plo is > 34 and < 47 && pla is > 39 and < 46,
+                $"{th0.Map.Name}: DCS picture frame SW {plo:0.00}E {pla:0.00}N, served at zoom {iMin}-{iMax}");
             var th = Theater.Get("Caucasus");
             var err = Decl.Errors(d, th);
             check(err.Count == 0, err.Count == 0 ? "declaration builds from the declared airfields" : string.Join("; ", err));

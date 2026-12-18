@@ -37,6 +37,54 @@ class MissionBoard
         return res.GroupBy(o => o.Type).SelectMany(g => g.OrderByDescending(o => o.Score).ThenBy(o => o.Nm).Take(25)).OrderByDescending(o => o.Score).ThenBy(o => o.Nm).ToList();
     }
 
+    /// One element of a proposed package: the unit that would fly it, its airfield, how many aircraft, when it
+    /// is over the target. `Core` marks the element the player takes the seat in - the others come with it.
+    public record PElem(string Task, int Sqn, string Type, string Name, string Base, int N, DateTime Tot, string Why, bool Core);
+
+    /// The package the staff would send against a target the player can work, decided before anything is
+    /// committed: the same analysis `Packages.Package` builds from (BMS frag order - the line you read is a
+    /// package with its SEAD, jammer, escort and cover, not one flight of one squadron). One proposal per
+    /// target, led by the best of the player's squadrons for it; `Off` is that offer's place in `Offers`, so
+    /// ordering the proposal is exactly the old Select on that offer.
+    public record Proposal(string Task, string Kind, int Id, string Name, string Why, DateTime Tot, int Nm, double Risk, double Arisk,
+                           double X, double Z, int Off, int Ac, List<PElem> El);
+
+    public static List<Proposal> Proposals(World w, IReadOnlyList<Offer> offers)
+    {
+        var s = w.Player;
+        var res = new List<Proposal>();
+        foreach (var (o, off) in offers.Select((o, i) => (o, i)).GroupBy(x => (x.o.Kind, x.o.Id))
+                .Select(gr => gr.OrderByDescending(x => x.o.Score).ThenBy(x => x.o.Nm).First())
+                .OrderByDescending(x => x.o.Score).Take(12))                                            // the staff works down the priority list, not the whole map
+        {
+            var q = w.Sqns.FirstOrDefault(x => x.Id == o.Sqn);
+            if (q is null) continue;
+            List<Packages.Elem> el; P tgt; DateTime tot = o.Tot; double risk = o.Risk, arisk = 0;
+            if (o.Kind == "station")
+            {
+                var st = Stations.CapStations(w, s).ElementAtOrDefault(o.Id); if (st is null) continue;
+                tgt = st.Pos; el = [new("CAP", q.Id, 2, 0, st.Alt, Tasks.All["CAP"].Hold, st.Pos, o.Why, true)];
+            }
+            else
+            {
+                var x = Targeting.Targets(w, s).FirstOrDefault(x => x.Task == o.Task && x.Kind == o.Kind && x.Id == o.Id);
+                if (x is null) continue;                                                              // left the intel picture between polls
+                var pl = Packages.TryPlan(w, s, o.Task, o.Kind, o.Id, x.Pos, o.Why, q.Id);
+                if (pl is null) continue;                                                             // not feasible with this unit
+                tgt = pl.Tgt; tot = pl.Tot; risk = pl.Risk; arisk = pl.Arisk; el = pl.El;
+            }
+            string forName = $"{o.Task} {o.Name}";
+            var els = new List<PElem>();
+            foreach (var e in el)
+            {
+                var u = w.Sqns.First(x => x.Id == e.Sqn);
+                els.Add(new(e.Task, u.Id, u.Type, u.Name, Stations.BaseOf(w, u).Name, e.N, tot.AddMinutes(e.Sep), e.Why.Replace("{pkg}", forName), e.Core));
+            }
+            res.Add(new(o.Task, o.Kind, o.Id, o.Name, els[0].Why.Replace("{pkg}", forName), tot, o.Nm, risk, arisk, tgt.X, tgt.Z, off, els.Sum(e => e.N), els));
+        }
+        return res;
+    }
+
     /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the chosen squadron.
     public static Flight TakeOffer(World w, string task, string kind, int id, int sqn)
     {

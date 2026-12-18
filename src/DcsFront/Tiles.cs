@@ -62,7 +62,7 @@ static class Tiles
     }
 
     static string Root(Theater t) => Path.Combine(Program.Dir, "tiles", t.Map.Id);
-    const string Format = "4";                                       // tile render format; bump it whenever rendering changes, so cached pyramids from older builds do not survive
+    const string Format = "5";                                       // tile render format; bump it whenever rendering changes, so cached pyramids from older builds do not survive
     static string Sig(Theater t)
     {
         var b = Box(t); var s = t.PicBox;
