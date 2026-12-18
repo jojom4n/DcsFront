@@ -157,8 +157,7 @@ static class Tasking
     static Pkg Pkg(World w, Flight f, Cand x, string why)
     {
         w.Pkgs.FirstOrDefault(p => p.Id == f.Pkg)?.Flights.Remove(f.Id);
-        var p = new Pkg { Id = w.NewId(), Side = f.Side, Task = x.Task, TargetKind = x.Kind, Target = x.Id, Why = $"{why}: {x.Why}" };
-        p.Name = $"Package {p.Id} – {x.Task} {Stations.TargetName(w, x.Kind, x.Id)}";
+        var p = new Pkg { Id = w.NewId(), Code = w.NewCode(), Side = f.Side, Task = x.Task, TargetKind = x.Kind, Target = x.Id, Why = $"{why}: {x.Why}", Name = Stations.TargetName(w, x.Kind, x.Id) };
         p.Flights.Add(f.Id);
         w.Pkgs.Add(p);
         return p;
@@ -172,7 +171,7 @@ static class Tasking
     }
 
     static Obj? Base(World w, Flight f) => w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == f.Side && FlightOps.Open(o) && Geo.Dist(o.X, o.Z, f.X, f.Z) < 6000).MinBy(o => Geo.Dist(o.X, o.Z, f.X, f.Z));
-    static string Name(World w, Flight f) => Stations.TargetName(w, f.TargetKind, f.Target) is { Length: > 0 } n ? n : w.Pkgs.FirstOrDefault(p => p.Id == f.Pkg)?.Name ?? "";
+    static string Name(World w, Flight f) => Stations.TargetName(w, f.TargetKind, f.Target) is { Length: > 0 } n ? n : w.Pkgs.FirstOrDefault(p => p.Id == f.Pkg)?.Label ?? "";
     static string Brg(P a, P b) => $"{Math.Round(Geo.Brg(a, b)) % 360:000}°";
     static string Nm(P a, P b) => $"{Geo.Dist(a.X, a.Z, b.X, b.Z) / 1852:0} NM";
     static string Dir(double brg) => new[] { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }[(int)Math.Round(((brg % 360) + 360) % 360 / 45) % 8];

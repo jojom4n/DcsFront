@@ -55,14 +55,14 @@ export const INFO = {
     if (own(o)) return h + kv(rows);
     if (o.Seen) rows.push(['Seen', `${ago(o.Seen)} <span class="dim">${esc(o.Src)}</span>`]);
     const pk = W.Pkgs.filter(p => p.TargetKind === 'obj' && p.Target === o.Id);
-    if (pk.length) rows.push(['Planned', pk.map(p => `${esc(p.Name)} (TOT ${hm(p.Tot)})`).join('<br>')]);
+    if (pk.length) rows.push(['Planned', pk.map(p => `<b class="mono">${p.Code}</b> ${esc(p.Task)} ${esc(p.Name)} (TOT ${hm(p.Tot)})`).join('<br>')]);
     return h + kv(rows) + attackForm('obj', o.Id, DEFTASK[o.Kind] || 'Strike');
   },
   f(f) {
     if (f.Src) return `<h3 class="${f.Side}">Air contact</h3>` + kv([['Count', `${f.N} aircraft`], ['Altitude MSL', `approx. ${Math.round(f.Alt / FT / 1000)}k ft`], ['Reported', `${esc(f.Src)}${f.Takeoff ? ' · ' + ago(f.Takeoff) : ''}`]]);
     const pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn);
     let h = `<h3 class="${f.Side}"><span class="mono">${esc(f.Callsign)}</span>${f.Player ? ` <span class="tag">${W.Mp ? esc(f.Owner || 'open slot') : 'your flight'}</span>` : ''}</h3><div>${typ(f.Type)} ×${f.Alive}/${f.N} · ${chip(f.Task)} · <b>${esc(f.Status)}</b></div>`
-      + kv([['Squadron', esc(q?.Name ?? '')], ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}</span>`], ['Package', esc(pk?.Name ?? '')], ['Loadout', esc(f.Load) || '–'],
+      + kv([['Squadron', esc(q?.Name ?? '')], ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}</span>`], ['Package', pk ? `<b class="mono">${pk.Code}</b> ${esc(pk.Task)}${pk.Name ? ' · ' + esc(pk.Name) : ''}` : '–'], ['Loadout', esc(f.Load) || '–'],
         ['Radio', `<span class="mono">${f.Freq.toFixed(2)} MHz${f.Tacan ? ` · TACAN ${f.Tacan}X` : ''}</span>`], f.Result && ['Result', esc(f.Result)]]);
     if (f.Why) h += `<p class="why">${esc(f.Why)}</p>`;
     if (takeable(f)) h += `<div class="btnrow"><button class="go" data-act="take" data-id="${f.Id}">${f.Player ? 'Claim this flight' : f.Status === 'planned' ? 'Take this flight' : 'Take over (air start)'}</button></div>`;

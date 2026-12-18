@@ -139,7 +139,11 @@ public static class Profiles
     public static Kit Copy(Kit k) => System.Text.Json.JsonSerializer.Deserialize<Kit>(System.Text.Json.JsonSerializer.Serialize(k, O), O)!;
 }
 /// Risk/Arisk: the threat sum along the planned route (ground threats, enemy fighters) - what the player reads before taking a seat.
-public class Pkg { public int Id, Target = -1; public Side Side; public string Name = "", Task = "", TargetKind = "", Why = ""; public DateTime Tot; public List<int> Flights = []; public double Risk, Arisk; }
+/// `Code` is the package's five-digit identity in the ATO, `Name` the target or station it is built around - never the label
+/// itself, that is composed from code, task and name (`Label`), so no sentence has to unpick one out of another.
+public class Pkg { public int Id, Code, Target = -1; public Side Side; public string Name = "", Task = "", TargetKind = "", Why = ""; public DateTime Tot; public List<int> Flights = []; public double Risk, Arisk;
+    /// What the log, the ATO and the kneeboard call the package: code, task, target.
+    [JsonIgnore] public string Label => $"Package {Code} – {Task} {Name}"; }
 /// Rail: freight train, Trucks = wagons; Ship: freighter from sea (From = -1), Trucks = cargo holds. Tons = ammo, Fuel = fuel.
 /// Origin: start node (feed-in from outside the map has no From object). Reinf ≥ 0: troop transport (index in w.S.Reinf).
 public class Convoy { public int Id, From, To, Trucks, Trucks0, Leg, Origin = -1, Reinf = -1, Missiles, Ssm; public Side Side; public List<int> Path = []; public double Prog, Tons, Fuel, X, Z; public bool InDcs, Rail, Ship, Navy; public string Name = ""; public List<string> Types = []; }   // Navy: warship group (Trucks = ships, To = home port, Missiles/Ssm = anti-ship missiles on board / magazine)
@@ -224,6 +228,18 @@ public class World
     [JsonIgnore] public Setup S = null!;
 
     public int NewId() => NextId++;
+    int Codes;
+    /// Five-digit package code, unique among the packages of this campaign (old packages drop out, so the space never runs out).
+    /// Counted out with a stride coprime to the code space (6151) and offset by the campaign's seed, so the codes read like a
+    /// real ATO and differ between campaigns - and never off `Rnd()`: handing out a label must not step the war's random
+    /// sequence, or the campaign with package codes would not be the campaign without them.
+    public int NewCode()
+    {
+        var used = Pkgs.Select(p => p.Code).ToHashSet();
+        var c = 10000 + (int)(Math.Abs((long)Codes++ * 6151 + (long)Seed * 7919) % 90000);
+        while (used.Contains(c)) c = c == 99999 ? 10000 : c + 1;
+        return c;
+    }
     public SortedDictionary<string, Sight> Intel(Side s) => s == Side.Red ? IntelRed : IntelBlue;
 
     /// Deterministic random (xorshift); its state is saved along with the world.

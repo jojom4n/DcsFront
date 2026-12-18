@@ -101,7 +101,7 @@ static partial class Web
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 Mia();
                 var f = MissionBoard.TakeOffer(W, (string)j["Task"]!, (string)j["Kind"]!, (int)j["Target"]!, (int)j["Sqn"]!);
-                W.Log(W.Player, "ato", $"{W.Pkgs.First(p => p.Id == f.Pkg).Name} created (TOT {f.Tot:HH:mm}).");
+                W.Log(W.Player, "ato", $"{W.Pkgs.First(p => p.Id == f.Pkg).Label} created (TOT {f.Tot:HH:mm}).");
                 Take(f, you);
                 return new { f.Id };
             }
@@ -234,7 +234,7 @@ static partial class Web
                 if (fs.Count == 0) throw new ArgumentException("No playable flights in this package");
                 W.Mp = true;
                 foreach (var f in fs) { Take(f, null, false); f.Crew = new string('P', f.N); }
-                W.Log(W.Player, "player", $"{W.Pkgs.First(p => p.Id == fs[0].Pkg).Name}: {string.Join(", ", fs.Select(f => f.Callsign))} open for players ({fs.Sum(f => f.N)} client slots).");
+                W.Log(W.Player, "player", $"{W.Pkgs.First(p => p.Id == fs[0].Pkg).Label}: {string.Join(", ", fs.Select(f => f.Callsign))} open for players ({fs.Sum(f => f.N)} client slots).");
                 return null;
             }
             case "invite": Invite(); return null;

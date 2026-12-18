@@ -34,7 +34,7 @@ static class MissionBrief
         b.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "supply" && e.T > x.T0.AddHours(-12)).TakeLast(6).Select(e => $"{e.T:HH:mm} {e.Text}"));
         b.Add("");
         b.Add("FRAG ORDER");
-        foreach (var m in x.Mine) { b.Add((x.Mine.Count > 1 ? m.Callsign + ": " : "") + (w.Pkgs.FirstOrDefault(p => p.Id == m.Pkg)?.Name ?? m.Task)); b.Add(m.Why); }
+        foreach (var m in x.Mine) { b.Add((x.Mine.Count > 1 ? m.Callsign + ": " : "") + (w.Pkgs.FirstOrDefault(p => p.Id == m.Pkg)?.Label ?? m.Task)); b.Add(m.Why); }
 
         var wx = w.Wx;
         var threats = ThreatModel.Threats(w, f.Side, 3000).Where(t => x.Wps.Zip(x.Wps.Skip(1)).Any(s => Geo.SegDist(new P(t.X, t.Z), new P(s.First.X, s.First.Z), new P(s.Second.X, s.Second.Z)) < t.R + 10000)).Select(t => t.Name).Distinct().ToList();
@@ -44,10 +44,10 @@ static class MissionBrief
         {
             "MISSION",
             $"{f.Callsign} – {f.Task} – {f.Alive}× {f.Type}",
-            $"Package: {pkg?.Name ?? "-"}",
+            $"Package: {(pkg is null ? "-" : $"{pkg.Code} {pkg.Task}")}",
             "",
             "TARGET",
-            $"Target:  {(pkg?.Name.Split(' ', 5).Last() ?? "-")}",
+            $"Target:  {(pkg?.Name.Length > 0 ? pkg.Name : "-")}",
             "",
             "TAKEOFF / TOT / LAND",
             $"Takeoff {f.Takeoff:HH:mm} ({start}) {home.Name}   TOT {f.Tot:HH:mm}   Land {f.Land:HH:mm}",
@@ -109,7 +109,7 @@ static class MissionBrief
         d.Add($"Weather: wind {wx.WindDir:000}°/{wx.Wind / Geo.Kt:0} kt · QNH {wx.Qnh / 25.4:0.00} inHg / {wx.Qnh * 1.33322:0} hPa");
 
         // lineup (BMS): all flights of the package and the support
-        var l = new List<string> { $"LINEUP – {pkg?.Name ?? f.Callsign}", $"TOT {f.Tot:HH:mm}", "", "Callsign          A/C              Task      TOT    Freq    Load" };
+        var l = new List<string> { $"LINEUP – {pkg?.Label ?? f.Callsign}", $"TOT {f.Tot:HH:mm}", "", "Callsign          A/C              Task      TOT    Freq    Load" };
         foreach (var o in mates.Append(f).OrderBy(o => o.Tot).ThenBy(o => o.Task))
             l.Add($"{Cut(o.Callsign + (o == f ? " ◄" : ""), 16),-16}  {o.Alive}× {Cut(o.Type, 13),-13}  {o.Task,-8}  {o.Tot:HH:mm}  {o.Freq,6:0.0}  {Cut(o.Load == "" ? "-" : o.Load, 18)}");
         var sup = x.Ai.Where(o => o.Side == f.Side && o.Task is "AWACS" or "Tanker").ToList();
