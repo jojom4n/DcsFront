@@ -55,7 +55,10 @@ export function own(x) { return x.Side === W.Player; }
 export function up(f) { return UP.includes(f.Status) || !!f.Src; }
 export function fname(p) { return String(p || '').split(/[\\/]/).pop(); }
 export function sideName(s) { return s === 'Blue' ? 'Blue' : s === 'Red' ? 'Red' : 'neutral'; }
-export function baseName(q) { return W.ob.get(q.Base)?.Name ?? '?'; }
+/// The airfield a squadron sits on: the scenario's own base table, because an airfield in the rear of the
+/// front is not an objective and is therefore not in W.ob - the squadrons there would lose their routes.
+export const baseOf = q => S.Bases?.find(b => b.Id === q?.Base) ?? W.ob.get(q?.Base);
+export function baseName(q) { return baseOf(q)?.Name ?? '?'; }
 export function editable(f) { return !!f && own(f) && f.Status === 'planned' && !W.Mission && (!W.You || f.Owner === W.You); }
 export function hostOnly() { return W.Mission || W.You ? 'disabled' : ''; }                     // loadouts per type are set by the host
 export function rt(f) { return pending && pending.id === f.Id ? pending.r : f.Route; }

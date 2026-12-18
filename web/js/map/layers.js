@@ -1,8 +1,8 @@
 import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
-import { HB, bnd, cw, kk, label, loadImg, map, mpp, pt, redraw, vis } from './map.js';
+import { HB, bnd, cw, focus, kk, label, loadImg, map, mpp, pt, redraw, vis } from './map.js';
 import { edFlight } from './../ui/route-edit.js';
-import { C, COL, FT, MONO, NM, S, SC, T, TASKC, W, item, join, lay, now, own, rt, sel, up } from './../state.js';
+import { C, COL, FT, MONO, NM, S, SC, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
 // ---------- Layer state (written here) ----------
 export let sea = null, terr = null, terrKey = '';                // water mask, the territory GeoJSON source, its cache key
 export let CNAT = null;                                          // web/countries.geojson: name anchor per country (centroid of its largest ring)
@@ -385,27 +385,71 @@ export function flights(g) {
   }
 }
 
-/// Line under the pointer (flight or new tasking) -> route on the map
+/// Line under the pointer (package, flight or new tasking) -> those routes on the map, and the view moves to
+/// show them: the frag order and the map are read together, and a package whose routes are never in view is
+/// not a package the player can judge.
 export let hov = null;
+export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
+  : h[0] === 'f' ? [+h.slice(1)] : [];
+/// The points the line under the pointer belongs to: every route of that package or flight, and for a new
+/// tasking the hop from its own airfield to the target - the same two ends the dashed line draws, so the map
+/// moves onto what the player is about to order even though no flight exists yet.
+export const hovPts = h => {
+  const p = [];
+  for (const id of hovFlights(h)) for (const q of W.fl.get(id)?.Route ?? []) p.push(q);
+  const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
+  if (q) { p.push({ X: q.X, Z: q.Z }); for (const e of q.El) { const u = baseOf(W.sq.get(e.Sqn)); if (u) p.push({ X: u.X, Z: u.Z }); } }
+  return p;
+};
+/// What a pointer over a list line means: an ordered package, one of its flights, a flight symbol (the ATO
+/// timeline and the map use data-t="f"), a single new tasking, or an offered package (data-prop - the
+/// package the staff would send, not yet ordered). Every line the frag order shows is hoverable: a line
+/// without this is a tasking the player can order but never see on the map.
+const HOVS = '[data-fl], [data-t="f"][data-id], [data-prop], [data-pkg]';
+const hovKey = el => !el ? null : el.dataset.fl ? 'f' + el.dataset.fl
+  : el.dataset.prop ?? (el.dataset.pkg ? 'p' + el.dataset.pkg : 'f' + el.dataset.id);
+let mx = 0, my = 0;                                                  // where the pointer is, for the re-resolve below
+addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
 addEventListener('mouseover', e => {
-  const t = e.target.closest?.('[data-t="f"][data-id], [data-offer]'), h = t ? t.dataset.offer ?? 'f' + t.dataset.id : null;
-  if (h !== hov) { hov = h; redraw(); }
+  const h = hovKey(e.target.closest?.(HOVS));
+  if (h === hov) return;
+  hov = h;
+  focus(hovPts(h));                                                  // the view moves onto what the player pointed at
+  redraw();
 });
+/// The lists are rebuilt on every poll, so the row under a still pointer is not the row it was a second ago:
+/// packages arrive, a TOT reorder moves them, a landed flight drops out. Re-resolve the row under the cursor
+/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. The camera
+/// is not moved here - only a real pointer move frames a new route, so the player's own panning is never fought.
+export const rehover = () => {
+  if (!mx) return;
+  const h = hovKey(document.elementFromPoint(mx, my)?.closest?.(HOVS));
+  if (h === hov) return;
+  hov = h;
+  redraw();
+};
 
-/// Routes: own flight, selected flight (+ its package), flight under the pointer. Waypoints of the editable flight are larger.
+/// Routes: own flight, selected flight (+ its package), flight under the pointer. Waypoints of the editable
+/// flight are larger. Every one of them is a flight the frag order lists, and an enemy contact reaches the
+/// browser with an empty route (CampaignView) - so drawing what is listed shows the player's own routes and
+/// cannot hand over an enemy's; gating on the player's side only lost the route of flights the list names.
 export function routes(g) {
   const show = new Map();
   if (W.pf && W.pf.Status !== 'landed' && W.pf.Status !== 'lost') show.set(W.pf.Id, 2);
   const sf = sel?.t === 'f' ? W.fl.get(sel.id) : null;
-  if (sf && own(sf)) { for (const f of W.Flights) if (f.Pkg === sf.Pkg && own(f) && !show.has(f.Id)) show.set(f.Id, 1); show.set(sf.Id, 2); }
-  const hf = hov?.[0] === 'f' && W.fl.get(+hov.slice(1));
-  if (hf && own(hf)) show.set(hf.Id, 2);
-  const t = hov?.[0] === 'o' && W.Offers[+hov.slice(1)], q = t && W.sq.get(t.Sqn), b = q && W.ob.get(q.Base);
-  if (b) {                                                // new tasking: no route yet - line home airbase -> target
-    const [tx, ty] = pt(t.X, t.Z);
-    g.strokeStyle = TASKC[t.Task] || '#ddd'; g.lineWidth = 2; g.setLineDash([6, 4]);
-    g.beginPath(); g.moveTo(...pt(b.X, b.Z)); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
-    g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.lineWidth = 1.6; g.stroke();
+  if (sf) { for (const f of W.Flights) if (f.Pkg === sf.Pkg && !show.has(f.Id)) show.set(f.Id, 1); show.set(sf.Id, 2); }
+  if (sel?.t === 'p') for (const f of W.Flights) if (f.Pkg === sel.id) show.set(f.Id, 2);   // a chosen package: every element, none dimmed
+  for (const id of hovFlights(hov)) if (W.fl.has(id)) show.set(id, 2);
+  const pp = hov?.[0] === 'q' && (W.Proposals ?? [])[+hov.slice(1)];
+  if (pp) {                                               // offered package: the hop of every element, each in its task colour
+    const [tx, ty] = pt(pp.X, pp.Z);
+    for (const e of pp.El) {
+      const u = baseOf(W.sq.get(e.Sqn)); if (!u) continue;
+      g.strokeStyle = TASKC[e.Task] || '#ddd'; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
+      g.beginPath(); g.moveTo(...pt(u.X, u.Z)); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+    }
+    g.globalAlpha = 1; g.lineWidth = 1.6;
+    g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.stroke();
   }
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
