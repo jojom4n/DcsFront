@@ -8,7 +8,7 @@ namespace DcsFront;
 static class Loadout
 {
     public static readonly string[] Attack = ["Strike", "OCA", "DEAD", "CAS", "BAI", "Interdiction", "Antiship"];
-    internal static readonly string[] A2A = ["CAP", "Sweep", "Escort"];
+    internal static readonly string[] A2A = ["CAP", "Sweep", "Escort", "TARCAP"];
 
     static readonly string[] Fighter = ["AIM-120", "R-77", "AIM-54", "R-27ER", "R-27", "AIM-7", "R-33", "R-40", "AIM-9", "R-73"];
     static readonly string[] Bombs = ["MK-8", "GBU", "AGM", "KH-", "KAB", "FAB", "CBU", "BETAB", "RBK", "B-8", "S-8", "UB-", "LAU-6", "ZUNI", "OFAB", "S-25", "S-24"];
@@ -27,6 +27,7 @@ static class Loadout
         ["SEAD"] = ([29], ["AGM-88", "KH-58", "KH-31P", "KH-25MPU"], []),
         ["Jammer"] = ([29], ["ALQ-184", "ALQ-131", "ALQ-119", "SORBTSIYA", "MPS-410", "L005", "AGM-88", "KH-58"], Bombs),
         ["Recon"] = ([17, 11], [], Bombs),
+        ["TARCAP"] = ([11, 10, 19, 18], Fighter, Bombs),
     };
 
     static readonly string[] Cheap = ["MK-82", "FAB-250", "FAB-500", "MK-83", "MK-84", "RBK", "B-8", "S-8", "LAU-61", "LAU-68", "ZUNI"];
@@ -43,6 +44,7 @@ static class Loadout
             if (n.Contains("CARRIER") || n.Contains("CLEAN") || n.Contains("FERRY")) continue;
             double s = p.Tasks.Intersect(r.Tasks).Any() ? 50 : 0;
             for (int i = 0; i < want.Length; i++) if (n.Contains(want[i].ToUpperInvariant())) { s += 100 - i * 6; break; }
+            if (Tasks.All.TryGetValue(task, out var tr) && tr.Arm && ArmCount(n) > 0) s += 40;   // SEAD/DEAD/jammer: keep the ARM on the rail for self-defence
             if (r.Avoid.Any(a => n.Contains(a.ToUpperInvariant()))) s -= 120;
             if (n.Contains("FUEL")) s += 3;
             if (s > bs) { bs = s; best = p; }
@@ -71,6 +73,19 @@ static class Loadout
     ];
     /// Weapons per aircraft by class
     public static Dictionary<string, int> Need(string load) => ArmClasses.Select(a => (a.C, N: Count(load, a.Pat))).Where(t => t.N > 0).ToDictionary(t => t.C, t => t.N);
+    /// What one aircraft of this loadout can put on one target: the biggest usable store class of the
+    /// task, at most four weapons per target (an aircraft does not empty its rack on one aim point).
+    /// Class effect: precision/ARM/AShM/ATGM 1.0, dumb bombs 0.8, rockets 0.4.
+    internal static double Deliver(string load, string store)
+    {
+        var need = Need(load);
+        double Eff(string c) => c == "Bombs" ? 0.8 : c == "Rockets" ? 0.4 : 1.0;
+        var cls = store.Length == 0 ? need.Keys.ToArray() : store.Split('|');
+        var cand = cls.Select(c => (c, n: need.GetValueOrDefault(c))).Where(t => t.n > 0).ToList();
+        if (cand.Count == 0) return 1;
+        var best = cand.MaxBy(t => t.n * Eff(t.c));
+        return Math.Min(best.n, 4) * Eff(best.c);
+    }
     /// Target of a place: three sorties per aircraft of the squadrons lying there, per their roles
     public static Dictionary<string, int> Full(World w, Obj b)
     {
@@ -116,5 +131,15 @@ static class Loadout
     public static double PolOf(string type) => Airframe.Helo(type) ? 1 : Airframe.Lift(type) >= 40 ? 20 : Airframe.Lift(type) > 0 ? 6 : type is "E-3A" or "A-50" or "KC135MPRS" or "KC-135" or "Tu-22M3" ? 25 : type is "Su-24M" or "Su-34" or "F-15ESE" or "Su-30" or "F-14B" or "MiG-31" or "F-14A-135-GR" or "F-4E" ? 6 : 4;
     public static double MunOf(string task) => Attack.Contains(task) ? 1.5 : task == "SEAD" ? 0.8 : A2A.Contains(task) ? 0.3 : 0;
 
-    internal static bool CanDo(World w, Sqn q, string task) => task != "Antiship" || Need(ChooseLoad(w.Th, q.Type, task)).ContainsKey("AShM");
+/// Can this squadron fly the task: the loadout must carry the weapon class the task destroys with
+/// (tasks.txt), and the airframe must be of the right kind and fast enough. Unknown task = no gate.
+internal static bool CanDo(World w, Sqn q, string task)
+{
+    if (!Tasks.All.TryGetValue(task, out var r)) return true;
+    if (r.NoRotor && Airframe.Helo(q.Type)) return false;
+    if (r.MinSpd > 0 && Airframe.PerfOf(q.Type).Spd < r.MinSpd) return false;
+    if (r.Store.Length == 0) return true;
+    var need = Need(ChooseLoad(w.Th, q.Type, task));
+    return r.Store.Split('|').Any(need.ContainsKey);
+}
 }

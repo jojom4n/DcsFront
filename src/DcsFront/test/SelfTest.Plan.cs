@@ -10,7 +10,8 @@ static class PlanTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        var dead = new List<string>(); int deep = 0, sweeps = 0, cas = 0, front = 0, seadOn = 0, seadShort = 0;
+        var dead = new List<string>(); int deep = 0, sweeps = 0, cas = 0, front = 0, seadOn = 0, seadShort = 0, tracks = 0, dbl = 0, split = 0, twice = 0, risked = 0, pk2 = 0, big = 0, seadE = 0, tarE = 0, escE = 0;
+        var dups = new List<string>(); var splits = new List<string>(); var tw = new List<string>(); var mix2 = new Dictionary<string, int>(); var sizes = new Dictionary<string, SortedSet<int>>();
         foreach (var seed in new[] { 1, 2, 3 })
         {
             var w = OrbatBuild.Create(th, seed); var seen = new HashSet<int>();
@@ -31,21 +32,69 @@ static class PlanTest
                 seadOn++;
                 if (sd.Route.FirstOrDefault(r => r.Kind == "orbit2") is not { } e || e.T < f.Route.First(r => r.Kind == "orbit2").T) seadShort++;
             }
+            // A package is a COMAO (composite air operation): every flight works the package target, each
+            // element starts at its table offset from the Time on Target (BMS SeparationTime), flights from
+            // one airfield ramp together and the flight size sits inside the tasks.txt min/max band.
+            // A station track is held by launches whose orbit windows [Tot, OrbitEnd] do not overlap.
+            bool Live(Pkg p) => p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false });
+            DateTime End(Pkg p) => p.Flights.Select(id => w.Flights.First(f => f.Id == id)).Max(f => Stations.OrbitEnd(f));
+            foreach (var g in w.Pkgs.Where(p => p.TargetKind.StartsWith("station:") && Live(p)).GroupBy(p => (p.Side, p.TargetKind)))
+            {
+                tracks++;
+                foreach (var p in g) foreach (var q in g.Where(x => x.Id > p.Id))
+                    if (p.Tot < End(q) && q.Tot < End(p)) { dbl++; dups.Add($"{g.Key.TargetKind[8..]} {p.Name} {p.Tot:HH:mm}-{End(p):HH:mm} / {q.Name} {q.Tot:HH:mm}-{End(q):HH:mm}"); }
+            }
+            foreach (var p in w.Pkgs.Where(p => Live(p)))
+            {
+                pk2++;
+                var fl = p.Flights.Select(id => w.Flights.First(f => f.Id == id)).ToList();
+                if (fl.Any(f => f.Target != p.Target || f.TargetKind != p.TargetKind)) { split++; splits.Add($"{p.Name}: a flight works another target"); }
+                foreach (var f in fl.Where(f => f.Task != p.Task && Tasks.All.ContainsKey(f.Task)))
+                {
+                    double off = (f.Tot - p.Tot).TotalMinutes;
+                    if (Math.Abs(off - Tasks.All[f.Task].Sep) > 5) { split++; splits.Add($"{p.Name} {f.Task}: TOT {off:+0;-0} min, table says {Tasks.All[f.Task].Sep}"); }
+                }
+                if (fl.Any(f => f.Task == "SEAD")) seadE++; if (fl.Any(f => f.Task == "TARCAP")) tarE++; if (fl.Any(f => f.Task == "Escort")) escE++;
+                foreach (var grp in fl.GroupBy(f => f.Route[0].Name))      // same airfield: the elements ramp and marshal together
+                    if (grp.Count() > 1 && (grp.Max(f => f.Takeoff) - grp.Min(f => f.Takeoff)).TotalMinutes > 15) { split++; splits.Add($"{p.Name}: {grp.Key} ramps {grp.Min(f => f.Takeoff):HH:mm}/{grp.Max(f => f.Takeoff):HH:mm}"); }
+                if (Tasks.All.TryGetValue(p.Task, out var tr) && fl.FirstOrDefault(f => f.Task == p.Task && f.Status == "planned") is { } core)   // a launched flight can be short: attrition on the ground
+                {
+                    if (core.N < tr.Min || core.N > tr.Max) { split++; splits.Add($"{p.Name}: {core.N} aircraft outside {tr.Min}-{tr.Max}"); }
+                    if (core.N > tr.Min) big++;
+                    (sizes.TryGetValue(p.Task, out var sz) ? sz : sizes[p.Task] = new SortedSet<int>()).Add(core.N);
+                }
+                mix2[p.Task] = mix2.GetValueOrDefault(p.Task) + 1;
+            }
+            risked += w.Pkgs.Count(p => p.Side == Side.Blue && Loadout.Attack.Contains(p.Task) && p.Risk > 0);
+            // no two live packages of the same task inside the de-duplication band (tasks.txt: 37 Nm / 20 min)
+            P? At(Pkg p) => w.Flights.Where(f => f.Pkg == p.Id).SelectMany(f => f.Route).FirstOrDefault(r => r.Kind is "target" or "orbit") is { } r ? new P(r.X, r.Z) : null;
+            foreach (var p in w.Pkgs.Where(p => p.Side == Side.Blue && Tasks.All.TryGetValue(p.Task, out var r) && r.SimilarNm > 0 && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
+                foreach (var q in w.Pkgs.Where(q => q.Id > p.Id && q.Side == p.Side && q.Task == p.Task && q.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
+                    if (Math.Abs((p.Tot - q.Tot).TotalMinutes) <= Tasks.All[p.Task].SimilarMin && At(p) is { } pp && At(q) is { } qq && Geo.Dist(pp.X, pp.Z, qq.X, qq.Z) <= Tasks.All[p.Task].SimilarNm * 1852) { twice++; tw.Add($"{p.Task} {p.Name} {p.Tot:HH:mm} / {q.Name} {q.Tot:HH:mm} {Geo.Dist(pp.X, pp.Z, qq.X, qq.Z) / 1852:0} Nm"); }
         }
         check(dead.Count > 0 && deep == 0, $"roll-back: first DEAD targets near the front ({string.Join(", ", dead)}); fighter sweeps ahead of packages {sweeps}, CAS flights Blue {cas}");
         // commander priorities: DEAD off, CAS high, axis 0 as effort -> no new DEAD packages, attacks closer to the effort's front
         var pw = OrbatBuild.Create(th, 2); var bc = pw.CmdOf(Side.Blue);
         var basew = OrbatBuild.Create(th, 2);
+        var offw = OrbatBuild.Create(th, 2); offw.CmdOf(Side.Blue).Prio["CAS"] = 0;
         bc.Prio["DEAD"] = 0; bc.Prio["CAS"] = 2; bc.Focus = 0;
         int ids0 = pw.Pkgs.Count == 0 ? 0 : pw.Pkgs.Max(x => x.Id);
-        War.Advance(pw, pw.Time.AddHours(8)); War.Advance(basew, basew.Time.AddHours(8));
+        War.Advance(pw, pw.Time.AddHours(8)); War.Advance(basew, basew.Time.AddHours(8)); War.Advance(offw, offw.Time.AddHours(8));
         double Near0(World x) { var l = x.Pkgs.Where(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task) && k.Id > ids0 && k.Name.Contains("Package")).Select(k => x.Flights.Where(f => f.Pkg == k.Id).Select(f => f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit")).FirstOrDefault(r => r != null)).Where(r => r != null).ToList();
             return FrontGeo.Front(x, x.Axes[0]) is var (rf, bf) && l.Count > 0 ? l.Average(r => Geo.Dist(x.Nodes[bf].X, x.Nodes[bf].Z, r!.X, r.Z) < 60000 ? 1.0 : 0) : 0; }   // share inside the effort circle (Weight: 60 km)
         double Share(World x, string t) => (double)x.Pkgs.Count(k => k.Side == Side.Blue && k.Task == t) / Math.Max(1, x.Pkgs.Count(k => k.Side == Side.Blue && Loadout.Attack.Contains(k.Task)));
         int deadN = pw.Pkgs.Count(k => k.Side == Side.Blue && k.Task == "DEAD" && k.Id > ids0);
-        double casN = Share(pw, "CAS"), casB = Share(basew, "CAS");
-        check(deadN == 0 && casN >= casB && Near0(pw) >= Near0(basew), $"priorities: DEAD off -> {deadN} DEAD packages, CAS up -> {casN:P0} of the attacks CAS (without {casB:P0}), effort {pw.Axes[0].Name}: {Near0(pw):P0} of the targets within 60 km of the front (without {Near0(basew):P0})");
+        double casN = Share(pw, "CAS"), casB = Share(basew, "CAS"), casOff = Share(offw, "CAS");
+        check(deadN == 0 && casN > casOff && Near0(pw) >= Near0(basew), $"priorities: DEAD off -> {deadN} DEAD packages, CAS up -> {casN:P0} of the attacks CAS (CAS off {casOff:P0}, commander default {casB:P0}), effort {pw.Axes[0].Name}: {Near0(pw):P0} of the targets within 60 km of the front (without {Near0(basew):P0})");
         check(cas > 0 && front == 0 && seadShort == 0, $"CAS station this side of the front ({front} beyond it), SEAD over the whole station at {seadOn} CAS packages ({seadShort} too short)");
+        string flag(string what, List<string> x) => x.Count > 0 ? $" [{what}: {string.Join(" | ", x.Take(2))}]" : "";
+        int vary = sizes.Count(kv => kv.Value.Count > 1);
+        check(dbl == 0 && split == 0 && twice == 0 && tracks > 0 && risked > 0 && big > 0 && vary > 0,
+            $"CAP/support tracks held by launches with disjoint orbit windows ({tracks} live tracks, {dbl} overlaps){flag("overlap", dups)}; "
+          + $"packages are COMAOs: {pk2} live packages, {seadE} with a SEAD element, {escE} with escort, {tarE} with TARCAP, "
+          + $"{split} violations{flag("package", splits)}; flight size follows the target ({string.Join(" ", sizes.Where(kv => kv.Value.Count > 1).Select(kv => $"{kv.Key} {string.Join("/", kv.Value)}"))}, {vary} tasks flown at different strengths); "
+          + $"mix {string.Join(" ", mix2.OrderBy(kv => -kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))}; "
+          + $"route risk on {risked} attack packages; no tasking twice inside its band{flag("twice", tw)}");
     }
 
     /// Helicopters: squadrons (old saves retrofitted), CAS low on one's own side without SEAD, mission with the "helicopter" group;

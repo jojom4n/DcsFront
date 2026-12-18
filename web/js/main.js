@@ -58,21 +58,21 @@ export const ACT = {
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
   ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
     mapEl.classList.toggle('ruler-on', ruler.on); render(); },
-  take: d => run(async () => { await api('take', { Flight: +d.id }); setSel({ t: 'f', id: +d.id }); st.cur = +d.id; st.ftab = 'plan'; openWin('flug'); }),
-  cur: d => { st.cur = +d.id; setSel({ t: 'f', id: +d.id }); index(); st.ftab = 'plan'; openWin('flug'); },
+  take: d => run(async () => { await api('take', { Flight: +d.id }); setSel({ t: 'f', id: +d.id }); st.cur = +d.id; st.ftab = 'plan'; openWin('frag'); }),
+  cur: d => { st.cur = +d.id; setSel({ t: 'f', id: +d.id }); index(); st.ftab = 'plan'; openWin('frag'); },
   drop: d => run(() => api('drop', { Flight: +d.id })),
   takepkg: d => run(() => api('takepkg', { Pkg: +d.id })),
   tacview: () => run(() => api('tacview', {})),
   invite: () => run(() => api('invite', {})),
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
-  myflt: () => { st.ftab = 'plan'; openWin('flug'); },
-  ftab: d => { st.ftab = d.v; openWin('flug'); },
+  myflt: () => { st.ftab = 'plan'; openWin('frag'); },
+  ftab: d => { st.ftab = d.v; openWin('frag'); },
   oclear: ofClear,
   crew: d => run(() => { const f = W.pf, c = [...crew(f)]; c[+d.i] = c[+d.i] === 'P' ? 'K' : 'P'; return api('flight', { Flight: f.Id, Crew: c.join('') }); }),
   crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
   perf: d => run(() => api('perf', { Perf: +d.v })),
-  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('flug'); }),
+  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('frag'); }),
   kitv: d => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.k === 'Ripple' ? d.v === '1' : +d.v })),
   commx: d => run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: null } })),
   kitreset: () => run(() => api('kit', { Type: W.pf.Type, Reset: true })),
@@ -181,7 +181,7 @@ addEventListener('keydown', e => {
 // ---------- Boot ----------
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
-  if (!Object.keys(st.wins).length) st.wins = { flug: { open: true }, ato: { open: true } };
+  if (!Object.keys(st.wins).length) st.wins = { frag: { open: true }, ato: { open: true } };
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');

@@ -1,0 +1,42 @@
+# FRAG task table: one row per task, tab-separated - the single place the task
+# vocabulary, the package recipe and the tasking parameters live.
+# Numbers follow the Falcon BMS air tasking table (Data/Campaign/MissionData_0X.xml,
+# one AMIS_<type> block per mission type: MisStrength, LoiterTime, SeparationTime,
+# EscortType, MinDistSimilar/MinTimeSimilar) and the BMS success factors
+# (manual 9.4.6: a strike succeeds below 70 % target condition, CAP holds its
+# patrol time, SEAD succeeds when the package loses nothing).
+# Columns:
+# task  store  noRotor  minSpd  min  max  hold  sep  seadRisk  jamRisk  escRisk  sweepRisk  tarcap  similarNm  similarMin  maxSide  alr  arm
+#   store     = | -separated classes of Loadout.ArmClasses the task needs to destroy something ('' = no loadout gate)
+#   noRotor   = 1 forbids rotorcraft    minSpd = minimum speed in m/s (Airframe.PerfOf)
+#   min max   = flight size in aircraft: min = the BMS MisStrength default, max = the cap;
+#               Packages.Size raises it above min when the target needs more weapons than
+#               one pair can deliver (strike points of the target vs. stores per aircraft)
+#   hold      = minutes on station (BMS LoiterTime: CAP 30, CAS 20, SEAD 32, ECM 60, AWACS/tanker 300)
+#   sep       = minutes this element starts relative to the package's Time on Target
+#               (BMS SeparationTime / 60: SEAD escort -4, escort -2, sweep -3, TARCAP -2, ECM -1)
+#   seadRisk  = route risk above which SEAD is attached (also DEAD always)
+#   jamRisk   = route risk above which a stand-off jammer goes up
+#   escRisk   = air threat above which an escort joins (0 = never); sweepRisk = same for the fighter sweep
+#   tarcap    = 1 asks for a TARCAP element over the target while the strikers are in (BMS TARCAP)
+#   similarNm/similarMin = de-duplication band (BMS MinDistSimilar/MinTimeSimilar: CAS 37/20,
+#               strikes 55/20, sweep 55/10, CAP 35/30, recon 55/20)
+#   maxSide   = strike packages per side by day (MissionPlan.Offensive); night uses ceil(maxSide/3)
+#   alr       = highest route-risk band (1-4) at which the task is still fragged (BMS Acceptable Level of Risk)
+#   arm       = 1 prefers a payload carrying ARM (AGM-88|KH-58|KH-31P|KH-25MPU) as self-defence in ChooseLoad
+CAS	''	0	0	2	4	20	0	15	25	0	0	0	37	20	6	4	0
+BAI	''	0	0	2	4	0	0	15	25	0	0	0	37	20	6	4	0
+Strike	PGM	1	150	2	6	0	0	15	25	1	1	1	55	20	6	4	0
+Interdiction	PGM|Bombs|Rockets	1	150	2	6	0	0	15	25	1	1	1	55	20	6	4	0
+OCA	Bombs	1	150	4	8	0	0	15	25	1	1	1	55	20	6	4	0
+DEAD	PGM|Bombs|Rockets	0	0	2	4	0	0	1	1	1	1	0	55	20	6	4	1
+Antiship	AShM	0	0	2	4	0	0	15	25	1	1	0	55	20	6	4	0
+CAP	''	0	150	2	2	30	0	0	0	0	0	0	35	30	8	4	0
+TARCAP	''	0	150	2	2	30	-2	0	0	0	0	0	0	55	30	8	4	0
+Sweep	''	0	200	4	4	0	-3	0	0	0	0	0	0	55	10	8	4	0
+Escort	''	0	200	2	4	0	-2	0	0	0	0	0	0	0	8	4	0
+SEAD	ARM	0	200	2	4	32	-4	1	1	0	0	0	0	0	4	4	1
+Jammer	''	0	200	2	2	60	-1	1	1	0	0	0	55	60	2	4	1
+Recon	''	0	200	2	2	0	0	0	0	0	0	0	55	20	3	2	0
+Transport	''	0	0	1	2	0	0	0	0	0	0	0	1	5	4	1	0
+CSAR	''	1	0	2	2	0	0	0	0	0	0	0	1	0	4	3	0

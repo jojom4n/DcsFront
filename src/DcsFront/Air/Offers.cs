@@ -2,7 +2,7 @@ namespace DcsFront;
 
 /// Flight planning: the flyable offers the player can buy with a squadron.
 
-public record Offer(string Task, string Kind, int Id, int Sqn, string Type, string Name, string Why, int Nm, DateTime Tot, double Score, double X, double Z);
+public record Offer(string Task, string Kind, int Id, int Sqn, string Type, string Name, string Why, int Nm, DateTime Tot, double Score, double X, double Z, double Risk);
 
 class MissionBoard
 {
@@ -25,11 +25,13 @@ class MissionBoard
                 double d = Geo.Dist(b.X, b.Z, x.Pos.X, x.Pos.Z);
                 if (d > perf.Radius * 1000 || !Air.Reach(w, q, x.Pos)) continue;
                 var th = x.Task is "CAS" or "BAI" or "Interdiction" ? low : high;
-                var near = th.Where(t => t.Name != Stations.TargetName(w, x.Kind, x.Id) && Geo.Dist(t.X, t.Z, x.Pos.X, x.Pos.Z) < t.R).Select(t => t.Name).Take(2).ToList();   // target sits in the screen
+                var cov = th.Where(t => t.Name != Stations.TargetName(w, x.Kind, x.Id) && Geo.Dist(t.X, t.Z, x.Pos.X, x.Pos.Z) < t.R).ToList();   // target sits in the screen
+                var near = cov.Select(t => t.Name).Take(2).ToList();
                 var why = near.Count > 0 ? $"{x.Why} · ⚠ inside coverage of {string.Join(", ", near)} – SEAD required" : x.Why;
                 int js = x.Kind == "station" || x.Task == "CAS" ? 0 : jets.Count(t => Geo.SegDist(new P(t.X, t.Z), new(b.X, b.Z), x.Pos) < t.R);
+                double rsk = th.Where(t => t.Name != Stations.TargetName(w, x.Kind, x.Id) && Geo.SegDist(new P(t.X, t.Z), new(b.X, b.Z), x.Pos) < t.R + 10000).Sum(t => t.Leth);   // what lies along the way, as on the package
                 if (js > 0) why += $" · ⚠ fighters on the route ({js} flight{(js > 1 ? "s" : "")}) – fighter sweep goes first";
-                res.Add(new(x.Task, x.Kind, x.Id, q.Id, q.Type, x.Kind == "station" ? cap[x.Id].Name : Stations.TargetName(w, x.Kind, x.Id), why, (int)(d / 1852), Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(d * 1.15 / perf.Spd)), Math.Round(x.Score, 2), Math.Round(x.Pos.X), Math.Round(x.Pos.Z)));
+                res.Add(new(x.Task, x.Kind, x.Id, q.Id, q.Type, x.Kind == "station" ? cap[x.Id].Name : Stations.TargetName(w, x.Kind, x.Id), why, (int)(d / 1852), Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(d * 1.15 / perf.Spd)), Math.Round(x.Score, 2), Math.Round(x.Pos.X), Math.Round(x.Pos.Z), rsk + js));
             }
         }
         return res.GroupBy(o => o.Type).SelectMany(g => g.OrderByDescending(o => o.Score).ThenBy(o => o.Nm).Take(25)).OrderByDescending(o => o.Score).ThenBy(o => o.Nm).ToList();
@@ -51,6 +53,10 @@ class MissionBoard
             return Lead(w, f);
         }
         var x = Targeting.Targets(w, s).FirstOrDefault(x => x.Task == task && x.Kind == kind && x.Id == id) ?? throw new ArgumentException("Target no longer in the intel picture");
+        var bb = Stations.BaseOf(w, q);
+        var t0 = Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(Geo.Dist(bb.X, bb.Z, x.Pos.X, x.Pos.Z) * 1.15 / Airframe.PerfOf(q.Type).Spd));
+        var dup = Stations.Similar(w, s, x.Pos, task, t0);
+        if (dup != null) throw new ArgumentException($"{task} at {Stations.TargetName(w, kind, id)} is already planned for {dup.Tot:HH:mm} – pick another target or fly with that package");
         var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, sqn) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
         return Lead(w, w.Flights.First(f => f.Pkg == pk.Id && f.Sqn == sqn));
     }

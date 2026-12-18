@@ -134,6 +134,15 @@ is never rebased.
 - Behaviour changes worth disclosing in a PR: they surface as differences in the suite
   counts (e.g. a Mi-8P CAS flight no longer planned once SAM engagement bands are real).
 
+## Assistant working rules
+
+- **No subagents.** Never delegate work to `task`, `scout`, `sonic` or any other child
+  agent — not for exploration, not for web research, not for edits. Read, grep and run
+  everything in this session. Read-only "scout" investigation counts as delegation.
+- Doctrine and competitor research (Falcon BMS data, DCS files, publications) is done
+  in this session with `read`, `grep`, `bash` and `web_search`; the findings go into the
+  answer and the code, never into a child session.
+
 ## Assistant skills
 
 - A maintained map of the codebase (which file owns which subsystem, the simulation

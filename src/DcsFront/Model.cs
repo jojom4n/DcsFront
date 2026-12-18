@@ -137,7 +137,8 @@ public static class Profiles
     public static void Write() => System.IO.File.WriteAllText(File, System.Text.Json.JsonSerializer.Serialize(All, O));
     public static Kit Copy(Kit k) => System.Text.Json.JsonSerializer.Deserialize<Kit>(System.Text.Json.JsonSerializer.Serialize(k, O), O)!;
 }
-public class Pkg { public int Id, Target = -1; public Side Side; public string Name = "", Task = "", TargetKind = "", Why = ""; public DateTime Tot; public List<int> Flights = []; }
+/// Risk/Arisk: the threat sum along the planned route (ground threats, enemy fighters) - what the player reads before taking a seat.
+public class Pkg { public int Id, Target = -1; public Side Side; public string Name = "", Task = "", TargetKind = "", Why = ""; public DateTime Tot; public List<int> Flights = []; public double Risk, Arisk; }
 /// Rail: freight train, Trucks = wagons; Ship: freighter from sea (From = -1), Trucks = cargo holds. Tons = ammo, Fuel = fuel.
 /// Origin: start node (feed-in from outside the map has no From object). Reinf ≥ 0: troop transport (index in w.S.Reinf).
 public class Convoy { public int Id, From, To, Trucks, Trucks0, Leg, Origin = -1, Reinf = -1, Missiles, Ssm; public Side Side; public List<int> Path = []; public double Prog, Tons, Fuel, X, Z; public bool InDcs, Rail, Ship, Navy; public string Name = ""; public List<string> Types = []; }   // Navy: warship group (Trucks = ships, To = home port, Missiles/Ssm = anti-ship missiles on board / magazine)

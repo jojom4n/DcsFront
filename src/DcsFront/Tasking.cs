@@ -33,9 +33,9 @@ static class Tasking
         l.AddRange(w.Events.Where(e => (e.Side == f.Side || e.Side == Side.None) && e.Kind is "front" or "situation").TakeLast(2).Select(e => $"{e.T:HH:mm} {e.Text}"));
         var th = ThreatModel.Threats(w, f.Side, Math.Max(f.Alt, 3000)).Where(t => Geo.Dist(t.X, t.Z, at.X, at.Z) < t.R + 55000).OrderBy(t => Geo.Dist(t.X, t.Z, at.X, at.Z)).Take(4)
             .Select(t => $"{t.Name} {Brg(at, new P(t.X, t.Z))} {Nm(at, new P(t.X, t.Z))}").ToList();
-        l.Add(th.Count == 0 ? "No known air defenses within 30 NM." : "Threats: " + string.Join(", ", th));
+        l.Add(th.Count == 0 ? "No known air defenses within 30 NM." : "THREATS: " + string.Join(", ", th));
         var sup = w.Flights.Where(o => o.Side == f.Side && AirCombat.Up(o) && o.Task is "AWACS" or "Tanker").Select(o => $"{o.Callsign} {o.Freq:0.0}" + (o.Tacan > 0 ? $" TACAN {o.Tacan}X" : "")).ToList();
-        if (sup.Count > 0) l.Add("Support: " + string.Join(", ", sup));
+        if (sup.Count > 0) l.Add("SUPPORT: " + string.Join(", ", sup));
         if (w.Downed.Where(d => d.Side == f.Side).MinBy(d => Geo.Dist(d.X, d.Z, at.X, at.Z)) is { } dn && Geo.Dist(dn.X, dn.Z, at.X, at.Z) < 185000)
         {
             var dp = new P(dn.X, dn.Z); var name = Sar.PilotOf(w, dn).Name;

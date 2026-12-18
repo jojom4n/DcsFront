@@ -43,7 +43,7 @@ static class NavyOps
             if (c.Leg >= c.Path.Count) { Logistics.Deliver(w, c); continue; }
             int from = c.Leg == 0 ? FrontGeo.StartNode(w, c) : c.Path[c.Leg - 1], to = c.Path[c.Leg];
             var what = FrontGeo.Kind(c).What;
-            if (w.Nodes[to].Owner != c.Side) { Logistics.Fl(c.Side, "- Transport verloren", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "convoy", $"{what} to {Intel.ObjName(w, c.To)} cut off at {w.Nodes[to].Name}, cargo lost.", c.X, c.Z); continue; }
+            if (w.Nodes[to].Owner != c.Side) { Logistics.Fl(c.Side, "- Transport lost", c.Tons + c.Fuel); w.Convoys.Remove(c); w.Log(c.Side, "convoy", $"{what} to {Intel.ObjName(w, c.To)} cut off at {w.Nodes[to].Name}, cargo lost.", c.X, c.Z); continue; }
             var e = FrontGeo.EdgeOf(w, from, to, c.Rail);
             if (e != null && (FrontGeo.Broken(e, w) || e.Snow && w.Wx.Snow))
             {
@@ -114,7 +114,7 @@ static class NavyOps
         int n = Math.Min(c.Trucks, c.Navy ? hits / 2 + (hits % 2 == 1 && w.Chance(0.5) ? 1 : 0) : hits);
         if (n <= 0) return 0;
         double keep = 1 - (double)n / c.Trucks;
-        Logistics.Fl(c.Side, "- versenkt", (c.Tons + c.Fuel) * (1 - keep));
+        Logistics.Fl(c.Side, "- sunk", (c.Tons + c.Fuel) * (1 - keep));
         c.Tons *= keep; c.Fuel *= keep; c.Missiles = (int)(c.Missiles * keep); c.Trucks -= n;
         if (c.Trucks <= 0) w.Convoys.Remove(c);
         return n;

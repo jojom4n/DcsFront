@@ -12,3 +12,6 @@ dcs_missiles.json
 dcs_templates.json
 
 testing/
+
+# build output used to verify while a running app locks bin\Release
+artifacts/
