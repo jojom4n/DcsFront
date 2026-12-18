@@ -177,7 +177,8 @@ export function labels(g) {
   LQ = [];
 }
 /// Basemaps: DCS = the DCS picture over the hillshade · Relief = hillshade + water tint · Satellite = Esri
-/// tiles online, the DCS picture offline. #attr (the Esri ©) shows only while Esri tiles paint the map.
+/// tiles online, the DCS picture offline. #attr names what draws the map: the tile source while Esri paints it,
+/// MapLibre alone over the DCS picture or the relief - the renderer has to be credited whatever the basemap is.
 
 export const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 export const ATTR = '© Esri, Maxar, Earthstar Geographics';
@@ -190,7 +191,7 @@ export function basemap() {
   vis2('img', lay.bm === 'game' || lay.bm === 'sat' && !netOn ? 'visible' : 'none');
   vis2('esri', online ? 'visible' : 'none');
   vis2('sea', lay.bm === 'relief' ? 'visible' : 'none');
-  const a = $('#attr'); a.hidden = !online; a.textContent = online ? `${ATTR} · MapLibre` : '';
+  const a = $('#attr'); a.hidden = false; a.textContent = online ? `MapLibre | ${ATTR}` : 'MapLibre';
 }
 export async function probe() {   // Is Esri reachable? (startup, retry after 'online')
   const [lat, lon] = toLL((S.Terrain.X0 + S.Terrain.X1) / 2, (S.Terrain.Z0 + S.Terrain.Z1) / 2, S.Map);
