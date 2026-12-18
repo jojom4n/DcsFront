@@ -357,7 +357,7 @@ export const FTAB = {
       for (const e of p.El) mix[e.Task] = (mix[e.Task] ?? []).concat(e.N);
       return { q: p, i, Stars: p.Stars || 0, stars: p.Stars || 0, Nm: p.Nm, tot: T(p.Tot), nm: p.Nm,
         types: p.El.map(e => e.Type), tasks: p.El.map(e => e.Task), bases: [...new Set(p.El.map(e => e.Base))], mix,
-        txt: `${p.Name} ${p.Why} ${p.Task} ${p.El.map(e => `${e.Task} ${typ(e.Type)} ${e.Name} ${e.Base}`).join(' ')}`.toLowerCase() };
+        txt: `${p.Code} ${p.Name} ${p.Why} ${p.Task} ${p.El.map(e => `${e.Task} ${typ(e.Type)} ${e.Name} ${e.Base}`).join(' ')}`.toLowerCase() };
     });
     const all = [...pk, ...off];
     const has = (r, k, v) => (r.p || r.q ? r[k].some(x => x === v) : r[k] === v);
@@ -394,7 +394,7 @@ export const FTAB = {
         const op = open.has('q' + r.i);
         rows += `<tr class="pk offer" data-prop="q${r.i}" data-q="${esc(qs(r))}" data-act="pq" data-id="${r.i}" title="${esc(r.q.Why)}">`
           + `<td class="mono">${hm(r.q.Tot)}<div class="rel">${r.q.El.length} elements · ${r.q.Ac} ac</div></td>`
-          + `<td>${esc(r.bases.join(', ') || '–')}<div class="rel mono">${r.q.Nm} NM</div></td>`
+          + `<td><b class="mono">${r.q.Code}</b><div class="rel mono">${r.q.Nm} NM</div></td>`
           + `<td><b>${esc(r.q.Task)} ${esc(r.q.Name)}</b>${stars(r.Stars)}${risk(r.q)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
           + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
         if (op) rows += r.q.El.map(e => propRow(r, e)).join('');

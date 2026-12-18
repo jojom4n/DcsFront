@@ -6,9 +6,10 @@ namespace DcsFront;
 class Packages
 {
 
-    internal static Pkg NewPkg(World w, Side s, string task, string kind, int target, string name, string why)
+    internal static Pkg NewPkg(World w, Side s, string task, string kind, int target, string name, string why, int code = 0)
     {
-        var p = new Pkg { Id = w.NewId(), Code = w.NewCode(), Side = s, Task = task, TargetKind = kind, Target = target, Why = why, Name = name };
+        // `code` is the number the proposal already shows the package by (World.PropCodes); anything else is drawn fresh
+        var p = new Pkg { Id = w.NewId(), Code = code > 0 && !w.Pkgs.Any(p => p.Code == code) ? code : w.NewCode(), Side = s, Task = task, TargetKind = kind, Target = target, Why = why, Name = name };
         w.Pkgs.Add(p);
         return p;
     }
@@ -109,11 +110,11 @@ class Packages
 
     /// Build a package out of the plan: core plus where needed SEAD, jammer, escort, sweep and TARCAP, one
     /// common TOT, the routes of the plan's grid. Also used by the user interface (an offer orders the package).
-    public static Pkg? Package(World w, Side s, string task, string kind, int id, P tgt, string why, int? sqnId = null, DateTime? tot = null)
+    public static Pkg? Package(World w, Side s, string task, string kind, int id, P tgt, string why, int? sqnId = null, DateTime? tot = null, int code = 0)
     {
         var pl = TryPlan(w, s, task, kind, id, tgt, why, sqnId, tot);
         if (pl is null) return null;
-        var p = NewPkg(w, s, task, kind, id, Stations.TargetName(w, kind, id), pl.Why);
+        var p = NewPkg(w, s, task, kind, id, Stations.TargetName(w, kind, id), pl.Why, code);
         p.Tot = pl.Tot; p.Risk = pl.Risk; p.Arisk = pl.Arisk;
         foreach (var e in pl.El)
         {

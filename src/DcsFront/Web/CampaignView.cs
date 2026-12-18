@@ -151,7 +151,7 @@ static class CampaignView
             w.Report, Downed = w.Downed.Count(d => d.Side == me), w.Logbook, w.Me,
             w.Kits, Profiles = Profiles.All.ToDictionary(p => p.Key, p => p.Value.Keys.Order().ToList()),
             Offers = offers.Select(o => new { o.Task, o.Kind, o.Id, o.Sqn, o.Type, o.Name, o.Why, o.Nm, o.Tot, o.X, o.Z, o.Risk, Stars = ThreatModel.StarsOffer(w, o) }).ToList(),
-            Proposals = props.Select(p => new { p.Task, p.Kind, p.Id, p.Name, p.Why, p.Tot, p.Nm, p.Risk, p.Arisk, p.X, p.Z, p.Off, p.Ac, Stars = ThreatModel.StarsOffer(w, offers[p.Off]),
+            Proposals = props.Select(p => new { p.Task, p.Kind, p.Id, p.Code, p.Name, p.Why, p.Tot, p.Nm, p.Risk, p.Arisk, p.X, p.Z, p.Off, p.Ac, Stars = ThreatModel.StarsOffer(w, offers[p.Off]),
                 El = p.El.Select(e => new { e.Task, e.Sqn, e.Type, e.Name, e.Base, e.N, e.Tot, e.Why, e.Core }).ToList() }).ToList(),
             Plans = w.Flights.Where(f => f.Player && !f.Done && f.Side == me).ToDictionary(pf => pf.Id.ToString(), pf =>
                 new { Comm = new[] { MissionComms.Comm(w, pf, 1), MissionComms.Comm(w, pf, 2) }, Cmds = MissionDtc.Cmds(w), Alt = new[] { MissionDtc.AltWarn(w).Baro, MissionDtc.AltWarn(w).Rdr }, Tacan = MissionComms.TacanOf(w, pf), Dtc = MissionDtc.DtcName(), Home = MissionAir.Home(w, pf).Name }),

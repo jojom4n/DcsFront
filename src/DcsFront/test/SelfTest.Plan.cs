@@ -112,19 +112,21 @@ static class PlanTest
           + $"mix {string.Join(" ", mix2.OrderBy(kv => -kv.Value).Select(kv => $"{kv.Key} {kv.Value}"))}; "
           + $"route risk on {risked} attack packages; no tasking twice inside its band{flag("twice", tw)}");
         // The frag order lists packages, not squadron-target pairs: the package shown for a target must be exactly
-        // the package ordering it builds (Packages.TryPlan is the single recipe), and reading proposals must not
-        // touch the world - the browser asks for them on every poll.
+        // the package selecting it builds (Packages.TryPlan is the single recipe), and reading proposals must not
+        // build anything - the browser asks for them on every poll. The one state they carry is the package number
+        // of each offer: drawn once, stable while the offer is up, handed to the package when it is ordered.
         var offs = MissionBoard.Offers(basew);
         var ps = MissionBoard.Proposals(basew, offs);
         int fl0 = basew.Flights.Count, pk0 = basew.Pkgs.Count;
         string Sig(MissionBoard.Proposal p) => $"{p.Task} {p.Name}: {string.Join("+", p.El.Select(e => e.Task).Order())}";
         var shown = ps.Select(Sig).ToList();
-        var again = MissionBoard.Proposals(basew, offs).Select(Sig).ToList();
+        var ps2 = MissionBoard.Proposals(basew, offs);
+        var again = ps2.Select(Sig).ToList();
         bool pure = basew.Flights.Count == fl0 && basew.Pkgs.Count == pk0 && string.Join(",", shown) == string.Join(",", again);
         var top = ps.OrderByDescending(p => p.Risk).FirstOrDefault();
         string want = top == null ? "-" : string.Join("+", top.El.Select(e => e.Task).Order()), got = "-", fit = "-";
         var free0 = basew.Sqns.ToDictionary(q => q.Id, q => Stations.Free(basew, q));      // aircraft each unit has free before the order
-        bool fits = false;
+        bool fits = false; int ordCode = 0; bool keyGone = false;
         try
         {
             var f = top is null ? null : MissionBoard.TakeOffer(basew, top.Task, top.Kind, top.Id, offs[top.Off].Sqn);
@@ -134,6 +136,8 @@ static class PlanTest
                 var gr = basew.Flights.Where(x => x.Pkg == f.Pkg).GroupBy(x => x.Sqn).ToList();
                 fit = string.Join(" ", gr.Select(g => $"{basew.Sqns.First(q => q.Id == g.Key).Name} {g.Sum(x => x.N)}/{free0[g.Key]} free"));
                 fits = gr.All(g => g.Sum(x => x.N) <= free0[g.Key]);
+                ordCode = basew.Pkgs.First(p => p.Id == f.Pkg).Code;
+                keyGone = top != null && !basew.PropCodes.ContainsKey($"{top.Kind}:{top.Id}");
             }
         }
         catch (Exception e) { got = "order refused: " + e.Message; }
@@ -141,6 +145,12 @@ static class PlanTest
             $"{ps.Count} packages offered out of {offs.Count} flyable tasks; reading them leaves the world as it was ({fl0} flights, {pk0} packages); "
           + $"the highest-risk offer ({top?.Task} {top?.Name}, route risk {top?.Risk:0}) is built as shown: ordered package [{got}] against the offer [{want}], "
           + $"and ordering it promises no unit more aircraft than it has ({fit})");
+        check(ps.Count > 0 && ps.All(p => p.Code is >= 10000 and <= 99999) && ps.Select(p => p.Code).Distinct().Count() == ps.Count
+              && ps2.Select(p => p.Code).SequenceEqual(ps.Select(p => p.Code))
+              && basew.Pkgs.Select(p => p.Code).Concat(basew.PropCodes.Values).Distinct().Count() == basew.Pkgs.Count + basew.PropCodes.Count
+              && ordCode == top?.Code && keyGone,
+            $"offered packages carry a package number from the first offer: {ps.Count} proposals, first numbers {string.Join(", ", ps.Take(3).Select(p => p.Code))}, the same on every poll; "
+          + $"no number drawn twice ({basew.Pkgs.Count} packages and {basew.PropCodes.Count} offers never share one); the ordered package kept the number it was offered by ({ordCode}) and released the offer's key");
         // outside the package planner the war still creates single flights without asking the unit first
         // (QRA, CSAR, air-assault escort), which can promise a unit into the ground: reported, not asserted.
         Console.WriteLine($"       ({over} unit-reads over 48 war hours where planned flights promise more aircraft than the unit owns - AI paths that build one flight without a free-aircraft check)");
