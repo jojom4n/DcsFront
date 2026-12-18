@@ -8,8 +8,7 @@ class Packages
 
     internal static Pkg NewPkg(World w, Side s, string task, string kind, int target, string name, string why)
     {
-        var p = new Pkg { Id = w.NewId(), Side = s, Task = task, TargetKind = kind, Target = target, Why = why };
-        p.Name = $"Package {p.Id} – {task} {name}";
+        var p = new Pkg { Id = w.NewId(), Code = w.NewCode(), Side = s, Task = task, TargetKind = kind, Target = target, Why = why, Name = name };
         w.Pkgs.Add(p);
         return p;
     }
@@ -122,7 +121,7 @@ class Packages
             // a fighter sweep climbs the route from its own airfield, so it detours around its own threat picture
             var grid = e.Task == "Sweep" ? new ThreatGrid(new(b.X, b.Z), e.Pos, ThreatModel.Threats(w, s), Routing.Plans(w, b, e.Pos, e.Alt, q.Type), w.Th) : pl.Grid;
             var f = FlightOps.NewFlight(w, p, q, e.Task, e.N, e.Pos, pl.Tot.AddMinutes(e.Sep), e.Alt, e.Hold, grid);
-            f.Why = e.Why.Replace("{pkg}", p.Name);
+            f.Why = e.Why.Replace("{pkg}", p.Label);
         }
         return p;
     }

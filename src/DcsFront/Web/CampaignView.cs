@@ -136,7 +136,7 @@ static class CampaignView
                     ? new { f.Id, f.Pkg, f.Side, f.Type, f.Callsign, f.Task, f.N, f.Alive, f.Status, f.Load, f.Pyl, f.Crew, f.Start, f.Why, f.Result, f.Takeoff, f.Land, f.Tot, f.X, f.Z, f.Alt, f.Freq, f.Tacan, f.Missiles, f.Arm, f.Player, f.InDcs, f.Sqn, f.Target, f.TargetKind, f.Part, f.Owner, Route = (object)f.Route.Select(p => new { p.Name, p.Kind, p.X, p.Z, p.Alt, p.Spd, p.T, Gnd = w.Th.Height(p.X, p.Z) }).ToList(), Src = "" }
                     : new { f.Id, Pkg = -1, f.Side, Type = "?", Callsign = "Contact", Task = "?", N = (int)s.Str, Alive = (int)s.Str, Status = "", Load = "", Pyl = (Dictionary<int, string>?)null, Crew = "", Start = "", Why = "", Result = "", Takeoff = s.T, Land = s.T, Tot = s.T, s.X, s.Z, f.Alt, Freq = 0.0, Tacan = 0, Missiles = -1, Arm = -1, Player = false, InDcs = false, Sqn = -1, Target = -1, TargetKind = "", Part = -1, Owner = "", Route = (object)new List<Wp>(), s.Src };
             }).Where(x => x != null),
-            Pkgs = w.Pkgs.Where(p => p.Side == me).Select(p => new { p.Id, p.Target, p.Side, p.Name, p.Task, p.TargetKind, p.Why, p.Tot, p.Flights, p.Risk, p.Arisk, Stars = ThreatModel.Stars(w, p) }),
+            Pkgs = w.Pkgs.Where(p => p.Side == me).Select(p => new { p.Id, p.Code, p.Target, p.Side, p.Name, p.Task, p.TargetKind, p.Why, p.Tot, p.Flights, p.Risk, p.Arisk, Stars = ThreatModel.Stars(w, p) }),
             Convoys = w.Convoys.Select(c =>
             {
                 var s = Mine(c.Side) ? null : K($"C{c.Id}");
