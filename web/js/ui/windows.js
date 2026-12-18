@@ -283,15 +283,15 @@ export function fstat(f) {
 }
 
 /// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
-/// is over the target. Only the element marked as the seat can be ordered - ordering is what builds the package,
-/// with the elements the staff worked out for it; "with it" marks the ones that come along.
+/// is over the target. Only the element marked as the seat can be selected - selecting it is what builds the
+/// package, with the elements the staff worked out for it; "with it" marks the ones that come along.
 export function propRow(r, e) {
   const d = Math.round((T(e.Tot) - r.tot) / 6e4);
   return `<tr data-q="${esc(qs(r))}" data-prop="q${r.i}" class="fe${e.Core ? ' me' : ''}" title="${esc(e.Why)}">`
     + `<td class="mono">${hm(e.Tot)}<div class="rel">${d ? `${d > 0 ? '+' : ''}${d} min` : 'package TOT'}</div></td>`
     + `<td>${typ(e.Type)} ×${e.N}<div class="rel mono">${esc(e.Name)}</div></td>`
     + `<td>${chip(e.Task)}<div class="rel">${esc(e.Base)}${e.Core ? ' · your seat' : ''}</div></td>`
-    + `<td class="n">${e.Core ? `<button data-act="offer" data-i="${r.q.Off}" title="order ${esc(r.q.Task)} ${esc(r.q.Name)} with the elements shown">Order</button>` : '<span class="tag" title="comes with the package, flown by its own unit">with it</span>'}</td></tr>`;
+    + `<td class="n">${e.Core ? `<button data-act="offer" data-i="${r.q.Off}" title="select the ${esc(r.q.Task)} ${esc(r.q.Name)} package – the elements shown come with it">Select</button>` : '<span class="tag" title="comes with the package, flown by its own unit">with it</span>'}</td></tr>`;
 }
 
 /// Element row of an ordered package: its flight, what it is doing, whether the player can take the seat.
@@ -389,7 +389,7 @@ export const FTAB = {
         if (op) rows += r.fl.map(x => fragRow(x, r.txt)).join('');
       }
       const pr = l.filter(x => x.q);
-      if (pr.length) rows += `<tr class="sep"><td colspan="4">Offered packages · order one and its elements come with it</td></tr>`;
+      if (pr.length) rows += `<tr class="sep"><td colspan="4">Offered packages · select one and its elements come with it</td></tr>`;
       for (const r of pr) {
         const op = open.has('q' + r.i);
         rows += `<tr class="pk offer" data-prop="q${r.i}" data-q="${esc(qs(r))}" data-act="pq" data-id="${r.i}" title="${esc(r.q.Why)}">`
@@ -401,7 +401,7 @@ export const FTAB = {
       }
       h += `<table class="ftbl"><tr><th>TOT</th><th>No. · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
-    return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Order" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
+    return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Select" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
   },
 
   plan: f => card(f),
