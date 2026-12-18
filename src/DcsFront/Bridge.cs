@@ -396,7 +396,8 @@ static class Bridge
         else if (lost > 0) (g, why) = (Math.Max(g, 1), why + $" – {lost} aircraft lost");
         var cs = new System.Text.RegularExpressions.Regex($@"(?<!\w){System.Text.RegularExpressions.Regex.Escape(f.Callsign)}(?!\d)");
         return new Rating { Flight = f.Id, Grade = g, Lost = lost, Air = air, Ground = gnd, Player = f.Player, Callsign = f.Callsign, Type = f.Type, Task = f.Task, Owner = f.Owner, Why = why,
-            Log = w.Debrief.Where(l => cs.IsMatch(l) || tn != null && l.Contains(tn)).ToList() };
+            Log = w.Debrief.Where(l => cs.IsMatch(l) || tn != null && l.Contains(tn)).ToList(), Before = t0, After = t1, Damage = dmg,
+            Up = f.Status is "landed" or "lost" || f.Takeoff <= w.Time ? f.Takeoff.ToString("HH:mm") : "", Land = f.Status == "landed" ? f.Land.ToString("HH:mm") : "" };
     }
 
     /// Mission over (DCS reports the end or the player ends it): everything back into the campaign.

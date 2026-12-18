@@ -127,7 +127,11 @@ public class Kit
 }
 public class Ch { public double F; public string N = ""; }
 /// Assessment of a flight after the DCS mission: 0 success, 1 partial, 2 failure; Log = reports naming the flight or the target
-public class Rating { public int Flight, Grade, Lost, Air, Ground; public bool Player; public string Callsign = "", Type = "", Task = "", Owner = "", Why = ""; public List<string> Log = []; }
+public class Rating { public int Flight, Grade, Lost, Air, Ground; public bool Player; public string Callsign = "", Type = "", Task = "", Owner = "", Why = ""; public List<string> Log = [];
+    /// Target condition before/after the sortie (0–1, -1 = unknown), damage dealt (0–1)
+    public double Before = -1, After = -1, Damage;
+    /// Takeoff and landing time (HH:mm), empty if not flown
+    public string Up = "", Land = ""; }
 /// Equipment profiles per type (name → Kit) – stored next to the saves and valid for all campaigns; every new campaign gets "Default".
 public static class Profiles
 {
