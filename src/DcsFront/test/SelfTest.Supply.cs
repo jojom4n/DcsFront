@@ -56,9 +56,9 @@ static class SupplyTest
         var ow = OrbatBuild.Create(th, 11); War.Advance(ow, ow.Time.AddHours(3));
         var offers = MissionBoard.Offers(ow);
         var of = offers.FirstOrDefault(o => o.Kind != "station");
-        var tf = of == null ? null : MissionBoard.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn);
+        var tf = of == null ? null : MissionBoard.TakeOffer(ow, of.Task, of.Kind, of.Id, of.Sqn, of.Task, of.Sqn);
         var cs = MissionBoard.Offers(ow).FirstOrDefault(o => o.Kind == "station");
-        var cf = cs == null ? null : MissionBoard.TakeOffer(ow, "CAP", "station", cs.Id, cs.Sqn);
+        var cf = cs == null ? null : MissionBoard.TakeOffer(ow, "CAP", "station", cs.Id, cs.Sqn, "CAP", cs.Sqn);
         check(offers.Select(o => o.Type).Distinct().Count() >= 3 && tf?.Sqn == of!.Sqn && tf.Task == of.Task && tf.Status == "planned" && cf?.Task == "CAP" && cf.Takeoff > ow.Time
               && MissionBoard.Offers(ow).Where(o => o.Kind == of.Kind && o.Id == of.Id).All(o => o.Why.Contains("second strike")),
             $"task list: {offers.Count} tasks ({string.Join(", ", offers.Select(o => o.Type).Distinct())}), {of?.Task} {of?.Name} created as {tf?.Callsign}, CAP {cf?.Callsign}");

@@ -283,15 +283,15 @@ export function fstat(f) {
 }
 
 /// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
-/// is over the target. Only the element marked as the seat can be selected - selecting it is what builds the
-/// package, with the elements the staff worked out for it; "with it" marks the ones that come along.
+/// is over the target. Any element a player unit flies can be selected - selecting it builds the package as
+/// shown and the player takes the seat in that element; "with it" marks the elements an AI unit flies.
 export function propRow(r, e) {
   const d = Math.round((T(e.Tot) - r.tot) / 6e4);
   return `<tr data-q="${esc(qs(r))}" data-prop="q${r.i}" class="fe${e.Core ? ' me' : ''}" title="${esc(e.Why)}">`
     + `<td class="mono">${hm(e.Tot)}<div class="rel">${d ? `${d > 0 ? '+' : ''}${d} min` : 'package TOT'}</div></td>`
     + `<td>${typ(e.Type)} ×${e.N}<div class="rel mono">${esc(e.Name)}</div></td>`
-    + `<td>${chip(e.Task)}<div class="rel">${esc(e.Base)}${e.Core ? ' · your seat' : ''}</div></td>`
-    + `<td class="n">${e.Core ? `<button data-act="offer" data-i="${r.q.Off}" title="select the ${esc(r.q.Task)} ${esc(r.q.Name)} package – the elements shown come with it">Select</button>` : '<span class="tag" title="comes with the package, flown by its own unit">with it</span>'}</td></tr>`;
+    + `<td>${chip(e.Task)}<div class="rel">${esc(e.Base)}${e.Core ? ' · lead element' : ''}</div></td>`
+    + `<td class="n">${playable(e) ? `<button data-act="offer" data-i="${r.q.Off}" data-s="${e.Sqn}" data-e="${esc(e.Task)}" title="${e.Core ? `select the ${esc(r.q.Task)} ${esc(r.q.Name)} package – the elements shown come with it` : `take a seat in the ${esc(e.Task)} element – the package is built as shown`}">Select</button>` : '<span class="tag" title="comes with the package, flown by its own unit">with it</span>'}</td></tr>`;
 }
 
 /// Element row of an ordered package: its flight, what it is doing, whether the player can take the seat.
@@ -401,7 +401,7 @@ export const FTAB = {
       }
       h += `<table class="ftbl"><tr><th>TOT</th><th>No. · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
-    return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Select" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
+    return h + `<p class="note">One line per package – ▸ opens its elements, and a package under the pointer is the package on the map: every route of it is drawn and the view moves onto it. Take a seat in an element – route, TOT and loadout stand, you fly it. The lines below are the packages the staff would send against the targets worth working: ▸ shows which unit flies each element and how far behind the strikers it arrives, and "Select" commits that package – SEAD, jammer, escort and cover included, exactly as the AI would fly it, with you in the element you select. "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge – the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, clicking a claimed flight plans it, ✕ hands it back to the AI.' : 'You can switch at any time; the AI flies the old flight.'}</p>`;
   },
 
   plan: f => card(f),

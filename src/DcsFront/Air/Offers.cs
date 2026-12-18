@@ -87,10 +87,12 @@ class MissionBoard
         return res;
     }
 
-    /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the chosen
-    /// squadron. The package keeps the number the offer was shown by (World.PropCodes), which is released for
-    /// the next proposal against the same target.
-    public static Flight TakeOffer(World w, string task, string kind, int id, int sqn)
+    /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the seat
+    /// taken: `sqn` and `elem` are the element the player clicked - any element a player unit flies, not only
+    /// the core - and `core` is the squadron the staff plans the target package around, so what is built is
+    /// what was shown. The package keeps the number the offer was shown by (World.PropCodes), which is released
+    /// for the next proposal against the same target.
+    public static Flight TakeOffer(World w, string task, string kind, int id, int sqn, string elem, int core)
     {
         var s = w.Player;
         var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == s && q.Player) ?? throw new ArgumentException("Squadron not flyable");
@@ -112,9 +114,11 @@ class MissionBoard
         var dup = Stations.Similar(w, s, x.Pos, task, t0);
         // the list keeps a planned target at half score for a second strike: only a neighbouring target inside the band is a duplicate
         if (dup != null && !(dup.TargetKind == kind && dup.Target == id)) throw new ArgumentException($"{task} at {Stations.TargetName(w, kind, id)} is already planned for {dup.Tot:HH:mm} – pick another target or fly with that package");
-        var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, sqn, code: w.PropCodes.GetValueOrDefault(key)) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
+        var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, core, code: w.PropCodes.GetValueOrDefault(key)) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
+        // the seat is the element clicked: a unit can fly two elements of one package, so the task tells them apart
+        var seat = w.Flights.FirstOrDefault(f => f.Pkg == pk.Id && f.Sqn == sqn && f.Task == elem) ?? throw new ArgumentException("Element no longer in the package - read the offer again");
         w.PropCodes.Remove(key);                                                                   // the package owns the number now; a second strike against the target is numbered afresh
-        return Lead(w, w.Flights.First(f => f.Pkg == pk.Id && f.Sqn == sqn));
+        return Lead(w, seat);
     }
 
     /// New task for the player: at least 30 min until takeoff (cold start 25 min + loading the mission), otherwise the whole package later.

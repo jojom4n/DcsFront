@@ -91,7 +91,7 @@ export const ACT = {
   crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
   perf: d => run(() => api('perf', { Perf: +d.v })),
-  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('frag'); }),
+  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: +d.s, Elem: d.e, Core: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('frag'); }),
   kitv: d => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.k === 'Ripple' ? d.v === '1' : +d.v })),
   commx: d => run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: null } })),
   kitreset: () => run(() => api('kit', { Type: W.pf.Type, Reset: true })),
