@@ -237,15 +237,24 @@ public class World
 
     public int NewId() => NextId++;
     public int Codes;                                          // codes handed out so far: save state, a loaded war must not hand out a code twice
-    /// Five-digit package code, unique among the packages of this campaign (old packages drop out, so the space never runs out).
+    public Dictionary<string, int> PropCodes = [];             // offered packages: "kind:id" -> the number the staff shows the proposal by; the ordered package keeps it and releases the key
+    /// Five-digit package code, unique among the packages of this campaign and the numbers drawn for offered packages (old packages drop out, so the space never runs out).
     /// Counted out with a stride coprime to the code space (6151) and offset by the campaign's seed, so the codes read like a
     /// real ATO and differ between campaigns - and never off `Rnd()`: handing out a label must not step the war's random
     /// sequence, or the campaign with package codes would not be the campaign without them.
     public int NewCode()
     {
-        var used = Pkgs.Select(p => p.Code).ToHashSet();
+        var used = Pkgs.Select(p => p.Code).Concat(PropCodes.Values).ToHashSet();
         var c = 10000 + (int)(Math.Abs((long)Codes++ * 6151 + (long)Seed * 7919) % 90000);
         while (used.Contains(c)) c = c == 99999 ? 10000 : c + 1;
+        return c;
+    }
+    /// The number an offered package is shown by: drawn the first time the proposal appears and the same on every
+    /// later poll, so the player reads one number while the offer is up. TakeOffer hands it to the package and
+    /// releases the key, so a second strike against the same target is numbered afresh.
+    public int PropCode(string key)
+    {
+        if (!PropCodes.TryGetValue(key, out var c)) PropCodes[key] = c = NewCode();
         return c;
     }
     public SortedDictionary<string, Sight> Intel(Side s) => s == Side.Red ? IntelRed : IntelBlue;

@@ -25,7 +25,7 @@ static class CarrierTest
                 War.Advance(w, w.Time.AddHours(3));
                 Flight? pf = null;
                 foreach (var of in MissionBoard.Offers(w).Where(o => o.Kind != "station" && w.Sqns.First(q => q.Id == o.Sqn).Base == cv.Id))   // like the player: task from the list
-                    try { pf = MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn); break; }
+                    try { pf = MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn, of.Task, of.Sqn); break; }
                     catch (ArgumentException) { }                                                   // the AI planned it in the meantime, the list is a moment old
                 string ms = "";
                 if (pf != null)

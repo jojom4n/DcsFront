@@ -45,8 +45,9 @@ class MissionBoard
     /// committed: the same analysis `Packages.Package` builds from (BMS frag order - the line you read is a
     /// package with its SEAD, jammer, escort and cover, not one flight of one squadron). One proposal per
     /// target, led by the best of the player's squadrons for it; `Off` is that offer's place in `Offers`, so
-    /// ordering the proposal is exactly the old Select on that offer.
-    public record Proposal(string Task, string Kind, int Id, string Name, string Why, DateTime Tot, int Nm, double Risk, double Arisk,
+    /// selecting the proposal is exactly the old Select on that offer. `Code` is the package number the offer
+    /// is shown by (World.PropCodes), and the ordered package keeps it.
+    public record Proposal(string Task, string Kind, int Id, int Code, string Name, string Why, DateTime Tot, int Nm, double Risk, double Arisk,
                            double X, double Z, int Off, int Ac, List<PElem> El);
 
     public static List<Proposal> Proposals(World w, IReadOnlyList<Offer> offers)
@@ -80,22 +81,29 @@ class MissionBoard
                 var u = w.Sqns.First(x => x.Id == e.Sqn);
                 els.Add(new(e.Task, u.Id, u.Type, u.Name, Stations.BaseOf(w, u).Name, e.N, tot.AddMinutes(e.Sep), e.Why.Replace("{pkg}", forName), e.Core));
             }
-            res.Add(new(o.Task, o.Kind, o.Id, o.Name, els[0].Why.Replace("{pkg}", forName), tot, o.Nm, risk, arisk, tgt.X, tgt.Z, off, els.Sum(e => e.N), els));
+            int code = w.PropCode($"{o.Kind}:{o.Id}");                                            // the number the offer is shown by: drawn once, stable while the offer is up
+            res.Add(new(o.Task, o.Kind, o.Id, code, o.Name, els[0].Why.Replace("{pkg}", forName), tot, o.Nm, risk, arisk, tgt.X, tgt.Z, off, els.Sum(e => e.N), els));
         }
         return res;
     }
 
-    /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the chosen squadron.
-    public static Flight TakeOffer(World w, string task, string kind, int id, int sqn)
+    /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the seat
+    /// taken: `sqn` and `elem` are the element the player clicked - any element a player unit flies, not only
+    /// the core - and `core` is the squadron the staff plans the target package around, so what is built is
+    /// what was shown. The package keeps the number the offer was shown by (World.PropCodes), which is released
+    /// for the next proposal against the same target.
+    public static Flight TakeOffer(World w, string task, string kind, int id, int sqn, string elem, int core)
     {
         var s = w.Player;
         var q = w.Sqns.FirstOrDefault(q => q.Id == sqn && q.Side == s && q.Player) ?? throw new ArgumentException("Squadron not flyable");
+        var key = $"{kind}:{id}";                                                                  // the number the frag list shows this offer by (World.PropCodes), if the player got there from an offer
         if (kind == "station")
         {
             var st = Stations.CapStations(w, s).ElementAtOrDefault(id) ?? throw new ArgumentException("CAP station no longer exists");
             var b = Stations.BaseOf(w, q); double d = Geo.Dist(b.X, b.Z, st.Pos.X, st.Pos.Z);
             if (!Stations.Usable(w, q, 2, false) || d > Airframe.PerfOf(q.Type).Radius * 1000) throw new ArgumentException($"{q.Name}: 2 aircraft not available or station out of range");
-            var p = Packages.NewPkg(w, s, "CAP", "station:" + st.Name, -1, st.Show, $"{st.Show}: protect the airspace over the front");
+            var p = Packages.NewPkg(w, s, "CAP", "station:" + st.Name, -1, st.Show, $"{st.Show}: protect the airspace over the front", w.PropCodes.GetValueOrDefault(key));
+            w.PropCodes.Remove(key);                                                               // the package owns the number now; a later proposal for the station is numbered afresh
             var f = FlightOps.NewFlight(w, p, q, "CAP", 2, st.Pos, Airframe.Round5(w.Time.AddMinutes(45).AddSeconds(d * 1.15 / Airframe.PerfOf(q.Type).Spd)), st.Alt, 90);
             f.TargetKind = "station:" + st.Name; f.Why = p.Why; p.Tot = f.Tot;
             return Lead(w, f);
@@ -106,8 +114,11 @@ class MissionBoard
         var dup = Stations.Similar(w, s, x.Pos, task, t0);
         // the list keeps a planned target at half score for a second strike: only a neighbouring target inside the band is a duplicate
         if (dup != null && !(dup.TargetKind == kind && dup.Target == id)) throw new ArgumentException($"{task} at {Stations.TargetName(w, kind, id)} is already planned for {dup.Tot:HH:mm} – pick another target or fly with that package");
-        var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, sqn) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
-        return Lead(w, w.Flights.First(f => f.Pkg == pk.Id && f.Sqn == sqn));
+        var pk = Packages.Package(w, s, task, kind, id, x.Pos, x.Why, core, code: w.PropCodes.GetValueOrDefault(key)) ?? throw new ArgumentException("Not feasible: no aircraft available, out of range, night, or no SEAD available");
+        // the seat is the element clicked: a unit can fly two elements of one package, so the task tells them apart
+        var seat = w.Flights.FirstOrDefault(f => f.Pkg == pk.Id && f.Sqn == sqn && f.Task == elem) ?? throw new ArgumentException("Element no longer in the package - read the offer again");
+        w.PropCodes.Remove(key);                                                                   // the package owns the number now; a second strike against the target is numbered afresh
+        return Lead(w, seat);
     }
 
     /// New task for the player: at least 30 min until takeoff (cold start 25 min + loading the mission), otherwise the whole package later.

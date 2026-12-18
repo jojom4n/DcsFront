@@ -100,7 +100,7 @@ static partial class Web
             {
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 Mia();
-                var f = MissionBoard.TakeOffer(W, (string)j["Task"]!, (string)j["Kind"]!, (int)j["Target"]!, (int)j["Sqn"]!);
+                var f = MissionBoard.TakeOffer(W, (string)j["Task"]!, (string)j["Kind"]!, (int)j["Target"]!, (int)j["Sqn"]!, (string)j["Elem"]!, (int)j["Core"]!);
                 W.Log(W.Player, "ato", $"{W.Pkgs.First(p => p.Id == f.Pkg).Label} created (TOT {f.Tot:HH:mm}).");
                 Take(f, you);
                 return new { f.Id };

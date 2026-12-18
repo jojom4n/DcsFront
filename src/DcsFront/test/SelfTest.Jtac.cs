@@ -13,7 +13,7 @@ static class JtacTest
     {
         var w = OrbatBuild.Create(th, 1, "caucasus");
         if (MissionBoard.Offers(w).FirstOrDefault(o => o.Task == "CAS") is not { } of) { check(false, "JTAC: no CAS offer"); return; }
-        var pf = MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn);
+        var pf = MissionBoard.TakeOffer(w, of.Task, of.Kind, of.Id, of.Sqn, of.Task, of.Sqn);
         pf.Player = true; pf.Start = "cold";
         var dir = Path.Combine(Path.GetTempPath(), "DcsFront-TestJtac");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
