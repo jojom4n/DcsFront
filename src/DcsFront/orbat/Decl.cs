@@ -324,6 +324,9 @@ public sealed class Decl
     }
 
     /// The same question without a loaded map: a map the DCS install does not have is a reason the campaign
-    /// cannot be started, not an exception.
-    public static List<string> Errors(Decl d) => Theater.Installed(d.Map) ? Errors(d, Theater.Get(d.Map)) : [$"map {d.Map} is not installed in DCS"];
+    /// cannot be started, not an exception. Loading that map to check the file switches the projection, so it
+    /// is borrowed and handed back - the campaign list of the start dialog is read while a war runs on another map.
+    public static List<string> Errors(Decl d) => Theater.Installed(d.Map)
+        ? Geo.Borrow(Theater.Def(d.Map), () => Errors(d, Theater.Get(d.Map)))
+        : [$"map {d.Map} is not installed in DCS"];
 }
