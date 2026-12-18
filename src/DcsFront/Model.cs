@@ -228,7 +228,7 @@ public class World
     [JsonIgnore] public Setup S = null!;
 
     public int NewId() => NextId++;
-    int Codes;
+    public int Codes;                                          // codes handed out so far: save state, a loaded war must not hand out a code twice
     /// Five-digit package code, unique among the packages of this campaign (old packages drop out, so the space never runs out).
     /// Counted out with a stride coprime to the code space (6151) and offset by the campaign's seed, so the codes read like a
     /// real ATO and differ between campaigns - and never off `Rnd()`: handing out a label must not step the war's random
