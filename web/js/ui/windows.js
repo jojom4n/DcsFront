@@ -40,7 +40,7 @@ export function topbar() {
 }
 
 export function dock() {
-  const p = W.pf, dot = { frag: p && p.Status === 'planned', deb: W.Debrief.length && !st.wins.deb?.open && false };
+  const p = W.pf, dot = { frag: p && p.Status === 'planned', deb: W.Debrief.length && !st.wins.deb?.open };
   put($('#rail'), Object.entries(WINS).map(([id, [t, k, s]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><span class="k">${k}</span><span class="t">${s}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
     + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><span class="k">E</span><span class="t">Layers</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L13.5 2.5 M6 8 l2 2 M8.5 5.5 l2 2 M11 3 l2 2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
 }
@@ -204,7 +204,7 @@ export const PANEL = {
       const act = q.Pilots.filter(p => p.Status === 'active').length;
       h += `<tr class="click" data-act="pilots" data-id="${q.Id}"><td>${open.has(q.Id) ? '▾' : '▸'} <b>${esc(q.Name)}</b>${q.Player ? ' <span class="tag">playable</span>' : ''}<br><span class="dim">${typ(q.Type)} · ${q.Roles.join(', ')}</span></td><td>${esc(baseName(q))}</td><td class="n">${q.Ac}/${q.Size}</td><td class="n">${q.Repair}</td><td class="n">${q.Lost}</td><td class="n">${act}/${q.Pilots.length}</td></tr>`;
       if (open.has(q.Id)) h += `<tr><td colspan="6" style="padding:4px 0 10px 18px"><table><tr><th>Pilot</th><th>Skill</th><th class="n">Sorties</th><th class="n">Kills</th><th>Fitness</th><th>Status</th></tr>`
-        + q.Pilots.map(p => `<tr><td>${esc(p.Name)}</td><td>${SKILL[p.Skill] ?? p.Skill}</td><td class="n">${p.Sorties}</td><td class="n">${p.Kills}</td><td>${bar(Math.max(0, 1 - p.Fatigue), 50)}</td><td class="${p.Status === 'active' ? '' : /gefallen|vermisst|gefangen/.test(p.Status) ? 'red' : 'warn'}">${esc(p.Status)}</td></tr>`).join('') + '</table></td></tr>';
+        + q.Pilots.map(p => `<tr><td>${esc(p.Name)}</td><td>${SKILL[p.Skill] ?? p.Skill}</td><td class="n">${p.Sorties}</td><td class="n">${p.Kills}</td><td>${bar(Math.max(0, 1 - p.Fatigue), 50)}</td><td class="${p.Status === 'active' ? '' : /missing|KIA|captured/i.test(p.Status) ? 'red' : 'warn'}">${esc(p.Status)}</td></tr>`).join('') + '</table></td></tr>';
     }
     h += '</table><h2>Enemy <span class="dim">known squadrons</span></h2><table><tr><th>Squadron</th><th>Type</th><th>Base</th></tr>'
       + W.Sqns.filter(q => !own(q)).map(q => `<tr><td>${esc(q.Name)}</td><td>${typ(q.Type)}</td><td>${esc(baseName(q))}</td></tr>`).join('') + '</table>';
