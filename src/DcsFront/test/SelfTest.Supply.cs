@@ -10,23 +10,26 @@ static class SupplyTest
 {
     internal static void Run(Theater th, Action<bool, string> check)
     {
-        // Western blockade: Red at Gali has shot itself out (20 %). Without a blockade the supply line refills within 24 h;
-        // with the Gumista and Kodori bridges destroyed and the Ochamchira/Sukhumi depots nearly empty only the slow mountain detour gets through. Front frozen.
+        string at = "";                                       // the Red front place of the western axis, as this war generated it
+        // Western blockade: the spearhead of the western axis has shot itself out (20 %). Without a blockade the supply line
+        // refills within 24 h; with the bridges near it destroyed and the depots feeding it nearly empty only the slow detour
+        // gets through. Front frozen. Places, bridges and depots are taken from the war as the campaign file generates it.
         double Run(bool cut)
         {
             var w = OrbatBuild.Create(th, 8);
             foreach (var a in w.Axes) a.Pause = w.Time.AddDays(9);
             w.CmdRed.NextOp = w.CmdBlue.NextOp = w.Time.AddDays(9);
-            var br = w.Objs.Where(o => o.Name.StartsWith("Gumista") || o.Name.StartsWith("Kodori")).ToList();
-            if (cut) foreach (var o in w.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Depot && (o.Name.Contains("Ochamchira") || o.Name.Contains("Sukhumi")))) { o.Stock = 10; o.Fuel = 10; }
-            int gali = Scenario.Town(w, "Gali").Id;
+            var gali = FrontGeo.Front(w, w.Axes[0])!.Value.R; at = w.Nodes[gali].Name;        // the Red front place of the western axis
+            double Far(double x, double z) => Geo.Dist(x, z, w.Nodes[gali].X, w.Nodes[gali].Z);   // bridges hang off an edge, so measure from the object itself
+            var br = w.Objs.Where(o => o.Kind == OK.Bridge && Far(o.X, o.Z) < 130000).ToList();
+            if (cut) foreach (var o in w.Objs.Where(o => o.Side == Side.Red && o.Kind == OK.Depot && Far(o.X, o.Z) < 130000)) { o.Stock = 10; o.Fuel = 10; }
             var f = w.Units.Where(u => u.Side == Side.Red && u.Node == gali).ToList();
             foreach (var u in f) u.Supply = 0.2;
             for (int h = 0; h < 24; h++) { if (cut) foreach (var b in br) b.Health = 0; War.Advance(w, w.Time.AddHours(1)); }
             return f.Average(u => u.Supply);
         }
         double cm = Run(true), nm = Run(false);
-        check(cm < nm - 0.3 && nm > 0.8, $"Western blockade: Red at Gali after 24 h ammunition {cm:P0} (bridges destroyed, only the mountain detour), without blockade {nm:P0}");
+        check(cm < nm - 0.3 && nm > 0.8, $"Western blockade: Red at {at} after 24 h ammunition {cm:P0} (bridges destroyed, only the detour), without blockade {nm:P0}");
 
         var k = OrbatBuild.Create(th, 9);
         var u0 = k.Units.First(u => u.Side == Side.Red && u.Role == "reserve");

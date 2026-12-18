@@ -28,32 +28,36 @@ static partial class Web
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
                 skip = W.Time.AddMinutes(Math.Clamp((int)j["Minutes"]!, 1, 24 * 60)); return null;
             case "save": Save(); return null;
+            case "saveas":                                                     // name the campaign: its save file follows the name
+            {
+                var nm = Slug((string)j["Name"]!);
+                if (nm != W.Save && File.Exists(Path.Combine(SaveDir(), nm + ".json"))) throw new ArgumentException("Another campaign already has that name");
+                var old = SaveFile;
+                W.Save = nm; Save();
+                if (old != SaveFile) foreach (var e in new[] { old, old + ".bak" }) if (File.Exists(e)) File.Delete(e);   // renamed, not copied: one file per campaign
+                return null;
+            }
             case "saves":
-                var svd = Path.GetDirectoryName(SaveFile)!;                       // before the first save the folder simply does not exist
-                return (Directory.Exists(svd) ? Directory.GetFiles(svd, "dcsfront*.json") : []).OrderByDescending(File.GetLastWriteTime)
-                    .Select(f => new { File = Path.GetFileName(f), T = File.GetLastWriteTime(f), Current = W != null && f == SaveFile });   // "current" only for what really runs in memory: an unloaded save is loadable
+                var svd = SaveDir();                                            // before the first save the folder simply does not exist
+                return (Directory.Exists(svd) ? Directory.GetFiles(svd, "*.json") : []).OrderByDescending(File.GetLastWriteTime)
+                    .Select(f => { var (sc, tm, t0) = Peek(f); var sv = Scenario.Get(sc); return new { File = Path.GetFileName(f), Name = Path.GetFileNameWithoutExtension(f), Setup = sv.Name, Day = tm == default ? 0 : (int)(tm - t0).TotalDays + 1, T = File.GetLastWriteTime(f), Current = W != null && f == SaveFile }; });   // "current" only for what really runs in memory: an unloaded save is loadable
             case "load":
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
-                var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
+                var f = Path.Combine(SaveDir(), Path.GetFileName((string)j["File"]!));
                 if (W != null && f == SaveFile) return null;                    // already running: nothing to do
-                if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json")) throw new ArgumentException("Not a save file");
+                if (!f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
                 var w = Load(f) ?? throw new ArgumentException("Save file is unreadable");
-                if (W != null) { Save(); Archive(); }                           // war running: save first, then archive
-                else if (f != SaveFile && File.Exists(SaveFile)) Archive();     // archive over the unloaded save: the old one survives as an archive
-                W = w; W.Speed = 0; Save(); return null;
+                W = w; W.Speed = 0; Save(); return null;                        // every campaign owns its file: switching needs no archiving
             }
             case "delete":
             {
                 if (W != null && W.Mission != "") throw new InvalidOperationException("A DCS mission is running");
-                var f = Path.Combine(Path.GetDirectoryName(SaveFile)!, Path.GetFileName((string)j["File"]!));
-                if (!Path.GetFileName(f).StartsWith("dcsfront") || !f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
-                if (f == SaveFile)
-                {
-                    foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".broken" }) if (File.Exists(e)) File.Delete(e);   // every trace: the .bak must not resurrect the war
-                    W = null!; return null;                                        // campaign deleted: no campaign in service
-                }
-                File.Delete(f); return null;
+                var f = Path.Combine(SaveDir(), Path.GetFileName((string)j["File"]!));
+                if (!f.EndsWith(".json") || !File.Exists(f)) throw new ArgumentException("Not a save file");
+                foreach (var e in new[] { f, f + ".bak", f + ".tmp", f + ".broken" }) if (File.Exists(e)) File.Delete(e);   // every trace: a left .bak would resurrect a deleted campaign when the name is used again
+                if (f == SaveFile) W = null!;                                       // the running campaign deleted: no campaign in service
+                return null;
             }
             case "new":
             {
@@ -61,15 +65,25 @@ static partial class Web
                 var set = Scenario.Get((string?)j["Setup"] ?? "caucasus");
                 if (!Theater.Installed(set.Map)) throw new ArgumentException($"Map {set.Map} is not installed in DCS");
                 var th = Theater.Get(set.Map);
-                Archive();
-                if (j["Sqns"] is JsonArray qs) set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, x!))] };   // air forces from the start dialog
+                if (j["Sqns"] is JsonArray { Count: > 0 } qs)                                                 // air forces from the start dialog: the declaration's own squadrons, edited there
+                {
+                    var ship = (string?)j["Carrier"] ?? "";
+                    // "no carrier" chosen: the deck flags mean nothing; a deck only takes what its flight deck can handle (the LHA the Harriers and the
+                    // helicopters, the catapult ship the Hornets and the Tomcats), the rest of the ticked squadrons stay on land as the campaign built them
+                    List<string> deck = ship.Length == 0 ? [] : [.. qs.Where(x => (bool?)x!["Carrier"] == true && Scenario.Deck(ship, (string?)x!["Type"] ?? ""))
+                                                                    .Select(x => ((string?)x!["Name"])?.Trim() ?? "").Where(n => n.Length > 0)];
+                    if (deck.Count > 2) throw new ArgumentException($"{deck.Count} squadrons embark on one carrier deck, two at most");
+                    set = set with { Sqns = [.. qs.Select(x => Scenario.Sqn(set, th, x!))], CarrierSqns = [.. deck] };
+                }
                 TimeSpan? at = TimeSpan.TryParse((string?)j["Start"], out var tt) && tt >= TimeSpan.Zero && tt < TimeSpan.FromDays(1) ? tt : null;
-                W = OrbatBuild.Create(th, (int?)j["Seed"] ?? Environment.TickCount & 0xffff, set.Id, (string?)j["Carrier"] ?? "", set, at);
+                var seed = (int?)j["Seed"] ?? Environment.TickCount & 0xffff;
+                W = OrbatBuild.Create(th, seed, set.Id, (string?)j["Carrier"] ?? "", set, at);
+                W.Save = Slug($"{set.Id}-{seed:x}");            // one file per campaign: caucasus-3f7.json, renameable
                 if (j["Side"] is { } sd) W.Player = (string)sd! == "Red" ? Side.Red : Side.Blue;
                 W.Fog = (bool?)j["Fog"] ?? true;
                 OrbatBuild.Difficulty(W, (int?)j["Air"] ?? 100, (int?)j["Ground"] ?? 100, (int?)j["Sam"] ?? 100, (int?)j["Skill"] ?? 0, (int?)j["Supply"] ?? 100);
                 foreach (var (t, ps) in Profiles.All) if (ps.TryGetValue("Default", out var dk)) W.Kits[t] = Profiles.Copy(dk);   // the "Default" profile applies from the start
-                Save(); return null;
+                Save(); return new { W.Save };
             }
             case "take":
             {

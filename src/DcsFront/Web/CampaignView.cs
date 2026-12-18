@@ -16,12 +16,18 @@ static class CampaignView
     internal static object Static(World? W)
     {
         var setups = Scenario.All.Select(x => new { x.Id, x.Map, MapName = Theater.Def(x.Map).Name, x.Name, x.Text, x.BlueText, x.RedText, Installed = Theater.Installed(x.Map),
-            Play = x.Sqns.Select(q => q.Type).Where(Airframe.Flyable).Distinct(), Cv = x.Cv.Lat != 0, Sqns = x.Sqns.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.N }) });
+            // a declaration that cannot be built from is listed but not startable; the reason is what the modder needs
+            Errors = Decl.Of(x.Id) is { } dd ? Decl.Errors(dd) : null,
+            Play = x.Sqns.Select(q => q.Type).Where(Airframe.Flyable).Distinct(), Cv = x.Cv.Lat != 0,
+            // the air force the start dialog lists and edits; the airfields it offers are the map's, no map load needed
+            Air = x.Air.Select(q => new { Side = q.S.ToString(), q.Type, q.Name, q.Base, q.N, q.Roles, q.Carrier }),
+            Fields = (Decl.Of(x.Id) is { } da ? da.RedAir.Concat(da.BlueAir).Concat(da.NeutralAir).Concat(x.Air.Select(q => q.Base)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n)
+                                             : Theater.Airfields(x.Map).OrderBy(n => n)).ToArray() });
         if (W == null) return new   // no campaign: catalogue for the menu only, no war data
         {
             Map = new { Lon0 = 0.0, FE = 0.0, FN = 0.0 }, MapName = "", Scen = "", Setup = "",
             Setups = setups,
-            Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Distinct().Select(t => new { Type = t, Fly = Airframe.Flyable(t) }),
+            Types = Scenario.All.SelectMany(x => x.Sqns.Select(q => q.Type)).Concat(Scenario.All.SelectMany(x => x.Air.Select(q => q.Type))).Distinct().Select(t => new { Type = t, Fly = Airframe.Flyable(t), Decks = Scenario.Decks(t) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = Array.Empty<object>(), Edges = Array.Empty<object>(), Axes = Array.Empty<object>(), Bases = Array.Empty<object>(),
             Terrain = new { X0 = 0.0, Z0 = 0.0, X1 = 0.0, Z1 = 0.0 },
@@ -41,7 +47,7 @@ static class CampaignView
             MapName = W.Th.Map.Name, W.Scen, Setup = W.S.Name,
             Setups = setups,
             Types = Airframe.Perfs.Where(kv => W.Th.Payloads.GetValueOrDefault(kv.Key)?.Count > 0 || kv.Value.Roles is "AWACS" or "Tanker" or "Transport" || Airframe.Cabin(kv.Key))   // selectable: has loadouts in DCS (or no weapons)
-                .Select(kv => new { Type = kv.Key, Fly = Airframe.Flyable(kv.Key) }),
+                .Select(kv => new { Type = kv.Key, Fly = Airframe.Flyable(kv.Key), Decks = Scenario.Decks(kv.Key) }),
             Supercarrier = Theater.Supercarrier,
             Nodes = W.Nodes.Select(n => new { n.Id, n.Name, n.X, n.Z, n.Size, n.Key }),
             Edges = W.Edges.Select(e => new { e.A, e.B, e.Pass, e.Bridge, e.Rail, e.Snow }),
@@ -80,13 +86,14 @@ static class CampaignView
 
     internal static object View(World? W, string? you, double rate, double acc, int lan)
     {
-        if (W == null) return new { Nowar = true, You = you ?? "", Save = Web.NewestSave() };   // "Save": the newest save on disk that "Continue" picks up
+        if (W == null) return new { Nowar = true, You = you ?? "", Save = Web.NewestSave() };   // "Save": the newest save on disk that "Continue" picks up (file name, name without extension)
         var w = W; var me = w.Player; var know = w.Intel(me);
         bool Mine(Side s) => s == me || !w.Fog;
         Sight? K(string k) => know.GetValueOrDefault(k);
         return new
         {
-            w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.Name, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
+            w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.Name, w.Save, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
+            w.DeadlineDays, Goals = w.Goals.Select(g => new { g.Kind, g.Target, Side = g.For.ToString(), g.Hours, Done = GroundWar.Met(w, g) }),
             Online = Web.Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && lan > 0 ? new { Port = lan, Code = Web.Code, Ips = Web.Ips } : null, Cmd = w.CmdOf(me),
             Owners = w.Nodes.Select(n => (int)n.Owner),
             Fronts = w.Axes.Select(a => FrontGeo.Front(w, a) is var (r, b) ? new[] { r, b } : null),

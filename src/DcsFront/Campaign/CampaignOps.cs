@@ -37,7 +37,7 @@ static class CampaignOps
         var to = t.Owner == r.S ? w.Objs.Where(o => o.Node == t.Id && o.Side == r.S && o.Kind is OK.Port or OK.Depot).OrderBy(o => o.Kind == OK.Port ? 0 : 1).FirstOrDefault() : null;
         if (to?.Kind == OK.Port && to.Health > 0 && Scenario.SeaGate(w, to) is var (x, z, _))
         {
-            w.Convoys.Add(new Convoy { Id = w.NewId(), Side = r.S, From = -1, To = to.Id, Trucks = 4, Trucks0 = 4, X = x, Z = z, Ship = true, Reinf = i });
+            w.Convoys.Add(new Convoy { Id = w.NewId(), Side = r.S, From = -1, To = to.Id, Trucks = 4 * r.N, Trucks0 = 4 * r.N, X = x, Z = z, Ship = true, Reinf = i });
             w.Log(r.S, "front", $"Troopship with {r.Name} en route to {to.Name}.", x, z);
             return;
         }
@@ -47,7 +47,7 @@ static class CampaignOps
                 .Select(g => (g, p: FrontGeo.Path(w, g.Id, t.Id, r.S, true, rail: true))).Where(x => x.p != null).OrderBy(x => FrontGeo.PathLen(w, x.g.Id, x.p!)).FirstOrDefault();
             if (best.p != null)
             {
-                w.Convoys.Add(new Convoy { Id = w.NewId(), Side = r.S, From = -1, Origin = best.g.Id, To = to.Id, Path = best.p, Trucks = 20, Trucks0 = 20, X = best.g.X, Z = best.g.Z, Rail = true, Reinf = i });
+                w.Convoys.Add(new Convoy { Id = w.NewId(), Side = r.S, From = -1, Origin = best.g.Id, To = to.Id, Path = best.p, Trucks = 20 * r.N, Trucks0 = 20 * r.N, X = best.g.X, Z = best.g.Z, Rail = true, Reinf = i });
                 w.Log(r.S, "front", $"Troop train with {r.Name} rolling from {best.g.Name} to {t.Name}.", best.g.X, best.g.Z);
                 return;
             }
@@ -59,9 +59,12 @@ static class CampaignOps
     {
         var r = w.S.Reinf[i];
         var n = at.Owner == r.S ? at : w.Nodes.Where(n => n.Owner == r.S).MinBy(n => Geo.Dist(n.X, n.Z, at.X, at.Z))!;
-        var u = Scenario.NewUnit(w, r.S, r.K, -1, "reserve", n, r.Tpl, r.Name);
-        u.Str = Math.Clamp(str, 0.1, 1);
-        w.Log(r.S, "front", $"Reinforcements: {u.Name} arrives at {n.Name}{(str < 0.99 ? $" ({u.Str:P0} combat-ready – losses in transit)" : "")}.", n.X, n.Z);
+        for (int j = 0; j < r.N; j++)
+        {
+            var u = Scenario.NewUnit(w, r.S, r.K, -1, "reserve", n, r.Tpl, r.N == 1 ? r.Name : $"{r.Name} {j + 1}");
+            u.Str = Math.Clamp(str, 0.1, 1);
+            w.Log(r.S, "front", $"Reinforcements: {u.Name} arrives at {n.Name}{(str < 0.99 ? $" ({u.Str:P0} combat-ready – losses in transit)" : "")}.", n.X, n.Z);
+        }
     }
 
     // ---------- Operations: main effort per side ----------

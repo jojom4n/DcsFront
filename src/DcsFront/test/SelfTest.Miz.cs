@@ -19,8 +19,12 @@ static class MizTest
         File.WriteAllText(Path.Combine(dir, "alt.miz"), "alt");
         var gone = m.Objs.Last(o => o.Kind == OK.Bridge);
         gone.Health = 0;
-        var r1 = pf.Route[1]; var fz = m.Objs.First(o => o.Name == "Plant Zestafoni"); var tf = m.Objs.First(o => o.Name == "Army Depot Tbilisi");
-        m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = -1, To = m.Objs.First(o => o.Name == "Port Poti").Id, Tons = 600, Trucks = 8, X = r1.X, Z = r1.Z, Ship = true, InDcs = true });
+        // a plant that ships by rail, its army depot and one of the side's harbours - as this campaign file places them
+        var tf = m.Objs.First(o => o.Side == Side.Blue && o.Name.StartsWith("Army") && m.Objs.Any(f => f.Side == Side.Blue && f.Kind == OK.Factory
+            && FrontGeo.Path(m, f.Node, o.Node, Side.Blue, true, rail: true) is { Count: > 0 }));
+        var fz = m.Objs.First(o => o.Side == Side.Blue && o.Kind == OK.Factory && FrontGeo.Path(m, o.Node, tf.Node, Side.Blue, true, rail: true) is { Count: > 0 });
+        var r1 = pf.Route[1];
+        m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = -1, To = m.Objs.First(o => o.Kind == OK.Port && o.Side == Side.Blue).Id, Tons = 600, Trucks = 8, X = r1.X, Z = r1.Z, Ship = true, InDcs = true });
         m.Convoys.Add(new Convoy { Id = m.NewId(), Side = Side.Blue, From = fz.Id, To = tf.Id, Path = FrontGeo.Path(m, fz.Node, tf.Node, Side.Blue, true, rail: true)!, Tons = 300, Trucks = 12, X = r1.X, Z = r1.Z, Rail = true, InDcs = true });
         m.Wrecks.Add(new Wreck { Type = "T-72B", X = r1.X, Z = r1.Z, T = m.Time, Side = Side.Red });
         Intel.Report(m);
@@ -59,8 +63,10 @@ static class MizTest
             "schedule: freighter as a ship group, freight train for the rail script");
         var mates = m.Flights.Where(o => o.Pkg == pf.Pkg && o != pf && !o.Done).ToList();
         double late = spawn.Where(e => Key(e).StartsWith('F')).Select(e => Lua.Num(Lua.Get(Lua.Get(Lua.Get(e, "g"), "route"), "points") is var p ? Lua.Get(p, "1") : null, "ETA")).DefaultIfEmpty().Max();
-        check(mates.All(o => spawn.Any(e => Key(e) == $"F{o.Id}")) && late > (pf.Land - m.MissionStart).TotalSeconds && !gl.Any(g => Lua.Get(g, "name") is string n && Regex.IsMatch(n, @"^[FUOC]\d+ ") && n != $"F{pf.Id} {pf.Callsign}") && spawn.Any(e => Key(e).StartsWith('U')),
-            $"schedule: {spawn.Count(e => Key(e).StartsWith('F'))} flights (the last one appears after {late / 3600:0.0} h, past one's own landing, package complete), {spawn.Count(e => Key(e).StartsWith('U'))} units, {spawn.Count(e => Key(e).StartsWith('O'))} sites, {spawn.Count(e => Key(e).StartsWith('C'))} transports - only in the bubble");
+        // the next rotation of a track opens when the one before it lands, so the schedule keeps feeding while the player is airborne
+        check(mates.All(o => spawn.Any(e => Key(e) == $"F{o.Id}")) && late > (pf.Takeoff - m.MissionStart).TotalSeconds
+              && !gl.Any(g => Lua.Get(g, "name") is string n && Regex.IsMatch(n, @"^[FUOC]\d+ ") && n != $"F{pf.Id} {pf.Callsign}") && spawn.Any(e => Key(e).StartsWith('U')),
+              $"schedule: {spawn.Count(e => Key(e).StartsWith('F'))} flights (the last one appears after {late / 3600:0.0} h, past one's own takeoff, package complete), {spawn.Count(e => Key(e).StartsWith('U'))} units, {spawn.Count(e => Key(e).StartsWith('O'))} sites, {spawn.Count(e => Key(e).StartsWith('C'))} transports - only in the bubble");
         var sams = spawn.Where(e => Key(e).StartsWith('O') && m.Objs.First(o => $"O{o.Id}" == Key(e)).Kind == OK.Sam).ToList();
         check(sams.Count > 0 && sams.All(e => Lua.Num(e, "iads") > 0) && sams.Any(e => Lua.Arr<object>(Lua.Get(e, "net")).Any()),
             $"IADS: {sams.Count} SAM sites with range, network e.g. {string.Join(",", sams.Select(e => Lua.Arr<object>(Lua.Get(e, "net"))).FirstOrDefault(l => l.Any()) ?? [])}");
@@ -77,7 +83,7 @@ static class MizTest
         var me = Lua.Get(Lua.Get(gl.First(g => Lua.Get(g, "name") as string == $"F{pf.Id} {pf.Callsign}"), "units"), "1");
         var pay = Lua.Get(me, "payload");
         check(Lua.Num(pay, "chaff") == 33 && Lua.Num(pay, "flare") == 27 && Lua.Num(pay, "gun") == 50 && Lua.Tabs(Lua.Get(pay, "pylons")).Any(y => Lua.Str(y, "CLSID") == one.Value[^1])
-              && (pf.Type is "Su-25T" || Lua.Num(Lua.Get(Lua.Get(Lua.Get(me, "Radio"), "1"), "channels"), "7") == 255.5),
+              && (MissionComms.Radios(m, pf) == null || Lua.Num(Lua.Get(Lua.Get(Lua.Get(me, "Radio"), "1"), "channels"), "7") == 255.5),   // only the cockpits with written radio presets carry the channel
             $"planning in the mission: station {one.Key} = {Theater.Wpn(one.Value[^1]).Name}, chaff/flares/gun, own radio channel 7");
         // Hardstand: kerosene = campaign stock + what the departing element takes along; weapons only limited by the hook's weapon list, otherwise unlimited
         var pg = gl.First(g => Lua.Get(g, "name") as string == $"F{pf.Id} {pf.Callsign}");
@@ -85,7 +91,9 @@ static class MizTest
         var hw = Lua.Get(Lua.Get(Lua.Parse(File.ReadAllText(Path.Combine(x, "warehouses")))["warehouses"], "airports"), hid.ToString());
         var ho = m.Base(hid)!;
         double want = Math.Round(ho.Fuel + Lua.Tabs(Lua.Get(pg, "units")).Sum(u => Lua.Num(Lua.Get(u, "payload"), "fuel")) / 1000, 1);
-        var fake = m.Th.Payloads.Values.SelectMany(l => l).SelectMany(p => p.Pylons).Select(p => p.Clsid).Distinct().Select((c, i) => (c, i)).ToDictionary(t => t.c, t => ($"4,4,7,{t.i}", 1));
+        // every store the mission can put on a hardstand: the payload tables plus what the station rack of this type holds
+        var fake = m.Th.Payloads.Values.SelectMany(l => l).SelectMany(p => p.Pylons).Select(p => p.Clsid)
+            .Concat(m.Th.Stations(pf.Type).SelectMany(s => s.Value)).Distinct().Select((c, i) => (c, i)).ToDictionary(t => t.c, t => ($"4,4,7,{t.i}", 1));
         var pyl = MissionAir.Pylons(m, pf).GroupBy(p => p.Clsid).ToDictionary(g => g.Key, g => g.Count() * pf.Alive);
         var dem = new Dictionary<int, (Dictionary<string, int> Pyl, double Fuel)> { [hid] = (pyl, 12000) };
         Dictionary<string, object?> Ap(Dictionary<string, (string Ws, int N)>? map) => (Dictionary<string, object?>)((Dictionary<int, object?>)MissionEnv.Warehouses(m, dem, map)["airports"]!)[hid]!;

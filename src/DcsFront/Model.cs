@@ -23,6 +23,7 @@ public class Obj
     public double Ring;                 // SAM: nominal DTC warning ring – display and card only; shooting and planning use Range
     public bool IsIR;                     // SAM: IR seeker: no radar horizon, so terrain masking does not shorten it
     public DateTime QuietUntil;
+    public DateTime LastDeliv;          // when a convoy last handed cargo to this place (blockade goal)
     public bool InDcs, Decoy, Exposed;          // decoy (air defense deception); recognised as a decoy by the enemy
     public Dictionary<string, int>? Arms;       // weapon stock per class (airfields, Loadout.ArmClasses), null = not built yet (target value)
     public double[]? Parts;                     // condition per part (Scenario.Parts: runway, shelter, fuel farm …), null = all like Health
@@ -153,14 +154,22 @@ public class Cmd { public int Phase = 1, Set, Focus = -1; public string Why = ""
 /// Weather at the theatre. Front: east coordinate (DCS z) of a weather front moving east at FrontKmh. Snow: snow on the passes.
 public class Weather { public double Cloud = 0.3, Base = 1800, WindDir = 270, Wind = 4, Temp = 14, Qnh = 760, Vis = 40000, FrontZ, FrontKmh, FrontStr, FrontKm; public bool Rain, Snow; public DateTime SnowUntil; }
 
+/// One campaign objective: what the declaration asks a side to do, and what ends the war when it is done.
+///   capture/hold a place (hold also needs the deadline to pass), airbase held and usable, blockade a port
+///   for Hours, airsup = own aircraft 1.5x the enemy's for Hours, decapitate every enemy HQ at Esc 2.
+public class Goal { public string Kind = "", Target = ""; public Side For; public int Hours = 72; }
+
 public class World
 {
-    public int Version = 9, NextId = 1, Seed = 1;                // 2: fuel/ammo separated, feed-in instead of free supply; 3: decoys; 4: SAM sites from pre-war intel; 5: helicopters; 6: transports; 7: English UI; 8: naval war; 9: war phases, rocket launchers
+    public int Version = 10, NextId = 1, Seed = 1;               // 2: fuel/ammo separated, feed-in instead of free supply; 3: decoys; 4: SAM sites from pre-war intel; 5: helicopters; 6: transports; 7: English UI; 8: naval war; 9: war phases, rocket launchers; 10: campaign goals, named saves
     public DateTime Time = new(2026, 10, 12, 10, 0, 0), Start = new(2026, 10, 12, 10, 0, 0);   // war starts at 10 a.m.
     public double Speed = 0;
     public Side Player = Side.Blue;
     public string Name = "Caucasus";
     public string Map = "Caucasus", Scen = "caucasus";                  // map (DCS theatre) and start situation
+    public string Save = "";                      // file name in saves\ without extension; "" until the campaign is named
+    public List<Goal> Goals = [];                 // what the campaign is about; empty = only the old end-of-war rules
+    public int DeadlineDays = 21;                 // a "hold" goal is only met after this many days of war
     public string Over = "";                    // end of war (text), "" = war running
     public int Esc;                             // escalation (ROE): 0 military only, 1 + factories/ports, 2 + government/general staff
     public int JoinRed = -1, JoinBlue = -1;     // hour at which an ally joins (-1 = not yet)

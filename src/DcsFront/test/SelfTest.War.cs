@@ -32,6 +32,20 @@ static class WarTest
             $"ally from hour {w.JoinBlue}, Turkey moves in; launchers: {launch?.Text ?? "no launch"}");
         check(w.Pkgs.Any(p => p.Side == Side.Blue && p.TargetKind == "obj" && w.Objs.Any(o => o.Id == p.Target && o.Kind == OK.Tel)),
             $"Scud hunt: {w.Pkgs.Count(p => p.Side == Side.Blue && p.TargetKind == "obj" && w.Objs.Any(o => o.Id == p.Target && o.Kind == OK.Tel))} packages against launchers");
+        var g1 = OrbatBuild.Create(th, 1, "caucasus-counter");            // objectives: who the declaration asks, ends the war
+        var town = g1.Nodes.First(n => n.Owner == Side.Blue).Name;
+        g1.Goals = [new Goal { Kind = "capture", Target = town, For = Side.Red }];
+        GroundWar.Victory(g1);
+        string open = g1.Over;
+        g1.Goals = [new Goal { Kind = "capture", Target = town, For = Side.Blue }];
+        GroundWar.Victory(g1);
+        var g2 = OrbatBuild.Create(th, 1, "caucasus-counter");
+        var lost = g2.Nodes.First(n => n.Owner is Side.Red).Name;
+        g2.Time = g2.Start.AddDays(g2.DeadlineDays + 1);
+        g2.Goals = [new Goal { Kind = "hold", Target = lost, For = Side.Blue }];
+        GroundWar.Victory(g2);
+        check(!open.Contains("objective") && g1.Over.Contains("achieves the campaign objective") && g2.Over.Contains("can no longer defend"),
+            $"objectives: capture {town} stays open for Red and ends the war for Blue; holding {lost} past day {g2.DeadlineDays} fails ({g1.Over} · {g2.Over})");
     }
 
     /// Air transport: short on a front ramp -> the transporter flies over from its home ramp, lands there, the cargo arrives; a playable C-130J lands at the target ramp in the mission.

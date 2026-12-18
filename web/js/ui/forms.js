@@ -1,7 +1,7 @@
 import { towns, units } from './../map/layers.js';
 import { newc } from './../main.js';
 import { label, map } from './../map/map.js';
-import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, dlg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
+import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, deckable, dlg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
 import { render, takeable } from './windows.js';
 export let saves = [];                   // the save list of the menu
 
@@ -86,6 +86,8 @@ export const INFO = {
 // ---------- Main menu, new campaign ----------
 
 export function getSaves() { api('saves').then(l => { saves = l; setSaveSel(Math.max(0, l.findIndex(s => !s.Current))); render(); }).catch(() => { }); }
+/// A campaign name out of a save file name (the menu shows names, not file names).
+export const sname = f => String(f || '').replace(/\.json$/, '');
 
 /// force curve: own share of ground strength, aircraft and SAM sites per day (50 % = even)
 export function ratioSvg(H) {
@@ -98,7 +100,7 @@ export function ratioSvg(H) {
     + ser.map(([k, , c]) => `<path d="${H.map((p, i) => (i ? 'L' : 'M') + x(i) + ',' + y(share(p, k))).join('')}" stroke="${c}" fill="none" stroke-width="1.6"/>`).join('') + '</svg>'
     + ser.map(([k, t, c]) => `<span style="color:${c}">■</span> ${t} ${pct(share(H[H.length - 1], k))}`).join(' &nbsp;') + ` <span class="dim">· own share, ${H.length} days</span>`;
 }
-export const CVS = [['CVN_75', 'Supercarrier (CVN-75 Truman)'], ['Stennis', 'Stennis (no module)'], ['', 'no carrier']];
+export const CVS = [['CVN_75', 'Supercarrier (CVN-75 Truman)'], ['Stennis', 'Stennis (no module)'], ['Tarawa', 'Tarawa (LHA, the Harriers)'], ['', 'no carrier']];
 export const PCT = [50, 75, 100, 125, 150].map(v => [v, v + ' %']);
 export const DIFF = [['Air', 'Air', PCT], ['Ground', 'Ground', PCT], ['Sam', 'Air defense', PCT], ['Skill', 'Pilots', [[-1, 'Rookie'], [0, 'Normal'], [1, 'Veteran'], [2, 'Ace']]], ['Supply', 'Supply', PCT]];
 
@@ -111,40 +113,45 @@ export function screen() {
     const sv = saves[saveSel], hasArch = saves.some(x => !x.Current), canLoad = hasArch && !(sv && sv.Current), keys = S.Nodes.filter(n => n.Key === n.Id);
     const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
     return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
-      <button class="mi primary" data-act="cont" ${hasWar || W.Save ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideName(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : W.Save ? `Saved war: ${esc(W.Save)} · ${esc(String((saves.find(x => x.File === W.Save) || {}).T || '').slice(0, 16).replace('T', ' '))}` : 'no campaign running'}</span></button>
+      <button class="mi primary" data-act="cont" ${hasWar || W.Save ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideName(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : W.Save ? `Saved war: ${esc(sname(W.Save))} · ${esc(String((saves.find(x => x.File === W.Save) || {}).T || '').slice(0, 16).replace('T', ' '))}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
       <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DcsFront\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Campaign</div></div>
-      <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.File)}</b><span>${x.Current ? 'current war' : 'archive'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this save">✕</button></span></div>`).join('')}</div></div>
+      <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.length ? saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.Name)}</b><span>${esc(x.Setup)} · day ${x.Day}</span><span>${x.Current ? 'current war' : 'saved war'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this campaign">✕</button></span></div>`).join('') : '<div class="dim" style="padding:6px 0">No saved campaigns yet.</div>'}</div></div>
       ${hasWar ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideName(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
         <span>Front</span><span>${mineK} of ${keys.length} key towns held</span>${W.Over ? `<span>Result</span><span class="warn">${esc(W.Over)}</span>` : ''}
+        <span>Campaign</span><span><b>${esc(sname(W.Save))}</b> <button data-act="rename">Name</button></span>
         <span>Force ratio</span><span>${ratioSvg(W.History)}</span>
         <span>Own forces</span><span>${W.Units.filter(own).length} ground units · ${sq.reduce((a, q) => a + q.Ac, 0)} aircraft ready</span><span>Losses</span><span>${sq.reduce((a, q) => a + q.Lost, 0)} aircraft</span>
         <span>Latest reports</span><span>${W.Events.slice(-3).reverse().map(e => `<span class="mono dim">${hm(e.T)}</span> ${esc(e.Text)}`).join('<br>')}</span></div></div>`
-        : hasArch ? '<div class="card"><div class="card-h">Archived war</div><div class="sdet"><span>Load</span><span>Pick a campaign in the list and load it.</span></div></div>'
+        : hasArch ? '<div class="card"><div class="card-h">Saved campaign</div><div class="sdet"><span>Load</span><span>Pick a campaign in the list and load it.</span></div></div>'
         : '<div class="card"><div class="card-h">No campaign</div><div class="sdet"><span>Status</span><span>No campaign is running.</span><span>Next</span><span>Start a new campaign or load a saved one.</span></div></div>'}
       </div></div>`);
   }
   const n = newc, steps = ['Theatre', 'Options', 'Air forces', 'Begin'], set = S.Setups.find(x => x.Id === n.set) || S.Setups[0];
   let b = '';
-  if (n.step === 0) b = S.Setups.map(x => `<button class="theater ${x.Id === set.Id ? 'sel' : ''}" data-act="nset" data-v="${x.Id}" ${x.Installed ? '' : 'disabled'}><div class="ph">${esc(x.MapName)}</div><div><b>${esc(x.Name)}</b><br><span class="dim">${x.Installed ? esc(x.Text) : `Map ${esc(x.MapName)} is not installed in DCS.`}</span></div></button>`).join('')
+  if (n.step === 0) b = S.Setups.map(x => { const bad = (x.Errors || []).length; return `<button class="theater ${x.Id === set.Id ? 'sel' : ''}" data-act="nset" data-v="${x.Id}" ${x.Installed && !bad ? '' : 'disabled'}><div class="ph">${esc(x.MapName)}</div><div><b>${esc(x.Name)}</b><br><span class="dim">${!x.Installed ? `Map ${esc(x.MapName)} is not installed in DCS.` : bad ? esc(x.Errors.join(' · ')) : esc(x.Text)}</span></div></button>`; }).join('')
     + `<div class="sides">${[['Blue', set.BlueText, `Pilot and commander. Playable: ${set.Play.map(t => TYP[t] || t).join(', ')}.`], ['Red', set.RedText, 'Commander only: plan packages, set the phase, follow the war.']].map(([s, t, x]) => `<button class="side ${s} ${n.side === s ? 'sel' : ''}" data-act="nside" data-v="${s}"><b>${esc(t)}</b><span>${esc(x)}</span></button>`).join('')}</div>`;
   if (n.step === 1) b = `<div class="opt" data-act="nfog"><input type="checkbox" ${n.fog ? 'checked' : ''} style="margin-top:3px"><b>Fog of war</b><span>The enemy is shown only where radar, AWACS, recon and ground troops can see him. Detected SAM sites relocate, some are decoys.</span></div>`
-    + (set.Cv ? `<div class="opt" style="cursor:default"><i></i><b>Aircraft carrier</b><span><div class="row">${CVS.map(([v, t]) => `<button class="${n.cv === v ? 'on' : ''}" data-act="ncv" data-v="${v}" ${v === 'CVN_75' && !S.Supercarrier ? 'disabled' : ''}>${t}</button>`).join('')}</div>F/A-18C and F-14B take off from and land on the carrier, otherwise on land. Supercarrier requires the DCS module${S.Supercarrier ? '' : ' (not installed)'}.</span></div>` : '')
+    + (set.Cv ? `<div class="opt" style="cursor:default"><i></i><b>Aircraft carrier</b><span><div class="row">${CVS.map(([v, t]) => `<button class="${n.cv === v ? 'on' : ''}" data-act="ncv" data-v="${v}" ${v === 'CVN_75' && !S.Supercarrier ? 'disabled' : ''}>${t}</button>`).join('')}</div>Each deck takes the aircraft its flight deck can handle: F/A-18C and F-14B on the catapult ship, the AV-8B and the helicopters on the Tarawa (LHA) – the squadrons of the other kind stay on land. Two squadrons at most per deck. Supercarrier requires the DCS module${S.Supercarrier ? '' : ' (not installed)'}.</span></div>` : '')
     + `<div class="opt" style="cursor:default"><i></i><b>Difficulty</b><span><div class="row diff">${DIFF.map(([k, t, o]) => `<label>${t}<select data-chg="ndiff" data-k="${k}">${o.map(([v, l]) => `<option value="${v}" ${n[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>Enemy strength and skill, like the BMS campaign options. Ground above 100 %: your own units start weaker.</span></div>`
     + `<div class="opt" style="cursor:default"><i></i><b>Start time</b><span><div class="row"><input type="time" data-chg="nstart" value="${esc(n.start)}" style="width:120px"></div>Local time when the war begins (day 1). Darkness 19:00–07:00.</span></div>`
     + `<div class="opt" style="cursor:default"><i></i><b>Seed</b><span><div class="row"><input type="number" data-chg="nseed" value="${esc(n.seed)}" placeholder="random" style="width:120px"><button data-act="nroll">Roll</button></div>Same seed = same course of the war, given the same decisions.</span></div>`;
   if (n.step === 2) {   // air forces: pick a pattern per squadron (own DCS modules)
-    const sq = n.sq ??= set.Sqns.map((q, i) => ({ ...q, I: i }));
+    const sq = n.sq ??= set.Air.map(q => ({ ...q }));
     const opts = t => (S.Types.some(x => x.Type === t) ? '' : `<option value="${esc(t)}" selected>${esc(typ(t))}</option>`)
       + [['Player aircraft', true], ['AI only', false]].map(([g, f]) => `<optgroup label="${g}">${S.Types.filter(x => x.Fly === f).map(x => `<option value="${esc(x.Type)}" ${x.Type === t ? 'selected' : ''}>${esc(typ(x.Type))}</option>`).join('')}</optgroup>`).join('');
+    const fields = set.Fields || [];
     b = ['Blue', 'Red'].map(s => `<div class="sqh"><b class="${s}">${esc(s === 'Blue' ? set.BlueText : set.RedText)}</b><span class="grow"></span><button data-act="nsqa" data-v="${s}">+ Squadron</button></div>`
-      + sq.map((q, i) => q.Side !== s ? '' : `<div class="sqr"><select data-chg="nsqt" data-i="${i}">${opts(q.Type)}</select><input data-chg="nsqn" data-i="${i}" value="${esc(q.Name)}"><span class="cnt"><button data-act="nsqc" data-i="${i}" data-v="-1">−</button><span class="mono">${q.N}</span><button data-act="nsqc" data-i="${i}" data-v="1">+</button></span><button data-act="nsqx" data-i="${i}" title="Remove squadron">✕</button></div>`).join('')).join('')
-      + `<p class="note">Choose the aircraft each side flies – swap in the modules you own. A new type flies its usual roles; new squadrons are based automatically.</p>`;
+      + sq.map((q, i) => q.Side !== s ? '' : `<div class="sqr"><select data-chg="nsqt" data-i="${i}">${opts(q.Type)}</select><input data-chg="nsqn" data-i="${i}" value="${esc(q.Name)}">`
+        + `<select data-chg="nsqb" data-i="${i}" ${q.Carrier ? 'disabled' : ''}><option value="">${q.Base ? '' : 'place automatically'}</option>${fields.map(f => `<option value="${esc(f)}" ${f === q.Base ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>`
+        + (set.Cv && q.Side === 'Blue' && deckable(q.Type, n.cv) ? `<button class="${q.Carrier ? 'on' : ''}" data-act="nsqd" data-i="${i}" title="Embark on the carrier">deck</button>` : '')   // the ship carries the carrier side's squadrons
+        + `<span class="cnt"><button data-act="nsqc" data-i="${i}" data-v="-1">−</button><span class="mono">${q.N}</span><button data-act="nsqc" data-i="${i}" data-v="1">+</button></span><button data-act="nsqx" data-i="${i}" title="Remove squadron">✕</button></div>`).join('')).join('')
+      + `<p class="note">Choose the aircraft each side flies – swap in the modules you own, move a squadron to another airfield of the map or put it on the carrier deck. A new type flies its usual roles; an airfield of the other side brings the squadron to the nearest own field.</p>`;
   }
-  if (n.step === 3) b = `<div class="sdet" style="padding:0"><span>Theatre</span><span>${esc(set.Name)}</span><span>Side</span><span class="${n.side}">${n.side === 'Blue' ? esc(set.BlueText) : esc(set.RedText) + ' (commander only)'}</span><span>Fog of war</span><span>${n.fog ? 'on' : 'off'}</span>${set.Cv ? `<span>Aircraft carrier</span><span>${CVS.find(c => c[0] === n.cv)[1]}</span>` : ''}<span>Difficulty</span><span>${DIFF.map(([k, t, o]) => `${t} ${o.find(x => x[0] === n[k])[1]}`).join(' · ')}</span><span>Air forces</span><span>${['Blue', 'Red'].map(s => `${s} ${(n.sq || set.Sqns).filter(q => q.Side === s).length} squadrons`).join(' · ')}</span><span>Seed</span><span class="mono">${esc(n.seed) || 'random'}</span></div>`
-    + (hasWar ? `<p class="note warn" style="margin-top:14px">The current war (day ${d}) is archived (saves\\dcsfront-DATE.json) and can be restored via "Load save".</p>` : '<p class="note warn" style="margin-top:14px">No campaign is running – this starts a fresh one.</p>');
+  if (n.step === 3) b = `<div class="sdet" style="padding:0"><span>Theatre</span><span>${esc(set.Name)}</span><span>Side</span><span class="${n.side}">${n.side === 'Blue' ? esc(set.BlueText) : esc(set.RedText) + ' (commander only)'}</span><span>Fog of war</span><span>${n.fog ? 'on' : 'off'}</span>${set.Cv ? `<span>Aircraft carrier</span><span>${CVS.find(c => c[0] === n.cv)[1]}</span>` : ''}<span>Difficulty</span><span>${DIFF.map(([k, t, o]) => `${t} ${o.find(x => x[0] === n[k])[1]}`).join(' · ')}</span><span>Air forces</span><span>${['Blue', 'Red'].map(s => `${s} ${(n.sq || set.Air).filter(q => q.Side === s).length} squadrons`).join(' · ')}</span><span>Seed</span><span class="mono">${esc(n.seed) || 'random'}</span></div>`
+    + (hasWar ? `<p class="note warn" style="margin-top:14px">The current war (day ${d}) keeps its own save file and can be loaded again from the menu.</p>` : '<p class="note warn" style="margin-top:14px">No campaign is running – this starts a fresh one.</p>');
   put(el, `<div class="scr newc"><div class="card nc"><div class="card-h">New campaign<span class="steps">${steps.map((s, i) => `<span class="${i === n.step ? 'on' : ''}">${i + 1} ${s}</span>`).join('')}</span></div><div class="nc-b">${b}</div>
     <div class="nc-f"><button data-act="ncancel">Cancel</button><span class="grow"></span>${n.step ? '<button data-act="nback">Back</button>' : ''}${n.step < 3 ? '<button class="on" data-act="nnext">Next</button>' : '<button class="go" data-act="ngo">Start the war</button>'}</div></div></div>`);
 }

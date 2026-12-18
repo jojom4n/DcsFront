@@ -68,7 +68,8 @@ static class PlanTest
             risked += w.Pkgs.Count(p => p.Side == Side.Blue && Loadout.Attack.Contains(p.Task) && p.Risk > 0);
             // no two live packages of the same task inside the de-duplication band (tasks.txt: 37 Nm / 20 min)
             P? At(Pkg p) => w.Flights.Where(f => f.Pkg == p.Id).SelectMany(f => f.Route).FirstOrDefault(r => r.Kind is "target" or "orbit") is { } r ? new P(r.X, r.Z) : null;
-            foreach (var p in w.Pkgs.Where(p => p.Side == Side.Blue && Tasks.All.TryGetValue(p.Task, out var r) && r.SimilarNm > 0 && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
+            // station tracks are the deliberate rotations of one track (see Stations.Similar, which also skips them)
+            foreach (var p in w.Pkgs.Where(p => p.Side == Side.Blue && !p.TargetKind.StartsWith("station:") && Tasks.All.TryGetValue(p.Task, out var r) && r.SimilarNm > 0 && p.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
                 foreach (var q in w.Pkgs.Where(q => q.Id > p.Id && q.Side == p.Side && q.Task == p.Task && q.Flights.Any(id => w.Flights.FirstOrDefault(f => f.Id == id) is { Done: false })))
                     if (Math.Abs((p.Tot - q.Tot).TotalMinutes) <= Tasks.All[p.Task].SimilarMin && At(p) is { } pp && At(q) is { } qq && Geo.Dist(pp.X, pp.Z, qq.X, qq.Z) <= Tasks.All[p.Task].SimilarNm * 1852) { twice++; tw.Add($"{p.Task} {p.Name} {p.Tot:HH:mm} / {q.Name} {q.Tot:HH:mm} {Geo.Dist(pp.X, pp.Z, qq.X, qq.Z) / 1852:0} Nm"); }
         }

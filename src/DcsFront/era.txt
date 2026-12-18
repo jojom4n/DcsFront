@@ -1,0 +1,168 @@
+# FRAG era table: the service window of every asset the order of battle can field.
+# One row per asset, tab-separated: kind	name	from	to	source
+#   kind  = plane | heli | tech | sam | ship   (tech = ground vehicle, sam = SAM/EWR/rocket system)
+#   from  = first year in service with anyone, to = last year (9999 = still in service)
+#   name  spelled exactly as our catalogue spells it (Airframe.Perfs, Scenario.Templates, Scenario.Sams,
+#         Scenario.Specs, Scenario.Carriers). Names are matched exactly, so the reader needs no aliases.
+#   source starts with "enc:" when the years are copied from the DCS encyclopaedia entry named there
+#         ("Produced:" / "In service:" line), otherwise "src:" plus the reference consulted.
+plane	FA-18C_hornet	1983	9999	src: IISS MB, F-18A delivery 1983
+plane	F-14B	1988	2006	src: IISS MB, F-14A+ / B delivery 1988, USN retired 2006
+plane	F-15C	1979	9999	enc:F-15C (Produced 1979-1989; in service after)
+plane	A-10C_2	2010	9999	src: A-10C upgrade programme, IISS MB
+plane	Su-25T	1987	9999	src: Jane's, Su-25T service 1987
+plane	E-3A	1977	9999	src: Jane's, E-3A delivery 1977
+plane	KC135MPRS	1994	9999	src: KC-135R multi-point refuelling boom, Jane's
+plane	KC-135	1956	9999	src: Jane's, KC-135A delivery 1956
+plane	Su-27	1985	9999	src: Jane's, Su-27 (Flanker-B) service 1985
+plane	MiG-29S	1989	9999	enc:MiG-29S (Produced 1989-1995; in service after)
+plane	Su-30	1996	9999	src: Jane's, Su-30 service 1996
+plane	MiG-31	1981	9999	src: Jane's, MiG-31 service 1981
+plane	Su-24M	1977	9999	src: Jane's, Su-24M service 1977
+plane	Su-25	1981	9999	src: Jane's, Su-25 service 1981
+plane	Su-34	2014	9999	src: IISS MB, Su-34 operational 2014
+plane	Tu-22M3	1978	9999	src: Jane's, Tu-22M3 service 1978
+plane	A-50	1978	9999	enc:A-50
+plane	F-14A-135-GR	1976	2006	src: F-14A with TF30 (GR), IISS MB; IRNAF keeps flyable airframes
+plane	F-14A-135-GR-Early	1970	1990	src: F-14A pre-UpGrave, IISS MB
+plane	F-14A-95-GR	1987	2006	src: F-14A (GR) re-engined upgrade, Jane's
+plane	F-14BU	1987	2006	src: F-14A-ICE / "Bueller" interim upgrade, Jane's
+plane	F-4E	1965	2005	src: IISS MB, F-4E delivery 1965; Iran and Turkey flew to the 2000s
+plane	F-4E-45MC	1979	2012	src: Turkish Phantom 2020 upgrade, IISS MB
+plane	MiG-29A	1988	9999	enc:MiG-29A (Produced 1988-1991; in service after)
+plane	MiG-29G	1993	9999	src: ex-NVA MiG-29 into Luftwaffe 1993
+plane	MiG-29 Fulcrum	1988	9999	enc:MiG-29A (Polish/Romanian Fulcrum spelling)
+plane	F-5E-3	1975	9999	src: Jane's, F-5E delivery 1975
+plane	Mirage 2000-5	1984	9999	src: Jane's, Mirage 2000C service 1984
+plane	M-2000C	1984	9999	src: Jane's, Mirage 2000C service 1984
+plane	A-10A	1977	2026	src: OA-10A retirement window, IISS MB
+plane	A-10C	2005	9999	src: BMD/A-10C upgrade, IISS MB
+plane	J-11A	2004	9999	src: IISS MB, J-11 production 2004
+plane	Su-33	1993	9999	src: Jane's, Su-33 naval service 1993
+plane	F-16A	1978	9999	enc:F-16A (Produced 1978-1985; in service after)
+plane	F-86F Sabre	1954	1990	src: IISS MB, F-86F service 1954; reserve use to 1990
+plane	MiG-15bis	1949	1985	src: Jane's, MiG-15bis 1949
+plane	MiG-19P	1955	1990	src: Jane's, MiG-19P service 1955
+plane	MiG-21Bis	1972	2026	src: IISS MB, MiG-21bis still fielded (Syria, Croatia)
+plane	MiG-23MLD	1985	2026	src: IISS MB, Syria / Libya MiG-23MLD
+plane	MiG-25PD	1981	2026	src: IISS MB, Syrian MiG-25PD
+plane	MiG-27K	1976	2020	src: IISS MB, Sri Lanka MiG-27 retired 2020
+plane	F-15ESE	2021	9999	src: F-15E with EPAWSS, IISS MB 2021
+plane	F-16C_50	1991	9999	enc:F-16C bl50
+plane	Su-17M4	1983	2026	src: Jane's, Su-22/Su-17M4 service 1983; Syria flies them still
+plane	F-117A	1983	2008	src: IISS MB, F-117A operational 1983, retired 2008
+plane	Tornado IDS	1979	2025	src: Jane's, Tornado IDS delivery 1979; German/Italian phase-out
+plane	Tornado GR4	1997	2019	src: Jane's, GR4 upgrade 1997; RAF retired March 2019
+plane	AJS37	1971	2005	src: Jane's, AJ 37 Viggen service 1971, retired 2005
+plane	AV8BNA	1990	9999	src: IISS MB, AV-8B+ / Harrier GR7 night attack from 1990
+plane	JF-17	2007	9999	src: IISS MB, PAF JF-17 squadron 2007
+plane	Mirage-F1CE	1973	2014	src: Jane's, F1C service 1973; ECCE retired 2014
+plane	Mirage-F1EE	1978	2015	src: IISS MB, Mirage F1EE (Emirati, Qatari) service
+plane	Mirage-F1M-EE	1978	2015	src: reconnaissance variant of the above, IISS MB
+plane	L-39C	1974	9999	src: Jane's, L-39C service 1974
+plane	L-39ZA	1975	9999	src: Jane's, L-39ZA armed trainer
+plane	C-101EB	1979	9999	src: Jane's, CASA C-101 service 1979
+plane	C-101CC	1980	9999	src: Jane's, C-101CC (Spain, Pakistan, Chile)
+plane	MB-339A	1981	9999	src: Jane's, MB-339A service 1981
+plane	MB-339APAN	1997	9999	src: IISS MB, MB-339CD / RNAF MB-339
+plane	C-130J-30	1999	9999	src: Jane's, C-130J delivery 1999
+plane	C-130	1965	9999	src: Jane's, C-130B/E service 1965
+plane	C-17A	1993	9999	enc:C-17 (Produced 1995-2015; in service after)
+plane	IL-76MD	1979	9999	enc:IL-76MD
+plane	IL-78M	1984	9999	enc:IL-78M (IL-78 first flight 1983, service 1984)
+plane	An-26B	1973	9999	src: Jane's, An-26B service 1973
+heli	AH-64D_BLK_II	2003	9999	src: IISS MB, AH-64D Block II 2003
+heli	AH-1W	1986	2020	enc:AH-1W
+heli	Mi-24P	1981	9999	src: Jane's, Mi-24P service 1981
+heli	Mi-24V	1985	9999	enc:Mi-24V (Mi-24 family Produced 1976-1986; in service after)
+heli	Mi-8MT	1988	9999	enc:Mi-8MT
+heli	UH-1H	1965	9999	enc:UH-1H (Huey family Produced 1956-1987; in service after)
+heli	Ka-50	1995	9999	enc:Ka-50 (Produced 1982-2009; small series in service)
+heli	Ka-50_3	2005	9999	src: Ka-50-2 / export two-seat, Forecast International
+heli	Ka-52	2008	9999	src: IISS MB, Ka-52 service 2008
+heli	OH58D	1990	2020	enc:OH-58D (Kiowa Warrior conversion 1990; US retired 2016, others later)
+heli	CH-47Fbl1	2006	9999	src: Jane's, CH-47F delivery 2006
+heli	SA342M	1972	9999	src: Jane's, SA 342 Gazelle service 1972
+heli	SA342L	1973	9999	src: Jane's, Gazelle variant
+heli	SA342Mistral	1978	9999	src: Jane's, Mistral-armed Gazelle
+heli	SA342Minigun	1975	9999	src: Jane's, minigun-armed Gazelle
+tech	T-72B3	2013	9999	src: IISS MB, T-72B3 upgrade 2013
+tech	T-72B	1985	9999	enc:T-72B
+tech	T-55	1958	9999	enc:T-55
+tech	M-1 Abrams	1980	9999	src: Jane's, M1 delivery 1980 (M1A1 1985)
+tech	M-60	1960	9999	src: Jane's, M60 service 1960
+tech	Challenger2	1998	9999	src: IISS MB, Challenger 2 service 1998
+tech	Chieftain_mk3	1967	2026	src: Jane's, Chieftain 1967; Iran still operates them
+tech	Leclerc	1990	9999	enc:Leclerc (Produced 1990-2008; in service after)
+tech	Merkava_Mk4	2002	9999	src: IISS MB, Merkava IV delivery 2002
+tech	leopard-2A4	1979	9999	src: Jane's, Leopard 2A4 delivery 1979
+tech	BMP-1	1966	9999	enc:BMP-1 (Produced 1966-1983; in service after)
+tech	BMP-2	1980	9999	enc:BMP-2 (Produced 1980-2008; in service after)
+tech	BMP-3	1987	9999	enc:BMP-3
+tech	M-2 Bradley	1981	9999	src: Jane's, M2 Bradley delivery 1981
+tech	M-113	1960	9999	enc:M113
+tech	M1126 Stryker ICV	2002	9999	enc:M1126 Stryker ICV
+tech	M1128 Stryker MGS	2005	9999	enc:M1128 Stryker MGS (family from 2002)
+tech	BTR-80	1986	9999	enc:BTR-80 (Produced 1984-present; troop version 1986)
+tech	BRDM-2	1963	9999	enc:BRDM-2
+tech	TPZ	1979	9999	enc:TPZ
+tech	Hummer	1985	9999	src: Jane's, HMMWV delivery 1985
+tech	Ural-375	1961	9999	src: Jane's, Ural-375 truck 1961
+tech	Ural-375 PBU	1975	9999	src: Jane's, Ural-375 fuel tanker body
+tech	GAZ-66	1964	2026	enc:GAZ-66 (Produced 1964-1999; still in service)
+tech	KAMAZ Truck	1998	9999	src: Jane's, KamAZ-5350 military truck 1998
+tech	M 818	1983	9999	src: Jane's, M818 5-ton cargo HEMTT 1983
+tech	M978 HEMTT Tanker	1988	9999	src: Jane's, M978 fuel tanker HEMTT 1988
+tech	M-109	1963	9999	src: Jane's, M109 howitzer service 1963
+tech	SAU Gvozdika	1971	9999	src: Jane's, 2S1 Gvozdika service 1971
+tech	SAU Msta	1989	9999	src: Jane's, 2S19 Msta service 1989
+tech	T155_Firtina	2001	9999	src: IISS MB, T-155 Firtina delivery 2001
+tech	Grad-URAL	1963	9999	src: Jane's, BM-21 Grad on Ural-375 1963
+tech	MLRS	1983	9999	src: Jane's, M270 MLRS fielded 1983
+tech	ZSU-23-4 Shilka	1962	9999	src: Jane's, ZSU-23-4 service 1962
+tech	2S6 Tunguska	1986	9999	src: Jane's, 2S6 Tunguska service 1986
+tech	Strela-10M3	1976	9999	src: Jane's, Strela-10 service 1976
+tech	Osa 9A33 ln	1972	9999	src: Jane's, Osa 2K12 service 1972
+tech	Tor 9A331	1986	9999	src: Jane's, Tor 9K330 service 1986
+tech	Gepard	1976	2026	src: Jane's, Flakpanzer Gepard 1976; delivered to Ukraine 2023
+tech	Vulcan	1969	2026	src: Jane's, M163 VADS 1969; Turkey still operates
+tech	M48 Chaparral	1969	2000	src: Jane's, M48 Chaparral 1969, retired 2000
+tech	M1097 Avenger	1989	9999	src: Jane's, M1097 Avenger 1989
+tech	M6 Linebacker	1997	2020	src: Jane's, M6 Linebacker 1997, withdrawn 2020
+tech	SA-18 Igla manpad	1981	9999	src: Jane's, Igla 9K38 from 1981
+sam	SA-2	1959	2026	src: Jane's, S-75 Dvina 1959; modernised Syria still flies sites
+sam	SA-3	1961	9999	src: Jane's, S-125 Neva 1961
+sam	SA-5	1967	9999	src: Jane's, S-200 Angara 1967
+sam	SA-6	1967	2026	src: Jane's, 2K12 Kub 1967; still in service with several armies
+sam	SA-8	1975	9999	src: Jane's, 9K35 Osa 1975
+sam	SA-9	1981	9999	src: Jane's, 9K31 Strela-1 1981 (SA-13 family)
+sam	SA-10	1979	9999	src: Jane's, S-300PT 1979
+sam	SA-11	1979	9999	src: Jane's, 9K37 Buk 1979
+sam	SA-13	1976	9999	src: Jane's, 9K35M1 Strela-10M1 1976
+sam	SA-15	1986	9999	src: Jane's, 9K330 Tor 1986
+sam	SA-19	1986	9999	src: Jane's, 2S6 Tunguska 1986
+sam	SA-22	2012	9999	src: IISS MB, Pantsir-S1 from 2012
+sam	SA-N-4	1967	2026	src: Jane's, Osa-M 1967 (Naval)
+sam	SA-N-5	1971	9999	src: Jane's, Tor-M1 / 9K330 naval 1971, in service after
+sam	SA-N-6	1984	9999	src: Jane's, S-300F Fort 1984
+sam	Patriot	1984	9999	src: Jane's, MIM-104 Patriot 1984
+sam	Hawk	1960	9999	src: Jane's, MIM-23 Hawk 1960 (Improved Hawk 1973)
+sam	NASAMS	2005	9999	src: IISS MB, NASAMS 2005
+sam	IRIS-T SLM	2021	9999	src: IISS MB, IRIS-T SLM delivered 2021
+sam	Rapier	1973	9999	src: Jane's, Rapier 1973
+sam	Roland	1977	9999	src: Jane's, Roland 1977
+sam	Chaparral	1969	2000	src: Jane's, M48 Chaparral 1969, retired 2000
+sam	Avenger	1989	9999	src: Jane's, M1097 Avenger 1989
+sam	Linebacker	1997	2020	src: Jane's, M6 Linebacker 1997, withdrawn 2020
+sam	SM-2	1982	9999	src: Jane's, RIM-66M SM-2MR 1982
+sam	SeaSparrow	1976	9999	src: Jane's, RIM-7P Sea Sparrow 1976
+sam	RAM	2002	9999	src: Jane's, RIM-116 Rolling Airframe Missile 2002
+sam	Sea Wolf	1979	9999	src: Jane's, GWS 26 Sea Wolf 1979
+sam	EWR-RU	1972	9999	src: Jane's, 1L13 Nebo early warning radar family
+sam	EWR-RU2	1977	9999	src: Jane's, 55G6 early warning radar
+sam	EWR-BL	1981	9999	src: Jane's, AN/FPS-117 PAVE PALMS 1981
+sam	Scud	1960	9999	src: Jane's, R-17 / Scud-B 1960
+sam	MLRS	1983	9999	src: Jane's, M270 MLRS fielded 1983
+ship	CVN_75	1998	9999	src: IISS MB, USS Harry S. Truman commissioned 1998
+ship	Stennis	1995	9999	src: IISS MB, USS John C. Stennis commissioned 1995
+ship	Tarawa	1976	9999	src: IISS MB, Tarawa class LHA commissioned 1976; the DCS model stands in for the class as the deck of the Harriers

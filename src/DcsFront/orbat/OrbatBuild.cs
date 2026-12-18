@@ -43,6 +43,7 @@ static class OrbatBuild
         if (w.Version < 7) w.Version = 7;
         if (w.Version < 8) { AddNavy(w); w.Version = 8; }
         if (w.Version < 9) { w.Esc = 2; AddTels(w); w.Version = 9; }       // wars in progress: no cap retrofitted afterwards
+        if (w.Version < 10) w.Version = 10;                               // campaign goals: an old save simply carries the empty goal list
         foreach (var e in w.Edges.Where(e => e.Pass))
             e.Snow = new[] { w.Nodes[e.A].Name, w.Nodes[e.B].Name } is var n && w.S.Snow.Any(p => n.Contains(p.A) && n.Contains(p.B));
         if (w.Edges.Any(e => e.Rail) || w.S.Rail.Length == 0) return;
@@ -50,7 +51,8 @@ static class OrbatBuild
         foreach (var line in w.S.Rail)
             for (int i = 1; i < line.Length; i++)
             {
-                Node a = Scenario.Town(w, line[i - 1]), b = Scenario.Town(w, line[i]);
+                var a = Scenario.Find(w, line[i - 1]); var b = Scenario.Find(w, line[i]);   // the rail table is the map's, the road network only the war's band
+                if (a == null || b == null) continue;
                 if (!seen.Add((Math.Min(a.Id, b.Id), Math.Max(a.Id, b.Id)))) continue;
                 double d = Geo.Dist(a.X, a.Z, b.X, b.Z) * 1.15;                // the track winds
                 var e = new Edge { Id = w.Edges.Count, A = a.Id, B = b.Id, Len = d, Cost = d, Rail = true };
@@ -67,7 +69,8 @@ static class OrbatBuild
     {
         var set = custom ?? Scenario.Get(id);
         Geo.Use(th.Map);
-        var w = new World { Th = th, S = set, Scen = set.Id, Map = set.Map, Name = set.Name, Seed = seed, RngState = unchecked(0x2545F4914F6CDD1DL ^ (seed * (long)0x9E3779B97F4A7C15UL)) };
+        var w = new World { Th = th, S = set, Scen = set.Id, Map = set.Map, Name = set.Name, Seed = seed, DeadlineDays = set.DeadlineDays,
+            Goals = [.. set.Objectives.Select(o => new Goal { Kind = o.Kind, Target = o.Target, For = o.For, Hours = o.Hours })], RngState = unchecked(0x2545F4914F6CDD1DL ^ (seed * (long)0x9E3779B97F4A7C15UL)) };
         if (at is { } t) w.Time = w.Start = w.Start.Date + t;                // time of the start of the war from the start dialog
         BuildGraph(w);
         BuildAxes(w);
@@ -96,8 +99,11 @@ static class OrbatBuild
         var th = w.Th;
         var keys = w.S.Axes.SelectMany(a => a.Keys).Concat(w.S.Objs.Select(o => o.At)).Concat(w.S.Passes.SelectMany(p => new[] { p.A, p.B }))
             .Concat(w.S.Oob.Select(o => o.At)).Concat(w.S.Reinf.Select(r => r.At)).Concat(w.S.Decoys.Select(d => d.At)).ToHashSet();
-        var cand = th.Towns.Where(t => w.S.InWar(t.X, t.Z) && (keys.Contains(t.Name) || !th.Water(t.X, t.Z)) && Scenario.Owner(w, t.X, t.Z) != Side.None)
-            .OrderByDescending(t => keys.Contains(t.Name) ? 1e9 : t.Light).ToList();
+        var gates = w.S.Gates.Select(g => g.At).ToHashSet();          // feed-in from outside the map: by definition beyond the combat band, still a station
+        var hinter = w.S.Rail.Where(l => l.Any(n => gates.Contains(n))).SelectMany(l => l).ToHashSet();   // its trains run over the whole line to the front
+        var cand = th.Towns.Where(t => (w.S.InWar(t.X, t.Z) || gates.Contains(t.Name) || hinter.Contains(t.Name))
+            && (keys.Contains(t.Name) || gates.Contains(t.Name) || hinter.Contains(t.Name) || !th.Water(t.X, t.Z)) && Scenario.Owner(w, t.X, t.Z) != Side.None)
+            .OrderByDescending(t => keys.Contains(t.Name) || gates.Contains(t.Name) || hinter.Contains(t.Name) ? 1e9 : t.Light).ToList();
         foreach (var t in cand)
         {
             if (w.Nodes.Any(n => n.Name == t.Name && keys.Contains(t.Name))) continue;
@@ -114,7 +120,8 @@ static class OrbatBuild
             }
         foreach (var (a, b, name) in w.S.Passes)
         {
-            var na = w.Nodes.First(n => n.Name == a); var nb = w.Nodes.First(n => n.Name == b);
+            // the pass belongs to the map, not to every front: outside the band the war holds no station there
+            if (w.Nodes.FirstOrDefault(n => n.Name == a) is not { } na || w.Nodes.FirstOrDefault(n => n.Name == b) is not { } nb) continue;
             double d = Geo.Dist(na.X, na.Z, nb.X, nb.Z);
             w.Edges.Add(new Edge { Id = w.Edges.Count, A = na.Id, B = nb.Id, Len = d * 1.3, Cost = d * 3, Pass = true });
         }
@@ -219,7 +226,8 @@ static class OrbatBuild
         var ids = new HashSet<int>();
         foreach (var (at, s) in w.S.Held)
         {
-            var t = Scenario.Town(w, at);
+            var t = Scenario.Find(w, at);                    // outside the band or merged into a nearer place: nothing changes hands there, say so instead of dying
+            if (t == null) { Console.WriteLine($"       held {at}: not a place of this road network, ignored"); continue; }
             foreach (var n in w.Nodes.Where(n => n.Id == t.Id || n.Key == t.Id)) { n.Owner = s; ids.Add(n.Id); }
         }
         w.Objs.RemoveAll(o => ids.Contains(o.Node) && o.Kind is OK.Sam or OK.Ewr && o.Side != w.Nodes[o.Node].Owner);
@@ -263,7 +271,8 @@ static class OrbatBuild
         {
             var t = w.Nodes.FirstOrDefault(n => n.Name == at);                // hinterland (not in the road network): target without ground connection
             var tw = t == null ? w.Th.Towns.FirstOrDefault(n => n.Name == at) ?? throw new Exception("Scenario.Town missing on the map: " + at) : null;
-            var (x, z) = Scenario.Near(w, t?.X ?? tw!.X, t?.Z ?? tw!.Z, t == null ? 1500 : k == OK.Sam ? 6000 : k == OK.Ewr ? 4000 : 2500);
+            var (x, z) = k == OK.Port ? (t?.X ?? tw!.X, t?.Z ?? tw!.Z)      // the harbour is the place itself, water included: the sea lane runs to it and must not be bent inland
+                : Scenario.Near(w, t?.X ?? tw!.X, t?.Z ?? tw!.Z, t == null ? 1500 : k == OK.Sam ? 6000 : k == OK.Ewr ? 4000 : 2500);
             var o = new Obj { Id = w.NewId(), Kind = k, Name = name, Side = s, X = x, Z = z, Node = t?.Id ?? -1, Value = value, Sys = sys };
             if (k == OK.Depot) { o.Cap = name.StartsWith("Army") ? 4000 : 2000; o.Stock = o.Fuel = o.Cap * 0.6; }
             if (k == OK.Factory) o.Output = Scenario.FactoryOutput;
@@ -321,7 +330,8 @@ static class OrbatBuild
     static void AddSqn(World w, (Side S, string Country, string Type, string Name, int Base, int N, string Roles) d)
     {
         var (s, country, type, name, baseId, n, roles) = d;
-        var b = s == Side.Blue && (type == "FA-18C_hornet" || type.StartsWith("F-14")) && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv ? cv   // navy goes on the carrier
+        var b = s == Side.Blue && (w.S.CarrierSqns.Length == 0 || w.S.CarrierSqns.Contains(name, StringComparer.OrdinalIgnoreCase))
+                && w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.BaseId < 0) is { } cv && Scenario.Deck(cv.Sys, type) && w.Sqns.Count(q => q.Base == cv.Id) < 2 ? cv   // the deck takes what its flight deck can handle, two squadrons at most
             : w.Base(baseId) ?? Home(w, s, type, roles);
         if (b.Side != s) b = w.Objs.Where(o => o.Kind == OK.Airbase && o.Side == s && o.BaseId > 0).MinBy(o => Geo.Dist(o.X, o.Z, b.X, b.Z)) ?? b;   // place already lost (opening position)
         var q = new Sqn { Id = w.NewId(), Side = s, Country = country, Type = type, Name = name, Base = b.Id, Ac = n, Size = n, Roles = roles.Split(','), Cs = s == Side.Blue ? 1 + w.Sqns.Count(x => x.Side == Side.Blue) : 0 };

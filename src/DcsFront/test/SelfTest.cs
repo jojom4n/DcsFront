@@ -23,6 +23,7 @@ static class SelfTest
         ("mix", (th, c) => MixTest.Run(th, c)),
         ("syria", (th, c) => SyriaTest.Run(c)),
         ("war", (th, c) => WarTest.Run(th, c)),
+        ("data", (th, c) => DataTest.Run(c)),
     ];
 
     /// Every suite, in the order the full run executes them; Base and SupplyTest run their own share.
@@ -33,7 +34,7 @@ static class SelfTest
         (th, c) => RetypeTest.Run(th, c), (th, c) => OobTest.Run(th, c), (th, c) => JtacTest.Run(th, c),
         (th, c) => MpTest.Run(th, c), (th, c) => EwTest.Run(th, c), (th, c) => NavyTest.Run(th, c),
         (th, c) => BdaTest.Run(th, c), (th, c) => CarrierTest.Run(c), (th, c) => LuaTest.Run(c),
-        (th, c) => GulfTest.Run(c), (th, c) => SyriaTest.Run(c), (th, c) => AutoTest.Run(c),
+        (th, c) => GulfTest.Run(c), (th, c) => SyriaTest.Run(c), (th, c) => AutoTest.Run(c), (th, c) => DataTest.Run(c),
     ];
 
     // ---------- Self-test: setup, save/load, determinism, 72 h of war, bridges, speed ----------

@@ -46,7 +46,7 @@ public sealed class Theater
         ["Caucasus"] = new("Caucasus", "Caucasus", 33, -99516.9999999732, -4998114.999999984, 5650, CaucasusBases,
             new() { ["Batumi"] = "16X", ["Kobuleti"] = "67X", ["Senaki-Kolkhi"] = "31X", ["Kutaisi"] = "44X", ["Vaziani"] = "22X" }, [-470000, 60000, 100000, 960000]),
         ["PersianGulf"] = new("PersianGulf", "Persian Gulf", 57, 75755.99999999645, -2894933.0000000377, 4400, GulfBases,
-            new() { ["Al Minhad AFB"] = "99X", ["Bandar Abbas Intl"] = "78X", ["Havadarya"] = "47X", ["Kish Intl"] = "112X", ["Kerman"] = "97X", ["Shiraz Intl"] = "94X", ["Bandar-e-Jask"] = "110X", ["Tunb Kochak"] = "89X" }, Land: Gulf.Land),
+            new() { ["Al Minhad AFB"] = "99X", ["Bandar Abbas Intl"] = "78X", ["Havadarya"] = "47X", ["Kish Intl"] = "112X", ["Kerman"] = "97X", ["Shiraz Intl"] = "94X", ["Bandar-e-Jask"] = "110X", ["Tunb Kochak"] = "89X" }, Land: MapGeo.GulfLand),
     };
     static readonly Dictionary<string, Theater> Cache = [];
     /// Load the map (once per process) and switch on its projection.
@@ -55,6 +55,8 @@ public sealed class Theater
     public static bool Installed(string map) => Directory.Exists(Path.Combine(FindDcs(), @"Mods\terrains", map));
     /// Hand-tended map or computed from the installation (auto)
     public static MapDef Def(string map) => Maps.TryGetValue(map, out var m) ? m : Auto.Def(map) ?? throw new ArgumentException($"Map {map} is not installed or not readable");
+    /// The airfields of a map by name, without loading it (the start dialog offers them as bases).
+    public static string[] Airfields(string map) => Def(map).Bases.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(';')[1]).ToArray();
 
     /// What goes on each station: DCS standard table (pylons.txt, generated with pydcs) + all loaded payloads (own ones from the mission editor, new CLSIDs).
     static readonly Dictionary<string, SortedDictionary<int, List<string>>> PylonTable = ReadPylons();

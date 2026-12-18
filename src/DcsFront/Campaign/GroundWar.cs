@@ -221,10 +221,54 @@ static class GroundWar
         w.Log(w.Player, "ato", $"{w.Truce} Accept or reject it in the campaign view (valid 12 h).");
         Intel.News(w, "CEASEFIRE OFFER", w.Truce);
     }
-    /// End of war: a side has lost all key places of the axes or all airfields, or has only 20 % of the enemy's ground strength.
+    /// A campaign objective met right now (Model.Goal).
+    internal static bool Met(World w, Goal g)
+    {
+        int Air(Side s, Snap x) => s == Side.Blue ? x.BlueA : x.RedA;
+        var node = w.Nodes.FirstOrDefault(n => n.Name == g.Target);
+        return g.Kind switch
+        {
+            "capture" => node != null && node.Owner == g.For,
+            "hold" => node != null && node.Owner == g.For && w.Time >= w.Start.AddDays(w.DeadlineDays),      // the defender's survival of the place
+            "airbase" => w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.Name == g.Target) is { } a && a.Side == g.For && a.Health > 0.3,
+            "blockade" => w.Objs.FirstOrDefault(o => o.Kind == OK.Port && o.Name == g.Target) is { } p && p.Health > 0 && w.Time - p.LastDeliv > TimeSpan.FromHours(g.Hours),
+            "airsup" => w.History.Any(x => x.T >= w.Time.AddHours(-g.Hours)) && w.History.Where(x => x.T >= w.Time.AddHours(-g.Hours)).All(x => Air(g.For, x) > 1.5 * Air(g.For.Enemy(), x)),
+            "decapitate" => w.Esc >= 2 && w.Objs.Where(o => o.Kind == OK.Cp && o.Side == g.For.Enemy() && o.Value >= 5).All(o => o.Health < 0.3) && w.Objs.Any(o => o.Kind == OK.Cp && o.Side == g.For.Enemy() && o.Value >= 5),
+            _ => false,
+        };
+    }
+    static string Why(World w, Goal g) => g.Kind switch
+    {
+        "hold" => $"held {g.Target} for {w.DeadlineDays} days", "blockade" => $"blockade of {g.Target} for {g.Hours} h",
+        "airsup" => $"air superiority over {g.Hours} h", "decapitate" => "enemy command destroyed",
+        "airbase" => $"{g.Target} in one's hands and usable", _ => $"{g.Kind} {g.Target}",
+    };
+    /// The objectives end the war: a side that meets all of its own goals wins, and a side whose defended
+    /// place or airbase is past saving loses (the deadline closes a "hold", a wrecked airbase cannot be rebuilt).
+    static bool Objectives(World w)
+    {
+        foreach (var s in new[] { Side.Red, Side.Blue })
+        {
+            var own = w.Goals.Where(g => g.For == s).ToList();
+            bool won = own.Count > 0 && own.All(g => Met(w, g));
+            var lost = w.Goals.Where(g => g.For == s.Enemy() && g.Kind is "hold" or "airbase" &&
+                (g.Kind == "hold" ? w.Nodes.FirstOrDefault(n => n.Name == g.Target) is { } n && n.Owner != g.For && w.Time >= w.Start.AddDays(w.DeadlineDays)
+                                  : w.Objs.FirstOrDefault(o => o.Kind == OK.Airbase && o.Name == g.Target) is not { } a || a.Side != g.For || a.Health <= 0.3)).ToList();
+            if (!won && lost.Count == 0) continue;
+            w.Over = won ? $"End of war – {s.Label()} achieves the campaign objective: {string.Join(", ", own.Select(g => Why(w, g)))}."
+                         : $"End of war – {s.Label()} wins: {s.Enemy().Label()} can no longer defend {string.Join(", ", lost.Select(g => g.Target))}.";
+            w.Speed = 0;
+            w.Log(Side.None, "war end", w.Over);
+            return true;
+        }
+        return false;
+    }
+    /// End of war: first the campaign objectives, otherwise a side has lost all key places of the axes or all
+    /// airfields, or has only 20 % of the enemy's ground strength.
     internal static void Victory(World w)
     {
         if (w.Over != "") return;
+        if (w.Goals.Count > 0 && Objectives(w)) return;
         double Str(Side s) => w.Units.Where(u => u.Side == s).Sum(u => u.Str);
         foreach (var s in new[] { Side.Red, Side.Blue })
         {

@@ -148,5 +148,6 @@ static class Logistics
         if (t == null || t.Side != c.Side) { Fl(c.Side, "- transport lost", c.Tons + c.Fuel); return; }
         Fl(c.Side, "- store full on arrival", Math.Max(0, t.Stock + c.Tons - t.Cap) + Math.Max(0, t.Fuel + c.Fuel - t.Cap));
         t.Stock = Math.Min(t.Cap, t.Stock + c.Tons); t.Fuel = Math.Min(t.Cap, t.Fuel + c.Fuel);
+        t.LastDeliv = w.Time;                                       // a port without deliveries for `Hours` is blockaded (campaign goal)
     }
 }
