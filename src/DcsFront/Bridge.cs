@@ -192,6 +192,9 @@ static class Bridge
         return n;
     }
     static void Deb(World w, string s) => w.Debrief.Add($"{w.Time:HH:mm} {s}");
+    /// Record an event for the debrief map: takeoff, kill, loss, impact, landing
+    static void MapEvent(World w, string kind, double x, double z, string text, Side side) =>
+        w.MapEvents.Add(new SortieEvent { T = w.Time, Kind = kind, X = x, Z = z, Text = text, Side = side });
     /// Group "F12 …", "U5 …", "O7 …", "C9 …" -> flight, convoy, SAM site, transport.
     static object? Ent(World w, string group)
     {
@@ -252,7 +255,10 @@ static class Bridge
         int pi = Pilot(w, killer);
         if (pi >= 0 && pi < q.Pilots.Count && Career.In(w, killer) == null) FlightOps.Credit(w, q, pi);
         f.Result += " Kill in DCS.";
-        Deb(w, $"{Who(w, killer)} kills {Who(w, target)} ({weapon})");
+        string killText = $"{Who(w, killer)} kills {Who(w, target)} ({weapon})";
+        Deb(w, killText);
+        if (Ent(w, target) is Unit tu) MapEvent(w, "kill", tu.X, tu.Z, killText, f.Side);
+        else if (Ent(w, target) is Obj to) MapEvent(w, "kill", to.X, to.Z, killText, f.Side);
     }
 
     /// Unit/building/aircraft destroyed in DCS -> campaign. Unknown names = landscape objects (bridges).
@@ -264,16 +270,20 @@ static class Bridge
         int id = int.Parse(m.Groups[2].Value), of = m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 0;
         string by = w.DcsNotes.FirstOrDefault(s => s.StartsWith($"kill:{name}="))?.Split('=', 2)[1] ?? "";
         string tail = by == "" ? "" : $" ({by})";
+        Side side = Side.None;
         switch (m.Groups[1].Value)
         {
             case "F" when w.Flights.FirstOrDefault(f => f.Id == id) is { } f:
                 f.X = x; f.Z = z;
+                side = f.Side;
                 bool? ejected = w.DcsNotes.Contains("pilotdead:" + name) ? false : w.DcsNotes.Contains("eject:" + name) ? true : null;
                 var me = Career.In(w, name);
                 string how = by == "" ? "lost in DCS" : $"shot down in DCS: {by}";
                 AirCombat.Loss(w, f, how, f.Side.Enemy(), Pilot(w, name), ejected, me);
                 if (me != null) Career.Down(w, me, how, by != "");
-                Deb(w, $"{f.Callsign} ({f.Type}) aircraft {m.Groups[3].Value} lost{tail}");
+                string lossText = $"{f.Callsign} aircraft {m.Groups[3].Value} lost{tail}";
+                Deb(w, lossText);
+                MapEvent(w, "loss", x, z, lossText, side);
                 break;
             case "U" when w.Units.FirstOrDefault(u => u.Id == id) is { } u:
                 double before = u.Str;
@@ -339,7 +349,9 @@ static class Bridge
             double h0 = o.Health;
             o.Health = Math.Max(0, o.Health - kg / (o.Kind == OK.Bridge ? 700 : 2500));
             if (o.Kind == OK.Airbase) { o.Stock *= 1 - Math.Min(0.05, kg / 10000); o.Fuel *= 1 - Math.Min(0.08, kg / 6000); }
-            Deb(w, $"{o.Name}: hit by {weapon}, condition {h0:P0} → {o.Health:P0}");
+            string impactText = $"{o.Name}: hit by {weapon}, condition {h0:P0} → {o.Health:P0}";
+            Deb(w, impactText);
+            MapEvent(w, "impact", x, z, impactText, o.Side);
             if (o.Kind == OK.Bridge && o.Health < 0.3 && h0 >= 0.3) w.Log(Side.None, "supply", $"{o.Name} destroyed – supplies must be rerouted.", o.X, o.Z);
         }
     }

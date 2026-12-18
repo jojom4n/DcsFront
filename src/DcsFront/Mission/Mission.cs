@@ -179,7 +179,7 @@ static class Mission
         (w.MissionGids, w.MissionGid, w.MissionUid, w.MissionSeq, w.MissionMsg) = (x.Gids, x.Gid, x.Uid, 0, t0);
         Cmds(true);
         w.Mission = token; w.MissionStart = t0; w.MissionLive = false; w.MissionFile = path; w.Speed = 0;
-        w.DcsNotes.Clear(); w.Debrief.Clear(); w.Sorties.Clear();
+        w.DcsNotes.Clear(); w.Debrief.Clear(); w.Sorties.Clear(); w.MapEvents.Clear();
         foreach (var pf in w.Flights.Where(x => mine.Any(m => m.Pkg == x.Pkg)))   // debrief: state of the targets of the player packages beforehand
             w.DcsNotes.Add($"tgt:F{pf.Id}={(Loadout.TgtState(w, pf) ?? -1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
         foreach (var c in mine.Concat(ai)) for (int n = 1; n <= c.Pilots.Count; n++) w.DcsNotes.Add($"pilot:F{c.Id}-{n}={c.Pilots[n - 1]}");
