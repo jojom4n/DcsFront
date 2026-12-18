@@ -498,6 +498,40 @@ export function scale(g) {
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }
 
+/// Debrief map: kills, losses, impacts from the last mission
+export function sortieEvents(g) {
+  if (!W.MapEvents || !W.MapEvents.length) return;
+  const k = kk();
+  if (k < 1.2) return;   // too zoomed out: skip
+  for (const e of W.MapEvents) {
+    const [x, y] = pt(e.X, e.Z);
+    if (!vis(x, y)) continue;
+    HB.push(['e', W.MapEvents.indexOf(e), x, y]);
+    const col = e.Side === W.Player ? C.ok : e.Side === 'None' ? C.dim : C.red;
+    g.fillStyle = col; g.strokeStyle = C.sym; g.lineWidth = 1.2;
+    switch (e.Kind) {
+      case 'kill':   // crosshair
+        g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.stroke();
+        g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); g.stroke();
+        break;
+      case 'loss':   // X mark
+        g.strokeStyle = C.red; g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
+        break;
+      case 'impact':   // explosion burst
+        g.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2, r = i % 2 ? 3 : 6;
+          const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+          i === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+        }
+        g.closePath(); g.fill(); g.stroke();
+        break;
+    }
+    if (k > 2.0) label(e.Text.split(' ')[0], x + 10, y + 4, 'dim');   // short label: first word
+  }
+}
+
 // ---------- The two files the layers need, fetched once at startup ----------
 /// Water mask: white = water, one pixel per height-grid cell. Never drawn - it only tells the client which
 /// side of a coastline a point is on, so its DCS grid frame is all it needs.

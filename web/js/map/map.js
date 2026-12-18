@@ -1,5 +1,5 @@
 import { clipBorders, D2R, R2D, theaterBnd, toLL, toXZ } from './geo.js';
-import { CNAT, convoys, countries, flights, front, fronts, loadNames, loadSea, objs, radar, rails, roads, routes, scale, selPos, supply, terr, territory, threats, towns, units } from './layers.js';
+import { CNAT, convoys, countries, flights, front, fronts, loadNames, loadSea, objs, radar, rails, roads, routes, scale, selPos, sortieEvents, supply, terr, territory, threats, towns, units } from './layers.js';
 import { $, C, COL, FONT, MONO, S, W, ctx, lay, load, mapEl, now, ov, ruler, toast } from './../state.js';
 import { bindMap } from '../ui/route-edit.js';
 // ---------- Map state (written here, read by the layers) ----------
@@ -227,6 +227,7 @@ export function draw() {
   if (lay.objs) objs(g);
   if (lay.conv) convoys(g);
   if (lay.units) units(g);
+  sortieEvents(g);
   routes(g);
   if (lay.air) flights(g);
   const p = selPos();
