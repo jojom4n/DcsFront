@@ -426,14 +426,14 @@ export function flights(g) {
 export let hov = null;
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
-/// The points the line under the pointer belongs to: every route of that package or flight, and for a new
-/// tasking the hop from its own airfield to the target - the same two ends the dashed line draws, so the map
-/// moves onto what the player is about to order even though no flight exists yet.
+/// The points the line under the pointer belongs to: every route of that package or flight. An offered
+/// package frames only its target: the hops run in from bases that are by definition far away, and pulling
+/// them into the frame would zoom the map out until the preview is a hairline across the whole theatre.
 export const hovPts = h => {
   const p = [];
   for (const id of hovFlights(h)) for (const q of W.fl.get(id)?.Route ?? []) p.push(q);
   const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
-  if (q) { p.push({ X: q.X, Z: q.Z }); for (const e of q.El) { const u = baseOf(W.sq.get(e.Sqn)); if (u) p.push({ X: u.X, Z: u.Z }); } }
+  if (q) p.push({ X: q.X, Z: q.Z });
   return p;
 };
 /// What a pointer over a list line means: an ordered package, one of its flights, a flight symbol (the ATO
@@ -480,10 +480,13 @@ export function routes(g) {
     const [tx, ty] = pt(pp.X, pp.Z);
     for (const e of pp.El) {
       const u = baseOf(W.sq.get(e.Sqn)); if (!u) continue;
-      g.strokeStyle = TASKC[e.Task] || '#ddd'; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
-      g.beginPath(); g.moveTo(...pt(u.X, u.Z)); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      const [bx, by] = pt(u.X, u.Z), c = TASKC[e.Task] || PAL.dim;
+      g.strokeStyle = c; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      g.globalAlpha = e.Core ? 0.95 : 0.6; g.fillStyle = c;                        // where the element lifts off
+      g.beginPath(); g.arc(bx, by, 2.6, 0, 7); g.fill();
     }
-    g.globalAlpha = 1; g.lineWidth = 1.6;
+    g.globalAlpha = 1; g.strokeStyle = PAL.text; g.lineWidth = 1.6;
     g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.stroke();
   }
   const ed = edFlight();
