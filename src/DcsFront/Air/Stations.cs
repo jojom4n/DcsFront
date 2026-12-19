@@ -51,7 +51,7 @@ static class Stations
         // the deck is an airfield like any other: its own CAP, unless a declared track already covers the water here
         foreach (var cv in w.Objs.Where(o => o.Kind == OK.Airbase && o.BaseId < 0 && o.Side == s && o.Health > 0.3))
             if (at.All(p => Geo.Dist(p.X, p.Z, cv.X, cv.Z) > 40000))
-                yield return new Station($"CAP {cv.Name}", new(cv.X, cv.Z), 8000, "CAP", true);
+                yield return new Station(cv.Name, new(cv.X, cv.Z), 8000, "CAP", true);
     }
     /// What a station is called in an order: the nearest place worth naming - the biggest settlement within 60 km
     /// counts, so a track over the hills reads "CAP Senaki" and not the hamlet beside it. Over open water the

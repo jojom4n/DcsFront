@@ -13,7 +13,7 @@ export const FT = 0.3048, KT = 0.514444, NM = 1852;
 // picture and its tag in a window read as one thing. Blue/Red/None are keyed by the Side enum.
 export const PAL = { sym: '#05070c', text: '#e2e9f0', dim: '#8fa0af', faint: '#5b6a78', accent: '#f0c04f', front: '#f0c04f', ok: '#52c07a', warn: '#e6b44a', red: '#ef6a55', bg: '#070a10', Blue: '#6fb7ff', Red: '#ef6a55', None: '#9aa6b0' };
 export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
-export const TASKC = { CAP: '#6fb7ff', Sweep: '#6fb7ff', Escort: '#8fc9ff', SEAD: '#c98cff', DEAD: '#f0c04f', Strike: '#f0a13f', OCA: '#ef6a55', CAS: '#7fd48c', BAI: '#a3d97a', Interdiction: '#e6b44a', AWACS: '#9aa6b0', Tanker: '#9aa6b0', Recon: '#5fd0d8', Jammer: '#d98ce0', Antiship: '#4fd0b8' };
+export const TASKC = { CAP: '#6fb7ff', Sweep: '#6fb7ff', Escort: '#8fc9ff', TARCAP: '#8fc9ff', SEAD: '#c98cff', DEAD: '#f0c04f', Strike: '#f0a13f', OCA: '#ef6a55', CAS: '#7fd48c', BAI: '#a3d97a', Interdiction: '#e6b44a', AWACS: '#9aa6b0', Tanker: '#9aa6b0', Recon: '#5fd0d8', Jammer: '#d98ce0', Antiship: '#4fd0b8' };
 export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
 export const UKIND = { Armor: 'Armor', Mech: 'Mech. infantry', Motor: 'Mot. infantry', Art: 'Artillery', Shorad: 'SHORAD' };
 export const WPK = { start: 'Takeoff', nav: 'Waypoint', push: 'Push', ip: 'IP', target: 'Target', egress: 'Egress', orbit: 'Station', orbit2: 'Station end', land: 'Landing' };
