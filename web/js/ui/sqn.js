@@ -17,7 +17,7 @@ export function sqn() {
         <span class="num"><b>${q.Ac}<i>/${q.Size}</i></b></span>
         <span class="num rep" title="airframes in repair">+${q.Repair}</span>
         <span class="num lost" title="airframes lost this war">✝${q.Lost}</span>
-        <span class="num" title="effectively fit pilots">✈ ${act}<i>/${q.Pilots.length}</i></span>
+        <span class="num pl" title="pilots effectively fit (not fatigued, missing or dead)">✈ ${act}<i>/${q.Pilots.length}</i></span>
       </div>`;
     if (on) h += `<div class="pls"><table><tr><th>Pilot</th><th>Skill</th><th class="n">Sorties</th><th class="n">Kills</th><th>Fitness</th><th>Status</th></tr>`
       + q.Pilots.map(p => `<tr><td>${esc(p.Name)}</td><td>${SKILL[p.Skill] ?? p.Skill}</td><td class="n">${p.Sorties}</td><td class="n">${p.Kills}</td><td>${bar(Math.max(0, 1 - p.Fatigue), 50)}</td><td class="${p.Status === 'active' ? '' : /missing|KIA|captured/i.test(p.Status) ? 'red' : 'warn'}">${esc(p.Status)}</td></tr>`).join('')

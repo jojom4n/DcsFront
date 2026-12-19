@@ -58,6 +58,7 @@ export function topbar() {
     <span class="grow"></span>${rd}${right}<button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
 }
 export const pad2 = n => String(n).padStart(2, '0');
+export const tplusTxt = () => tplus ? `+${tplus} min · ${hm(iso(now() + tplus * 60e3))}` : 'now';
 
 /// The despatch ticker: the last reports scroll under the bar - the war writes itself.
 function ticker() {

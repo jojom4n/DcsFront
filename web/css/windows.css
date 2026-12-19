@@ -83,7 +83,7 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 /* ---------- Squadron plates ---------- */
 .plates { display: grid; gap: 5px; }
 .plate { border: 1px solid var(--line); border-left: 2px solid var(--fr); background: var(--panel2); }
-.plh { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 78px repeat(3, 44px); gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
+.plh { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 78px repeat(4, 48px); gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
 .plh:hover { background: var(--panel3); }
 .plh .chev { color: var(--faint); }
 .plh .nm { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
@@ -93,6 +93,7 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .meter { height: 6px; background: var(--line2); }
 .meter i { display: block; height: 100%; background: var(--fr); }
 .num { text-align: right; font: 12px var(--mf); white-space: nowrap; }
+.num.pl { color: var(--dim); letter-spacing: .02em; }
 .num i { font-style: normal; color: var(--faint); }
 .num.rep { color: var(--warn); } .num.lost { color: var(--red); }
 .pls { padding: 2px 12px 10px 26px; border-top: 1px solid var(--line); }
