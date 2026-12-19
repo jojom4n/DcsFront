@@ -1,6 +1,6 @@
 import { clipBorders, D2R, R2D, theaterBnd, toLL, toXZ } from './geo.js';
 import { CNAT, convoys, countries, flights, front, fronts, loadNames, loadSea, objs, radar, rails, roads, routes, scale, selPos, sortieEvents, supply, terr, territory, threats, towns, units } from './layers.js';
-import { $, C, COL, FONT, MONO, S, W, ctx, lay, load, mapEl, now, ov, ruler, toast } from './../state.js';
+import { $, FONT, MONO, PAL, S, W, ctx, lay, load, mapEl, now, ov, ruler, toast } from './../state.js';
 import { bindMap } from '../ui/route-edit.js';
 // ---------- Map state (written here, read by the layers) ----------
 export let map = null, zFit = 0, bnd = null;                    // the MapLibre map, the whole-map zoom and its frame
@@ -159,8 +159,8 @@ export function focus(pts) {
 export let LQ = [];
 export const LP = { scale: 10, wp: 9, fr: 8, ab: 6, cnat: 5, key: 5, '': 4, thr: 3, dim: 1 };   // country names beat unit/threat tags: on a map the country name always reads
 let LSt = null;                                                   // label styles, built on the first draw: the fonts and colours live in state.js, and the import graph is cyclic so state.js may not be evaluated yet when this module runs
-function LS() { return LSt ??= { '': ['500 10.5px', '#b9c0c7', FONT, .07], key: ['600 11px', C.text, FONT, .07], ab: ['600 10.5px', C.text, FONT, .07], dim: ['500 10.5px', C.faint, FONT, .07],
-  cnat: ['700 13px', '#dfe3e7', FONT, .14], fr: ['700 11px', C.front, FONT, .12], thr: ['500 10px', COL.Red, MONO, 0], wp: ['600 10px', C.text, MONO, 0], scale: ['10px', C.dim, MONO, 0] }; }
+function LS() { return LSt ??= { '': ['500 10.5px', PAL.dim, FONT, .07], key: ['600 11px', PAL.text, FONT, .07], ab: ['600 10.5px', PAL.text, FONT, .07], dim: ['500 10.5px', PAL.faint, FONT, .07],
+  cnat: ['700 13px', PAL.text, FONT, .14], fr: ['700 11px', PAL.front, FONT, .12], thr: ['500 10px', PAL.Red, MONO, 0], wp: ['600 10px', PAL.text, MONO, 0], scale: ['10px', PAL.dim, MONO, 0] }; }
 export const label = (t, x, y, c = '', fs) => LQ.push({ t: String(t).toUpperCase(), x, y, c, p: LP[c], fs });
 export function labels(g) {
   const done = [];
@@ -173,7 +173,7 @@ export function labels(g) {
     if (l.p < 9 && done.some(d => r[0] < d[2] && r[2] > d[0] && r[1] < d[3] && r[3] > d[1])) continue;
     done.push(r);
     g.textAlign = ctr ? 'center' : 'left';
-    g.lineWidth = 3; g.strokeStyle = C.sym; g.strokeText(l.t, l.x, l.y); g.fillStyle = col; g.fillText(l.t, l.x, l.y);
+    g.lineWidth = 3; g.strokeStyle = PAL.sym; g.strokeText(l.t, l.x, l.y); g.fillStyle = col; g.fillText(l.t, l.x, l.y);
   }
   g.letterSpacing = '0px';
   LQ = [];
@@ -233,7 +233,7 @@ export function draw() {
   routes(g);
   if (lay.air) flights(g);
   const p = selPos();
-  if (p) { g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.setLineDash([]); }
+  if (p) { g.strokeStyle = PAL.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.setLineDash([]); }
   rulerDraw(g);
   scale(g);
   labels(g);
@@ -250,12 +250,12 @@ export function rulerDraw(g) {
   const brg = (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * R2D + 360) % 360;
   const hav = Math.sin((la2 - la1) * D2R / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   const nm = 6880.13 * Math.asin(Math.sqrt(hav));   // 2 x earth radius in nautical miles (3440.065)
-  g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+  g.strokeStyle = PAL.accent; g.lineWidth = 1.5; g.setLineDash([6, 4]);
   g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   g.setLineDash([]);
   if (Math.abs(bx - ax) + Math.abs(by - ay) > 4) {                    // no info text while the line has zero length
     const t = `${String(Math.round(brg) % 360).padStart(3, '0')}° · ${nm.toFixed(1)} NM`;
-    g.font = `700 11px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = C.sym; g.fillStyle = C.text;
+    g.font = `700 11px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = PAL.sym; g.fillStyle = PAL.text;
     const mx = (ax + bx) / 2, my = (ay + by) / 2 - 8;
     g.strokeText(t, mx, my); g.fillText(t, mx, my); g.textAlign = 'left';
   }
@@ -305,7 +305,7 @@ export async function initMap() {
     { id: 'terr-fill', type: 'fill', source: 'terr', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.24 }, layout: { visibility: lay.terr ? 'visible' : 'none' } },
     ...(bordersFC ? [
       { id: 'borders-case', type: 'line', source: 'borders', paint: { 'line-color': 'rgba(9,11,13,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.8, 9, 4.4] }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
-      { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': C.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], 'line-opacity': 0.92 }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
+      { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': PAL.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], 'line-opacity': 0.92 }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
     ] : []),
   ];
   const pol = frame();                                                    // bnd and zFit are set here; the constructor gets the same frame fit() and basemap() use

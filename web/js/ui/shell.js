@@ -11,7 +11,7 @@ import { ev } from './ev.js';
 import { frag } from './frag.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
-import { $, C, COL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+import { $, PAL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 // tabbed drawer along the bottom edge - the map keeps the middle of the picture.
 
@@ -92,16 +92,16 @@ export function layers() {
     <h4>Air defence</h4>${cb('threats', 'SAM engagement rings')}${cb('radar', 'Radar cover', 'EW radars out to the radar horizon, altitude AGL')}
     <label>Fly altitude AGL <input type="range" data-rng="alt" min="0" max="40000" step="1000" value="${lay.alt}"><span class="v">${Math.round(lay.alt / 1000)}k ft</span></label>
     <div class="legend">
-      ${sw(`<rect x="1" y="2" width="16" height="10" fill="${COL.Blue}" stroke="${C.sym}"/>`)}<span>friendly unit</span>
-      ${sw(`<path d="M9,1L16,7L9,13L2,7Z" fill="${COL.Red}" stroke="${C.sym}"/>`)}<span>enemy</span>
-      ${sw(`<circle cx="9" cy="7" r="5" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>airbase</span>
-      ${sw(`<path d="M9,2L15,12H3Z" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>SAM site</span>
-      ${sw(`<rect x="4" y="2" width="10" height="10" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>depot</span>
-      ${sw(`<rect x="2" y="5" width="14" height="4" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>bridge</span>
-      ${sw(`<rect x="0" y="4" width="18" height="6" fill="${COL.None}" stroke="${C.sym}"/><path d="M6,4V10M12,4V10" stroke="${C.sym}"/>`)}<span>freight train</span>
-      ${sw(`<path d="M0,6H18L15,12H3Z" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>freighter</span>
-      ${sw(`<path d="M1,7H17" stroke="${C.front}" stroke-width="2.5"/>`)}<span>front line</span>
-      ${sw(`<path d="M4,2L14,12M14,2L4,12" stroke="${C.front}" stroke-width="2.5"/>`)}<span>hot spot</span>
+      ${sw(`<rect x="1" y="2" width="16" height="10" fill="${PAL.Blue}" stroke="${PAL.sym}"/>`)}<span>friendly unit</span>
+      ${sw(`<path d="M9,1L16,7L9,13L2,7Z" fill="${PAL.Red}" stroke="${PAL.sym}"/>`)}<span>enemy</span>
+      ${sw(`<circle cx="9" cy="7" r="5" fill="${PAL.None}" stroke="${PAL.sym}"/>`)}<span>airbase</span>
+      ${sw(`<path d="M9,2L15,12H3Z" fill="${PAL.None}" stroke="${PAL.sym}"/>`)}<span>SAM site</span>
+      ${sw(`<rect x="4" y="2" width="10" height="10" fill="${PAL.None}" stroke="${PAL.sym}"/>`)}<span>depot</span>
+      ${sw(`<rect x="2" y="5" width="14" height="4" fill="${PAL.None}" stroke="${PAL.sym}"/>`)}<span>bridge</span>
+      ${sw(`<rect x="0" y="4" width="18" height="6" fill="${PAL.None}" stroke="${PAL.sym}"/><path d="M6,4V10M12,4V10" stroke="${PAL.sym}"/>`)}<span>freight train</span>
+      ${sw(`<path d="M0,6H18L15,12H3Z" fill="${PAL.None}" stroke="${PAL.sym}"/>`)}<span>freighter</span>
+      ${sw(`<path d="M1,7H17" stroke="${PAL.front}" stroke-width="2.5"/>`)}<span>front line</span>
+      ${sw(`<path d="M4,2L14,12M14,2L4,12" stroke="${PAL.front}" stroke-width="2.5"/>`)}<span>hot spot</span>
     </div>
     <p class="note">Wheel = zoom · drag = pan · click = select. Own planned flight: drag waypoints, Alt+click on the route = insert, right-click = delete.</p></div>`);
 }
