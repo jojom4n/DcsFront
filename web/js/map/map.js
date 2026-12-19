@@ -129,10 +129,11 @@ export function center(o) {   // at the target centre + minimal zoom (as before)
   const [la, lo] = toLL(o.X, o.Z, S.Map);
   map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
 }
-/// The view the frag order asks for while a line is under the pointer: the points of those routes (or of the
-/// hop to a new tasking's target), never further out than the whole front. Their own frame is used when it
-/// fits near the whole-front zoom - a package that fights over one airfield then reads as a package instead
-/// of a dot on the theatre - and it is centred in what the panels leave free, not in the window.
+/// The view the frag order asks for while a line is under the pointer: the task part of those routes (or of
+/// the hop to a new tasking's target). The frame is used when it fits; when the routes span more than half
+/// the front the view is centred on them at that half-front zoom instead of jumping to the whole theatre -
+/// a preview that zooms out to a hairline shows nothing the player can judge. Centred in what the panels
+/// leave free, not in the window.
 export function focus(pts) {
   if (!map || !W || !pts?.length) return;
   let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
@@ -145,7 +146,8 @@ export function focus(pts) {
   if (w1 - w0 < 0.05) { w0 -= 0.3; w1 += 0.3; }                                               // one point still centres, it does not zoom the map to a street
   if (s1 - s0 < 0.05) { s0 -= 0.3; s1 += 0.3; }
   const [[wb, sb], [eb, nb]] = frontBnd();
-  if (w1 - w0 > (eb - wb) * 0.8 || s1 - s0 > (nb - sb) * 0.8) { fit(); return; }              // routes across the front: the whole front stays in view
+  const capW = (eb - wb) * 0.8, capS = (nb - sb) * 0.8;
+  if (w1 - w0 > capW || s1 - s0 > capS) { const cx = (w0 + w1) / 2, cy = (s0 + s1) / 2; w0 = cx - capW / 2; w1 = cx + capW / 2; s0 = cy - capS / 2; s1 = cy + capS / 2; }
   setPad();
   // fitBounds' padding is added to what setPad already handed to the panels, and MapLibre answers a padding
   // that eats the whole canvas by not moving at all - a hovered package would then do nothing. Keep the

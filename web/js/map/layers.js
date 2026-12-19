@@ -426,12 +426,17 @@ export function flights(g) {
 export let hov = null;
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
-/// The points the line under the pointer belongs to: every route of that package or flight. An offered
-/// package frames only its target: the hops run in from bases that are by definition far away, and pulling
-/// them into the frame would zoom the map out until the preview is a hairline across the whole theatre.
+/// The points the line under the pointer belongs to, and the box the map is framed on: the *task* part of
+/// every route of that package or flight - not its takeoff and landing ends. A strike that lifts from 200 km
+/// away is judged by its push, IP, target and egress; framing the whole out-and-back would zoom the map out
+/// until the route is a hairline, which is the one thing a preview must not be. An offered package frames
+/// only its target, for the same reason: the hops run in from bases that are by definition far away.
 export const hovPts = h => {
   const p = [];
-  for (const id of hovFlights(h)) for (const q of W.fl.get(id)?.Route ?? []) p.push(q);
+  for (const id of hovFlights(h)) {
+    const r = W.fl.get(id)?.Route ?? [], t = r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
+    p.push(...(t.length ? t : r));                                                  // an aborted flight with no task left still frames what it has
+  }
   const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
   if (q) p.push({ X: q.X, Z: q.Z });
   return p;
