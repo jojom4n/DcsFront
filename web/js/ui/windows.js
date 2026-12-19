@@ -1,30 +1,7 @@
-import { atoPlay } from './../main.js';
 import { $, C, COL, FT, KIND, KT, S, SKILL, T, TASKC, UP, W, WINS, ago, api, assess, bar, baseName, chip, day, dtg, editable, esc, fname, hm, hostOnly, iso, join, kprof, kv, lay, mapEntered, now, open, own, pad, pct, put, ruler, rt, saveSt, sel, setAssess, setKprof, setMapEntered, st, typ, wpk } from './../state.js';
 import { render } from './shell.js';
-export const me = () => [...(W.Logbook || [])].reverse().find(c => c.Name === W.Me && ['active', 'missing'].includes(c.Status));
+import { fstat, kitOf, me, mixTxt, myFlight, pkName, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
 export const PANEL = {
-  ato() {
-    const t0 = now() - 3600e3, t1 = now() + 8 * 3600e3, span = t1 - t0, pos = t => Math.max(0, Math.min(100, (T(t) - t0) / span * 100));
-    let fl = W.Flights.filter(f => own(f) && T(f.Land) > t0 && T(f.Takeoff) < t1);
-    if (atoPlay) fl = fl.filter(f => W.sq.get(f.Sqn)?.Player);
-    const ptot = {};                                                       // package TOT from the flights (stations have none)
-    for (const f of fl) ptot[f.Pkg] = Math.min(ptot[f.Pkg] ?? Infinity, T(f.Tot) || T(f.Takeoff));
-    fl.sort((a, b) => ptot[a.Pkg] - ptot[b.Pkg] || a.Pkg - b.Pkg || T(a.Takeoff) - T(b.Takeoff));
-    let h = `<div class="row" style="margin-top:0"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" data-chg="atoplay" ${atoPlay ? 'checked' : ''}> playable squadrons only</label><span class="grow"></span>${['CAP', 'SEAD', 'DEAD', 'CAS', 'OCA', 'Interdiction'].map(chip).join(' ')}</div><div class="gantt"><div class="gaxis">`;
-    for (let t = Math.ceil(t0 / 3600e3) * 3600e3; t < t1; t += 3600e3) h += `<span style="left:${(t - t0) / span * 100}%">${iso(t).slice(11, 13)}</span>`;
-    h += '</div>';
-    let pk = null;
-    for (const f of fl) {
-      if (f.Pkg !== pk) { pk = f.Pkg; const p = W.pk.get(pk); h += `<div class="gpk" title="${esc(p?.Why)}"><b class="mono">${p ? `#${p.Code}` : pk}</b><b>${esc(p?.Name ?? '')}</b>${stars(p?.Stars)}${risk(p)}<span>TOT ${hm(iso(ptot[pk]))}</span>${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button class="ib" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">→ players</button>` : ''}</div>`; }
-      const l = pos(f.Takeoff), w = Math.max(0.6, pos(f.Land) - l), done = /landed|lost/.test(f.Status), me = sel?.t === 'f' && sel.id === f.Id;
-      h += `<div class="grow2 ${me ? 'sel' : ''}" data-act="sel" data-t="f" data-id="${f.Id}" title="${esc(`${f.Callsign} · ${typ(f.Type)} ×${f.Alive}/${f.N} · ${f.Task} · ${f.Status}\nTakeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}`)}">`
-        + `<span class="gl">${f.Player ? '★ ' : ''}${esc(f.Callsign)}${f.Status === 'lost' ? ' ✝' : ''}</span><span class="gt"><span class="gbar" style="left:${l}%;width:${w}%;background:${TASKC[f.Task] || '#ccc'};opacity:${done ? 0.3 : 0.9};${f.Player ? 'outline:2px solid var(--accent);outline-offset:1px;' : ''}"></span>`
-        + (f.Tot ? `<span class="gtot" style="left:${pos(f.Tot)}%"></span>` : '') + '</span></div>';
-    }
-    h += `<div class="gnow" style="left:calc((100% - 120px) * ${(now() - t0) / span})"></div></div>`;
-    if (!fl.length) h += '<p class="note">No friendly flights in the next 8 hours.</p>';
-    return h + '<p class="note">Bar = takeoff to landing, tick = TOT, ★ = your flight. Click shows the flight and its package on the map. New package: click a target on the map.</p>';
-  },
 
   frag() {
     const f = myFlight(), t = f ? (FTABS.some(x => x[0] === st.ftab) ? st.ftab : 'plan') : 'list', i = FTABS.findIndex(x => x[0] === t);
@@ -35,35 +12,7 @@ export const PANEL = {
       + `${i < FTABS.length - 1 ? `<button class="go" data-act="ftab" data-v="${FTABS[i + 1][0]}">Next: ${FTABS[i + 1][1]} ›</button>` : ''}</div>`;
     return h;
   },
-  log() {
-    const ob = W.Objs.filter(o => own(o) && ['Depot', 'Factory', 'Port', 'Airbase'].includes(o.Kind)).sort((a, b) => a.Kind.localeCompare(b.Kind) || a.Name.localeCompare(b.Name));
-    const t = (v, cap) => cap > 0 ? `${bar(v / cap, 44)} <span class="mono">${Math.round(v)} t</span>` : v > 0 ? `<span class="mono">${Math.round(v)} t</span>` : '–';
-    let h = '<h2>Supply inflow <span class="dim">trains 05:00 and 17:00</span></h2>' + W.Gates.map(g => `<div class="msg ${g.Open ? '' : 'bad'}">${esc(g.At)}: ${g.Open ? `open · ${g.Tons} t per train` : 'cut – railway station lost'}</div>`).join('');
-    h += '<h2>Depots, factories, ports, airbases</h2><table><tr><th>Name</th><th>Condition</th><th>Ammo</th><th>Fuel</th></tr>'
-      + ob.map(o => `<tr class="click" data-act="sel" data-t="o" data-id="${o.Id}"><td>${esc(o.Name)}<br><span class="dim">${KIND[o.Kind]}</span></td><td>${bar(o.Health, 44)}</td><td>${t(o.Stock, o.Cap)}</td><td>${o.Kind === 'Factory' ? '' : t(o.Fuel, o.Cap)}</td></tr>`).join('') + '</table>';
-    const br = W.Objs.filter(o => own(o) && o.Kind === 'Bridge' && o.Flow > 1).sort((a, b) => b.Flow - a.Flow).slice(0, 6);
-    if (br.length) h += '<h2>Chokepoints <span class="dim">bridges by supply traffic</span></h2><table>' + br.map(o => `<tr class="click" data-act="sel" data-t="o" data-id="${o.Id}"><td>${esc(o.Name)}</td><td class="n">~${Math.round(o.Flow)} t/day</td><td>${bar(o.Health)}</td></tr>`).join('') + '</table>';
-    const co = W.Convoys.filter(own);
-    h += `<h2>En route <span class="dim">(${co.length})</span></h2>` + (co.length ? '<table><tr><th>Transport</th><th>To</th><th class="n">Ammo / fuel</th></tr>'
-      + co.map(c => `<tr class="click" data-act="sel" data-t="c" data-id="${c.Id}"><td>${esc(c.What)}<br><span class="dim">${c.Trucks} ${c.Navy ? 'ships' : c.Ship ? 'holds' : c.Rail ? 'wagons' : 'trucks'}</span></td><td>${esc(c.To)}${c.Troops ? `<br><span class="dim">${esc(c.Troops)}</span>` : ''}</td><td class="n">${c.Troops ? '–' : `${Math.round(c.Tons)} / ${Math.round(c.Fuel)} t`}</td></tr>`).join('') + '</table>' : '<p class="note">none</p>');
-    const low = W.Units.filter(own).sort((a, b) => Math.min(a.Supply, a.Fuel) - Math.min(b.Supply, b.Fuel)).slice(0, 15);
-    h += '<h2>Unit supply <span class="dim">lowest first</span></h2><table><tr><th>Unit</th><th>Ammo</th><th>Fuel</th><th>Supply line</th></tr>'
-      + low.map(u => `<tr class="click" data-act="sel" data-t="u" data-id="${u.Id}" title="${esc(u.Why)}"><td>${esc(u.Name)}<br><span class="dim">${esc(W.ob.get(u.Dp)?.Name ?? '')}</span></td><td>${bar(u.Supply, 44)}</td><td>${bar(u.Fuel, 44)}</td><td>${u.Line > 0 ? `<span class="mono">${pct(u.Line)}</span>` : '<span class="warn">cut off</span>'}</td></tr>`).join('') + '</table>';
-    return h;
-  },
 
-  sqn() {
-    let h = '<h2>Friendly squadrons</h2><table><tr><th>Squadron</th><th>Base</th><th class="n">Ready</th><th class="n">Rep.</th><th class="n">Lost</th><th class="n">Pilots</th></tr>';
-    for (const q of W.Sqns.filter(own)) {
-      const act = q.Pilots.filter(p => p.Status === 'active').length;
-      h += `<tr class="click" data-act="pilots" data-id="${q.Id}"><td>${open.has(q.Id) ? '▾' : '▸'} <b>${esc(q.Name)}</b>${q.Player ? ' <span class="tag">playable</span>' : ''}<br><span class="dim">${typ(q.Type)} · ${q.Roles.join(', ')}</span></td><td>${esc(baseName(q))}</td><td class="n">${q.Ac}/${q.Size}</td><td class="n">${q.Repair}</td><td class="n">${q.Lost}</td><td class="n">${act}/${q.Pilots.length}</td></tr>`;
-      if (open.has(q.Id)) h += `<tr><td colspan="6" style="padding:4px 0 10px 18px"><table><tr><th>Pilot</th><th>Skill</th><th class="n">Sorties</th><th class="n">Kills</th><th>Fitness</th><th>Status</th></tr>`
-        + q.Pilots.map(p => `<tr><td>${esc(p.Name)}</td><td>${SKILL[p.Skill] ?? p.Skill}</td><td class="n">${p.Sorties}</td><td class="n">${p.Kills}</td><td>${bar(Math.max(0, 1 - p.Fatigue), 50)}</td><td class="${p.Status === 'active' ? '' : /missing|KIA|captured/i.test(p.Status) ? 'red' : 'warn'}">${esc(p.Status)}</td></tr>`).join('') + '</table></td></tr>';
-    }
-    h += '</table><h2>Enemy <span class="dim">known squadrons</span></h2><table><tr><th>Squadron</th><th>Type</th><th>Base</th></tr>'
-      + W.Sqns.filter(q => !own(q)).map(q => `<tr><td>${esc(q.Name)}</td><td>${typ(q.Type)}</td><td>${esc(baseName(q))}</td></tr>`).join('') + '</table>';
-    return h;
-  },
   pilot() {
     const L = W.Logbook || [], c = me();
     let h = `<h2>Your pilot</h2><p>DCS player name <input data-chg="me" value="${esc(W.Me)}" placeholder="as in DCS" style="width:150px"> <span class="dim">the logbook follows this name – set by your first sortie</span></p>`;
@@ -107,27 +56,7 @@ export const PANEL = {
 export const FTABS = [['list', 'Frag order'], ['plan', 'Plan'], ['wpn', 'Weapons'], ['kit', 'Cartridge'], ['go', 'Start']];
 export const ART = { 'Air-to-air': ['CAP', 'Escort', 'Sweep'], 'Air-to-ground': ['Strike', 'OCA', 'CAS', 'BAI', 'Interdiction', 'Antiship'], 'SEAD/DEAD': ['SEAD', 'DEAD', 'Jammer'] };
 export const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, n]) => `<button data-act="${act}" data-v="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}</span>`;
-export const myFlight = () => W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null;
-export const playable = f => !!W.sq.get(f.Sqn)?.Player;
-export const takeable = f => own(f) && playable(f) && !W.Mission && (!f.Player || !!W.You && !f.Owner) && (!W.You || W.Mp) && ['planned', 'airborne', 'on task'].includes(f.Status);
-export const dur = m => m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} h` : `${m} min`;
-export const pkName = p => p?.Name || (p ? `Package ${p.Code || p.Id}` : '');
-export const tgt = f => pkName(W.pk.get(f.Pkg));
-export const mixTxt = mix => Object.entries(mix).map(([t, n]) => `${t} ${n.map(a => '×' + a).join(' ')}`).join('  ');
-export const kitOf = t => W.Kits[t] || {};
 
-/// Status for humans: colour + word + when
-export function fstat(f) {
-  const m = Math.round((T(f.Takeoff) - now()) / 60e3);
-  switch (f.Status) {
-    case 'planned': return m > 25 ? ['plan', f.Status, `takeoff in ${dur(m)}`] : ['soon', m > 0 ? 'starting soon' : 'taxiing', m > 0 ? `takeoff in ${m} min – tight for a cold start` : 'takeoff now'];
-    case 'airborne': return ['air', f.Status, `for ${dur(-m)} · landing ${hm(f.Land)}`];
-    case 'on task': return ['ops', f.Status, `TOT ${hm(f.Tot)} · landing ${hm(f.Land)}`];
-    case 'RTB': case 'aborted': return ['back', f.Status, `landing ${hm(f.Land)}`];
-    case 'landed': return ['done', f.Status, `landed ${hm(f.Land)}`];
-    default: return ['lost', f.Status, ''];
-  }
-}
 
 /// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
 /// is over the target. Any element a player unit flies can be selected - selecting it builds the package as
@@ -142,10 +71,6 @@ export function propRow(r, e) {
 }
 
 /// Element row of an ordered package: its flight, what it is doing, whether the player can take the seat.
-/// Route risk of a package (tasks.txt): 1-4 like the difficulty stars, so the player reads both the same way
-export const band = v => v >= 14 ? 4 : v >= 8 ? 3 : v >= 4 ? 2 : 1;
-export const risk = x => x && x.Risk != null ? ` <span title="threat along the route: ${Math.round(x.Risk)} air defense${x.Arisk ? ` + ${Math.round(x.Arisk)} enemy fighters` : ''} – band ${band(x.Risk)} of 4">⚔${band(x.Risk)}</span>` : '';
-export const stars = n => n ? ` <span class="dim" title="difficulty ${n} of 4">${'★'.repeat(n)}</span>` : '';
 export function fragRow(x, txt) {
   const [c, t, rel] = fstat(x), up = x.Status !== 'planned';
   return `<tr data-q="${esc(txt)}" data-fl="${x.Id}" class="fe click${x.Player ? ' me' : ''}${x.Id === sel?.id && sel.t === 'f' ? ' sel' : ''}" data-act="${x.Player ? 'cur' : 'foc'}" data-id="${x.Id}" title="${esc(x.Why)}"><td class="mono">${hm(x.Tot)}<div class="rel">${up ? `<span class="st ${c}">${t}</span> ` : ''}${esc(rel)}</div></td>`
@@ -160,7 +85,6 @@ export const of = { typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '
 export const ofSet = (k, v) => { of[k] = v; render(); };
 export const ofClear = () => { for (const k in of) of[k] = ''; render(); };
 export const qs = r => r.txt ?? '';
-export const tgtWp = x => x.Route.find(p => p.Kind === 'target' || p.Kind === 'orbit') || x.Route[x.Route.length - 1];
 /// Multiplayer: the host invites players (link + code), a player sees who they are in
 export const invite = () => W.You ? `<div class="msg">Joined as <b>${esc(W.You)}</b> – claim a flight below ("Claim" = slot opened by the host), plan it, the host generates the mission.</div>`
   : !W.Mp ? '' : W.Invite ? `<div class="msg">Players open in their browser: ${W.Invite.Ips.map(ip => `<b class="mono">http://${ip}:${W.Invite.Port}/?code=${W.Invite.Code}</b>`).join(' or ') || 'no network found'}<br>Online: ${W.Online.length ? W.Online.map(esc).join(', ') : 'nobody yet'} · over the internet they need a VPN (e.g. the one you use for the DCS server) or port ${W.Invite.Port} forwarded</div>`

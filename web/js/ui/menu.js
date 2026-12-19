@@ -3,7 +3,7 @@ import { newc } from './../main.js';
 import { label, map } from './../map/map.js';
 import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, deckable, dlg, dtg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
 import { render } from './shell.js';
-import { takeable } from './windows.js';
+import { takeable } from './kit.js';
 export let saves = [];                   // the save list of the menu
 
 // ---------- The selection card: what the map pointer picked ----------
