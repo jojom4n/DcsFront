@@ -1,4 +1,4 @@
-import { screen } from './ui/forms.js';
+import { screen } from './ui/menu.js';
 import { front, objs, terr, threats, towns, units } from './map/layers.js';
 import { map } from './map/map.js';
 import { down, pending } from './ui/route-edit.js';

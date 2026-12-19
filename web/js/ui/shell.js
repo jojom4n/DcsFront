@@ -1,7 +1,7 @@
 import { rehover } from './../map/layers.js';
 import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
 import { spdOpen, tplus } from './../main.js';
-import { info, screen } from './forms.js';
+import { info, screen } from './menu.js';
 import { PANEL, me } from './windows.js';
 import { $, C, COL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a

@@ -1,12 +1,12 @@
 import { towns, units } from './../map/layers.js';
 import { newc } from './../main.js';
 import { label, map } from './../map/map.js';
-import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, deckable, dlg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
+import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, deckable, dlg, dtg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
 import { render } from './shell.js';
 import { takeable } from './windows.js';
 export let saves = [];                   // the save list of the menu
 
-// ---------- Auswahl ----------
+// ---------- The selection card: what the map pointer picked ----------
 
 export function info() {
   const el = $('#info'), o = item(sel);
@@ -63,8 +63,8 @@ export const INFO = {
     if (f.Src) return `<h3 class="${f.Side}">Air contact</h3>` + kv([['Count', `${f.N} aircraft`], ['Altitude MSL', `approx. ${Math.round(f.Alt / FT / 1000)}k ft`], ['Reported', `${esc(f.Src)}${f.Takeoff ? ' · ' + ago(f.Takeoff) : ''}`]]);
     const pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn);
     let h = `<h3 class="${f.Side}"><span class="mono">${esc(f.Callsign)}</span>${f.Player ? ` <span class="tag">${W.Mp ? esc(f.Owner || 'open slot') : 'your flight'}</span>` : ''}</h3><div>${typ(f.Type)} ×${f.Alive}/${f.N} · ${chip(f.Task)} · <b>${esc(f.Status)}</b></div>`
-      + kv([['Squadron', esc(q?.Name ?? '')], ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}</span>`], ['Package', pk ? `<b class="mono">#${pk.Code}</b> ${esc(pk.Task)}${pk.Name ? ' · ' + esc(pk.Name) : ''}` : '–'], ['Loadout', esc(f.Load) || '–'],
-        ['Radio', `<span class="mono">${f.Freq.toFixed(2)} MHz${f.Tacan ? ` · TACAN ${f.Tacan}X` : ''}</span>`], f.Result && ['Result', esc(f.Result)]]);
+      + kv([['Squadron', esc(q?.Name ?? '')], ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}`], ['Package', pk ? `<b class="mono">#${pk.Code}</b> ${esc(pk.Task)}${pk.Name ? ' · ' + esc(pk.Name) : ''}` : '–'], ['Loadout', esc(f.Load) || '–'],
+        ['Radio', `<span class="mono">${f.Freq.toFixed(2)} MHz${f.Tacan ? ` · TACAN ${f.Tacan}X` : ''}`], f.Result && ['Result', esc(f.Result)]]);
     if (f.Why) h += `<p class="why">${esc(f.Why)}</p>`;
     if (takeable(f)) h += `<div class="btnrow"><button class="go" data-act="take" data-id="${f.Id}">${f.Player ? 'Claim this flight' : f.Status === 'planned' ? 'Take this flight' : 'Take over (air start)'}</button></div>`;
     if (editable(f)) h += '<p class="note">Route: drag waypoints · Alt+click on the line = insert · right-click = delete</p>';
@@ -105,6 +105,7 @@ export const CVS = [['CVN_75', 'Supercarrier (CVN-75 Truman)'], ['Stennis', 'Ste
 export const PCT = [50, 75, 100, 125, 150].map(v => [v, v + ' %']);
 export const DIFF = [['Air', 'Air', PCT], ['Ground', 'Ground', PCT], ['Sam', 'Air defense', PCT], ['Skill', 'Pilots', [[-1, 'Rookie'], [0, 'Normal'], [1, 'Veteran'], [2, 'Ace']]], ['Supply', 'Supply', PCT]];
 
+/// The main menu: an operation cover sheet - stamp, day plate, the archive as a card wall.
 export function screen() {
   const el = $('#screen');
   if (st.screen === 'map') return put(el, '');
@@ -113,12 +114,14 @@ export function screen() {
   if (st.screen === 'menu') {
     const sv = saves[saveSel], hasArch = saves.some(x => !x.Current), canLoad = hasArch && !(sv && sv.Current), keys = S.Nodes.filter(n => n.Key === n.Id);
     const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
-    return put(el, `<div class="scr menu"><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div><div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
+    return put(el, `<div class="scr menu"><div class="m-stamp">FRAG ORDER 001<br>${esc(S.Setup).toUpperCase()}</div><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div>
+      <div class="m-day">${hasWar ? `<b class="mono">${d}</b><span>day of the war · ${dtg(W.Time)}</span>` : '<b class="mono">—</b><span>no war on the board</span>'}</div>
+      <div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
       <button class="mi primary" data-act="cont" ${hasWar || W.Save ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideName(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : W.Save ? `Saved war: ${esc(sname(W.Save))} · ${esc(String((saves.find(x => x.File === W.Save) || {}).T || '').slice(0, 16).replace('T', ' '))}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
       <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DcsFront\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Campaign</div></div>
-      <div class="menu-r"><div class="card"><div class="card-h">Saves</div><div class="saves">${saves.length ? saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.Name)}</b><span>${esc(x.Setup)} · day ${x.Day}</span><span>${x.Current ? 'current war' : 'saved war'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this campaign">✕</button></span></div>`).join('') : '<div class="dim" style="padding:6px 0">No saved campaigns yet.</div>'}</div></div>
+      <div class="menu-r"><div class="card"><div class="card-h">Campaign archive</div><div class="saves">${saves.length ? saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.Name)}</b><span>${esc(x.Setup)} · day ${x.Day}</span><span>${x.Current ? 'current war' : 'saved war'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this campaign">✕</button></span></div>`).join('') : '<div class="dim" style="padding:6px 0">No saved campaigns yet.</div>'}</div></div>
       ${hasWar ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideName(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
         <span>Front</span><span>${mineK} of ${keys.length} key towns held</span>${W.Over ? `<span>Result</span><span class="warn">${esc(W.Over)}</span>` : ''}

@@ -2,6 +2,11 @@
    Nocturne tokens; the menu gets its own face in the menu commit. */
 
 #screen:empty { display: none; }
+.m-stamp { position: absolute; top: 34px; right: 44px; transform: rotate(-3.5deg); border: 2px solid rgba(240, 192, 79, .5); color: rgba(240, 192, 79, .55); padding: 7px 14px; font: 700 11px/1.5 var(--mf); letter-spacing: .22em; text-transform: uppercase; text-align: center; pointer-events: none; z-index: 2; }
+.m-day { display: flex; align-items: baseline; gap: 14px; margin: 26px 0 6px; }
+.m-day b { font: 600 64px/1 var(--mf); color: var(--accent); letter-spacing: -.02em; }
+.m-day span { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .16em; }
+.tagline { margin: 6px 0 34px; }
 .scr { position: absolute; inset: 0; z-index: 40; display: flex; background: linear-gradient(90deg, rgba(7, 10, 16, .97) 0, rgba(7, 10, 16, .9) 520px, rgba(7, 10, 16, .55) 100%); }
 .menu { padding: 9vh 5vw 5vh; gap: 5vw; overflow: auto; }
 .menu-l { width: min(420px, 40vw); display: flex; flex-direction: column; flex: none; }

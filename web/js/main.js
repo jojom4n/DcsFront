@@ -1,4 +1,4 @@
-import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/forms.js';
+import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
 import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
