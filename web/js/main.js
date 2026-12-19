@@ -6,6 +6,7 @@ import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, 
 import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
+import { palKey, palOpen } from './ui/palette.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -77,6 +78,7 @@ export const ACT = {
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  pal: () => palOpen(true),
   ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
     mapEl.classList.toggle('ruler-on', ruler.on); render(); },
   take: d => run(async () => { await api('take', { Flight: +d.id }); setSel({ t: 'f', id: +d.id }); st.cur = +d.id; st.ftab = 'plan'; openWin('frag'); }),
@@ -203,6 +205,7 @@ document.addEventListener('toggle', e => { if (e.target.dataset?.tog === 'rep') 
 addEventListener('keydown', e => {
   const a = document.activeElement;
   if (a && (/SELECT|TEXTAREA/.test(a.tagName) || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)))) return;
+  if (palKey(e)) return;
   if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { if (ruler.on && (ruler.a || ruler.b)) { ruler.a = ruler.b = ruler.h = null; redraw(); return; } setSel(null); render(); } return; }
   if (st.screen !== 'map' || !W) return;
   const w = Object.entries(WINS).find(([, [, k]]) => k === e.key);
