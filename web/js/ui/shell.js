@@ -6,8 +6,10 @@ import { ato } from './ato.js';
 import { log } from './log.js';
 import { me } from './kit.js';
 import { sqn } from './sqn.js';
-import { PANEL } from './windows.js';
+import { deb } from './deb.js';
 import { ev } from './ev.js';
+import { frag } from './frag.js';
+import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, C, COL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
@@ -106,7 +108,7 @@ export function layers() {
 
 // ---------- Windows: wall left, console right, drawer below ----------
 export const DOCK = { sit: 'L', ev: 'L', frag: 'R' };
-export const RENDER = { sit, ev, ato, log, sqn };
+export const RENDER = { sit, ev, ato, log, sqn, frag, deb, pilot };
 export const BTM = ['ato', 'log', 'sqn', 'deb', 'pilot'];                 // the tabbed drawer along the bottom edge
 export const HGT = { ato: 300, log: 340, sqn: 340, deb: 360, pilot: 320 };
 export const winState = id => st.wins[id] || (st.wins[id] = { open: false });
@@ -131,7 +133,7 @@ export function wins() {
     }
     el.classList.toggle('min', !!w.min);
     put(el.querySelector('.sub'), SUB[id]());
-    if (!w.min) put(el.querySelector('.win-b'), (RENDER[id] || PANEL[id])());
+    if (!w.min) put(el.querySelector('.win-b'), RENDER[id]());
   }
   // the drawer: tabs for every open support window, one body
   const b = $('#dock-B'), openB = BTM.filter(id => winState(id).open);
@@ -144,7 +146,7 @@ export function wins() {
   const body = b.querySelector('.dbody');
   body.style.setProperty('--h', (HGT[cur] || 320) + 'px');
   document.documentElement.style.setProperty('--db', (HGT[cur] || 320) + 46 + 'px');
-  put(body, (RENDER[cur] || PANEL[cur])());
+  put(body, RENDER[cur]());
 }
 
 export const SUB = {

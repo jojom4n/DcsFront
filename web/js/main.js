@@ -3,7 +3,7 @@ import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } fr
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
-import { crew, invite, ofClear, ofSet } from './ui/windows.js';
+import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
 // ---------- Interface state (written by the actions here) ----------

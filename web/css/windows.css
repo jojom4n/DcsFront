@@ -105,6 +105,11 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .risk.r3 { color: var(--warn); } .risk.r4 { color: var(--red); }
 
 /* ---------- Frag order console ---------- */
+
+/* the tasking filter bar stays above the package list while it scrolls */
+.ftools { position: sticky; top: 20px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 -16px 12px; padding: 8px 16px; background: var(--panel2); border-bottom: 1px solid var(--line); }
+.ftools select { padding: 3px 5px; font-size: 12px; }
+.dbody .ftools { top: 22px; }
 .ftbl td { padding: 8px 6px; vertical-align: top; }
 .ftbl tr.me td { background: color-mix(in oklab, var(--accent) 9%, transparent); }
 .ftbl tr.sep td { padding: 12px 6px 4px; border-top: 1px solid var(--line); font: 700 10.5px/1 var(--mf); color: var(--faint); text-transform: uppercase; letter-spacing: .1em; white-space: nowrap; }
