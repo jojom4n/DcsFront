@@ -1,6 +1,6 @@
 import { HB, inv, map, pt, redraw } from './../map/map.js';
 import { S, T, W, api, assess, editable, form, iso, item, mapEl, rt, ruler, run, sel, setAssess, setSel, toast } from './../state.js';
-import { render } from './windows.js';
+import { render } from './shell.js';
 // ---------- Pointer state on the map (written here, read by put() and the windows) ----------
 export let down = false, drag = null, pending = null, panning = false, clickGuard = false;
 

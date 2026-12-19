@@ -3,7 +3,8 @@ import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } fr
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
-import { crew, invite, me, ofClear, ofSet, openWin, render, topbar, tplusTxt, wins } from './ui/windows.js';
+import { crew, invite, me, ofClear, ofSet } from './ui/windows.js';
+import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -84,7 +85,7 @@ export const ACT = {
   tacview: () => run(() => api('tacview', {})),
   invite: () => run(() => api('invite', {})),
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
-  myflt: () => { st.ftab = 'plan'; openWin('frag'); },
+  dcur: d => { st.dtab = d.id; saveSt(); render(); },
   ftab: d => { st.ftab = d.v; openWin('frag'); },
   oclear: ofClear,
   crew: d => run(() => { const f = W.pf, c = [...crew(f)]; c[+d.i] = c[+d.i] === 'P' ? 'K' : 'P'; return api('flight', { Flight: f.Id, Crew: c.join('') }); }),

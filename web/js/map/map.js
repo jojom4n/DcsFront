@@ -64,6 +64,8 @@ export function padBox() {
     if ((q.left + q.right) / 2 < mid) l = Math.max(l, q.right - m.left); else r = Math.max(r, m.right - q.left);
     t = Math.max(t, q.top - m.top); b = Math.max(b, m.bottom - q.bottom);
   }
+  const dB = document.getElementById('dock-B');                               // the drawer spans the bottom edge: it hands over its own height
+  if (dB && !dB.hidden) { const q = dB.getBoundingClientRect(); b = Math.max(b, m.bottom - q.top); }
   // Past a share of the window the panels stop handing their ground to the camera and simply overlap the map:
   // with the Frag order, the layer box and a target card open on a 1365x768 screen they took 1259 of 1365 px,
   // and a camera with no room left neither frames the front nor answers fitBounds at all (MapLibre moves
@@ -71,7 +73,7 @@ export function padBox() {
   const limW = Math.max(0, m.width * 0.66 - 72), limH = Math.max(0, m.height * 0.66 - 60);
   if (l + r > limW) { const k = limW / (l + r); l *= k; r *= k; }
   if (t + b > limH) { const k = limH / (t + b); t *= k; b *= k; }
-  return [Math.max(52, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the top bar and the rail are always there
+  return [Math.max(80, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the command bar, the ticker and the rail are always there
 }
 export function free() { const [t, r, b, l] = padBox(); return { w: Math.max(200, cw() - l - r), h: Math.max(200, ch() - t - b) }; }
 /// fr grown by dx/dy world pixels: the biggest viewport that still holds the free area. The latitude grows

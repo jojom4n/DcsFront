@@ -1,0 +1,151 @@
+import { rehover } from './../map/layers.js';
+import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
+import { spdOpen, tplus } from './../main.js';
+import { info, screen } from './forms.js';
+import { PANEL, me } from './windows.js';
+import { $, C, COL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+// Layout: situation wall left, tasking console right, the support windows in a
+// tabbed drawer along the bottom edge - the map keeps the middle of the picture.
+
+export function render() {
+  if (!W) return;
+  if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
+  else if (W.You) st.screen = 'map';                                        // player: no main menu
+  const onMap = st.screen === 'map';
+  if (onMap && !mapEntered) { setMapEntered(true); if (map) actionFit(); }   // entering the map frames the front, not the sea the terrain box also holds
+  if (!onMap) setMapEntered(false);
+  screen();
+  for (const s of ['#top', '#rail', '#wins', '#tick']) $(s).style.display = onMap ? '' : 'none';
+  if (onMap) { topbar(); ticker(); dock(); layers(); wins(); } else $('#layers').hidden = true;
+  info();
+  $('#over').hidden = !(W.Over || W.Truce) || !onMap;
+  $('#over').innerHTML = W.Over ? esc(W.Over) : W.Truce ? `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>` : '';
+  setPad();                                                 // the map is centred in what the panels leave free: they change with every render
+  rehover();                                                // and the row under the pointer was rebuilt with them
+  redraw();
+}
+
+/// The readiness bar: everything the commander checks without opening a window -
+/// operation, war time, clock, phase, weather, alerts, your own flight.
+export function topbar() {
+  const d = Math.floor((now() - T(W.Start)) / 864e5) + 1, dn = new Date(now()).getUTCHours(), run = W.Speed || st.run;
+  const p = W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null;
+  let right = '';
+  if (W.Mission) right = `<div class="stat live ${W.MissionLive ? 'ok' : 'warn'}" title="${esc(W.MissionFile)}"><i></i>${W.MissionLive ? 'DCS mission running' : 'Mission ready – open in DCS'}</div><button class="danger" data-act="end" ${W.You ? 'hidden' : ''}>End mission</button>`;
+  else if (p) {
+    const dt = Math.round((T(p.Takeoff) - now()) / 60e3);
+    right = `<div class="pf" data-act="myflt" style="cursor:pointer" title="Open planning · Takeoff ${hm(p.Takeoff)} · TOT ${hm(p.Tot)} · ${esc(p.Task)}"><span class="lbl">Your flight</span><b class="mono">${esc(p.Callsign)}</b><span class="cd mono">${dt > 0 ? `T−${Math.floor(dt / 60)}:${pad2(dt % 60)}` : esc(p.Status)}</span></div><button class="pri" data-act="fly" ${p.Status !== 'planned' ? 'disabled' : ''} ${W.You ? 'hidden' : ''}>Fly</button>`;
+  }
+  const dd = spdOpen && !W.Mission ? `<div class="dd">${S.Speeds.filter(v => v).map(v => `<button data-act="setrun" data-v="${v}" class="${v === run ? 'sel' : ''}"><span class="mono">${v}×</span>${v === 1 ? '<span class="dim">real time</span>' : ''}</button>`).join('')}<span class="ddsep"></span><button data-act="plus1"><span class="mono">+1 h</span><span class="dim">skip ahead</span></button></div>` : '';
+
+  // readiness chips: phase, weather, the alerts that mean "act now"
+  const x = W.Wx, ph = W.Cmd.Set ? W.Cmd.Set : W.Cmd.Phase;
+  const front = x.FrontKm > 40 && x.FrontKmh ? `<span class="alert" title="weather front inbound"><i></i>front in ~${Math.round(x.FrontKm / x.FrontKmh)} h</span>` : x.FrontKm > -40 ? '<span class="alert" title="no new strikes while the front sits over the front line"><i></i>weather hold</span>' : '';
+  const rd = `<div class="rd">
+    <button class="pill" data-act="win" data-id="sit" title="Air campaign phase – Situation window"><b>${ph}</b>${esc(S.Phases[W.Cmd.Phase])}${W.Cmd.Set ? ' locked' : ''}</button>
+    <span class="wx" title="cloud base · wind · pressure"><b>${Math.round(x.Cloud * 100)}%</b> cloud · <b>${String(Math.round(x.WindDir) % 360).padStart(3, '0')}°/${Math.round(x.Wind / 0.514444)} kt</b></span>
+    ${W.Downed ? `<span class="alert" title="${W.Downed} pilot(s) missing - CSAR under way"><i></i>CSAR</span>` : ''}${front}
+  </div>`;
+  put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'} · seed <span class="mono">${W.Seed}</span></small></div>
+    <div class="clk" title="War time (local) · ${dtg(W.Time)}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
+    <div class="tc" ${W.You ? 'hidden' : ''}><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
+    <span class="grow"></span>${rd}${right}<button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
+}
+export const pad2 = n => String(n).padStart(2, '0');
+
+/// The despatch ticker: the last reports scroll under the bar - the war writes itself.
+function ticker() {
+  const el = $('#tick');
+  const ev = (W.Events || []).slice(-7).reverse();
+  const news = (W.News || []).slice(-2).map(l => l.split('|')).map(n => `FLD ${hm(n[0])} ${n[1]}`);
+  const line = [...news, ...ev.map(e => `${hm(e.T)} ${esc(e.Text)}`)].map(s => `<b>◈</b>${s}`).join('<span style="opacity:.4"> ◆ </span>');
+  if (!line) { el.hidden = true; el._h = ''; return; }
+  el.hidden = false;
+  put(el, `<div class="mq" style="animation-duration:${Math.max(18, line.length * .42)}s"><span>${line}</span><span>${line}</span></div>`);
+}
+
+export function dock() {
+  const p = W.pf, dot = { frag: p && p.Status === 'planned', deb: W.Debrief.length && !st.wins.deb?.open };
+  put($('#rail'), Object.entries(WINS).map(([id, [t, k, s]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><span class="k">${k}</span><span class="t">${s}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
+    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><span class="k">E</span><span class="t">Layers</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L13.5 2.5 M6 8 l2 2 M8.5 5.5 l2 2 M11 3 l2 2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
+}
+
+export function layers() {
+  const el = $('#layers');
+  el.hidden = !st.layOpen;
+  if (!st.layOpen) return;
+  const cb = (k, t, tip = '') => `<label title="${tip}"><input type="checkbox" data-lay="${k}" ${lay[k] ? 'checked' : ''}> ${t}</label>`;
+  const sw = s => `<svg width="18" height="14" viewBox="0 0 18 14">${s}</svg>`;
+  put(el, `<div class="lh"><span>Layers</span><span class="grow"></span><button class="ib" data-act="layt" title="Close">×</button></div><div class="lb">
+    <h4>Chart</h4><label title="Satellite uses Esri tiles online; DCS and Relief are rendered locally from the height grid">Basemap <select data-bm>${Object.entries(BMN).filter(([v]) => S.Tiles.img || v !== 'game').map(([v, n]) => `<option value="${v}"${lay.bm === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${cb('terr', 'Territory and front')}${cb('borders', 'Borders', 'Internationally recognized country borders (Natural Earth)')}${cb('country', 'Country names', 'Name of every state (Natural Earth)')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}
+    <h4>Contacts</h4>${cb('units', 'Ground units')}${cb('objs', 'Targets')}${cb('conv', 'Convoys, trains, freighters')}${cb('supply', 'Supply lines', 'Unit → depot (colour = supply level), convoy routes')}${cb('air', 'Flights')}
+    <label title="Own flights as planned at now + x">Plan peek <input type="range" data-rng="tplus" min="0" max="240" step="5" value="${tplus}"><span class="v">${tplusTxt()}</span></label>
+    <h4>Air defence</h4>${cb('threats', 'SAM engagement rings')}${cb('radar', 'Radar cover', 'EW radars out to the radar horizon, altitude AGL')}
+    <label>Fly altitude AGL <input type="range" data-rng="alt" min="0" max="40000" step="1000" value="${lay.alt}"><span class="v">${Math.round(lay.alt / 1000)}k ft</span></label>
+    <div class="legend">
+      ${sw(`<rect x="1" y="2" width="16" height="10" fill="${COL.Blue}" stroke="${C.sym}"/>`)}<span>friendly unit</span>
+      ${sw(`<path d="M9,1L16,7L9,13L2,7Z" fill="${COL.Red}" stroke="${C.sym}"/>`)}<span>enemy</span>
+      ${sw(`<circle cx="9" cy="7" r="5" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>airbase</span>
+      ${sw(`<path d="M9,2L15,12H3Z" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>SAM site</span>
+      ${sw(`<rect x="4" y="2" width="10" height="10" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>depot</span>
+      ${sw(`<rect x="2" y="5" width="14" height="4" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>bridge</span>
+      ${sw(`<rect x="0" y="4" width="18" height="6" fill="${COL.None}" stroke="${C.sym}"/><path d="M6,4V10M12,4V10" stroke="${C.sym}"/>`)}<span>freight train</span>
+      ${sw(`<path d="M0,6H18L15,12H3Z" fill="${COL.None}" stroke="${C.sym}"/>`)}<span>freighter</span>
+      ${sw(`<path d="M1,7H17" stroke="${C.front}" stroke-width="2.5"/>`)}<span>front line</span>
+      ${sw(`<path d="M4,2L14,12M14,2L4,12" stroke="${C.front}" stroke-width="2.5"/>`)}<span>hot spot</span>
+    </div>
+    <p class="note">Wheel = zoom · drag = pan · click = select. Own planned flight: drag waypoints, Alt+click on the route = insert, right-click = delete.</p></div>`);
+}
+
+// ---------- Windows: wall left, console right, drawer below ----------
+export const DOCK = { sit: 'L', ev: 'L', frag: 'R' };
+export const BTM = ['ato', 'log', 'sqn', 'deb', 'pilot'];                 // the tabbed drawer along the bottom edge
+export const HGT = { ato: 300, log: 340, sqn: 340, deb: 360, pilot: 320 };
+export const winState = id => st.wins[id] || (st.wins[id] = { open: false });
+export function openWin(id, on = true) {
+  const w = winState(id); w.open = on; if (on) w.min = false;
+  if (on && BTM.includes(id)) st.dtab = id;                               // the drawer shows the window you asked for
+  saveSt(); render();
+}
+
+export function wins() {
+  const box = $('#wins');
+  if (!box.children.length) box.innerHTML = '<div class="dock" id="dock-L"></div><div class="dock" id="dock-R"></div><div id="dock-B" hidden><div class="dtabs"></div><div class="dbody"></div></div>';
+  for (const [id, [t, key]] of Object.entries(WINS)) {
+    if (BTM.includes(id)) continue;
+    const w = winState(id);
+    let el = document.getElementById('w-' + id);
+    if (!w.open) { el?.remove(); continue; }
+    if (!el) {
+      el = document.createElement('section'); el.id = 'w-' + id; el.className = 'win'; el.dataset.win = id;
+      el.innerHTML = `<header class="win-h"><b class="ttl">${t}</b><span class="sub"></span><span class="grow"></span><button class="ib" data-act="wmin" data-id="${id}" title="Collapse">–</button><button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${key})">×</button></header><div class="win-b"></div>`;
+      $('#dock-' + (DOCK[id] || 'L')).append(el);
+    }
+    el.classList.toggle('min', !!w.min);
+    put(el.querySelector('.sub'), SUB[id]());
+    if (!w.min) put(el.querySelector('.win-b'), PANEL[id]());
+  }
+  // the drawer: tabs for every open support window, one body
+  const b = $('#dock-B'), openB = BTM.filter(id => winState(id).open);
+  if (!openB.length) { b.hidden = true; b._h = ''; document.documentElement.style.setProperty('--db', '0px'); return; }
+  b.hidden = false;
+  if (!openB.includes(st.dtab)) st.dtab = openB[0];
+  const cur = st.dtab, [t, key] = WINS[cur];
+  put(b.querySelector('.dtabs'), openB.map(id => `<button class="dtab ${id === cur ? 'on' : ''}" data-act="dcur" data-id="${id}"><span class="k">${WINS[id][1]}</span>${WINS[id][2]}<button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${WINS[id][1]})">×</button></button>`).join('')
+    + `<span class="sub">${SUB[cur]()}</span><span class="grow"></span><span class="dhint">key ${key} · ${esc(t)}</span>`);
+  const body = b.querySelector('.dbody');
+  body.style.setProperty('--h', (HGT[cur] || 320) + 'px');
+  document.documentElement.style.setProperty('--db', (HGT[cur] || 320) + 46 + 'px');
+  put(body, PANEL[cur]());
+}
+
+export const SUB = {
+  sit: () => `Phase ${W.Cmd.Phase} · ${esc(S.Phases[W.Cmd.Phase])}`,
+  ato: () => `${W.Flights.filter(f => own(f) && f.Status === 'planned').length} planned · ${W.Flights.filter(f => own(f) && UP.includes(f.Status)).length} airborne`,
+  frag: () => { const n = W.Pkgs.filter(p => T(p.Tot) > now() && W.Flights.some(f => f.Pkg === p.Id && !/landed|lost|cancelled/.test(f.Status))).length; return `${n} packages ordered · ${(W.Proposals ?? []).length} packages offered`; },
+  log: () => `${W.Convoys.filter(own).length} transports en route`,
+  sqn: () => `${W.Sqns.filter(own).reduce((a, q) => a + q.Ac, 0)} aircraft ready`,
+  ev: () => `${W.Events.length} reports`,
+  deb: () => W.Debrief.length ? 'last DCS mission' : 'no mission yet',
+  pilot: () => { const c = me(); return c ? `${esc(c.Rank)} ${esc(c.Name)} · ${esc(c.Status)}` : 'no pilot yet'; },
+};

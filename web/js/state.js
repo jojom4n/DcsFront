@@ -2,7 +2,7 @@ import { screen } from './ui/forms.js';
 import { front, objs, terr, threats, towns, units } from './map/layers.js';
 import { map } from './map/map.js';
 import { down, pending } from './ui/route-edit.js';
-import { render, wins } from './ui/windows.js';
+import { render, wins } from './ui/shell.js';
 'use strict';
 // DcsFront - interface (design v2): full-screen map on a canvas (DCS coordinates x = north, z = east), windows float above it.
 // Data from /api/state (every second).

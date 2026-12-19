@@ -1,0 +1,33 @@
+/* DcsFront - "Nocturne" design tokens: deep-ink war room, gold as the single action
+   colour, faction colours shared by chrome, windows and map symbols (PAL mirrors these). */
+:root {
+  --bg0: #04060a;   /* the sea under the map */
+  --bg: #070a10;
+  --panel: rgba(10, 15, 21, .93);
+  --panel2: #0e151d;
+  --panel3: #152029;
+  --line: #1a2530;
+  --line2: #27333f;
+  --text: #e2e9f0;
+  --dim: #8fa0af;
+  --faint: #5b6a78;
+
+  --accent: #f0c04f;  /* gold: selection, action, TOTs - the only decorative hue */
+  --accent-hi: #ffcf66;
+  --on-accent: #171004;
+  --ok: #52c07a;
+  --warn: #e6b44a;
+  --red: #ef6a55;
+  --blue: #6fb7ff;
+  --none: #9aa6b0;
+
+  --fr: #6fb7ff;      /* friendly - identical on map symbols, tags and bars */
+  --ho: #ef6a55;      /* hostile */
+  --sea: #04060a;
+  --front: #f0c04f;
+
+  --f: 'Bahnschrift SemiCondensed', Bahnschrift, 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+  --mf: Consolas, 'Cascadia Mono', 'IBM Plex Mono', monospace;
+  --r: 2px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .55);
+}
