@@ -137,3 +137,6 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .nc-b { padding: 20px; }
 .nc-f { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .diff label { display: inline-flex; gap: 4px; align-items: center; margin-right: 8px; }
+
+.wxl { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--dim); }
+.wxl b { color: var(--text); font-weight: 500; font-family: var(--mf); font-size: 12px; }

@@ -3,6 +3,8 @@ import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
 import { spdOpen, tplus } from './../main.js';
 import { info, screen } from './menu.js';
 import { PANEL, me } from './windows.js';
+import { sit } from './sit.js';
+import { ev } from './ev.js';
 import { $, C, COL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 // tabbed drawer along the bottom edge - the map keeps the middle of the picture.
@@ -123,7 +125,7 @@ export function wins() {
     }
     el.classList.toggle('min', !!w.min);
     put(el.querySelector('.sub'), SUB[id]());
-    if (!w.min) put(el.querySelector('.win-b'), PANEL[id]());
+    if (!w.min) put(el.querySelector('.win-b'), id === 'sit' ? sit() : id === 'ev' ? ev() : PANEL[id]());
   }
   // the drawer: tabs for every open support window, one body
   const b = $('#dock-B'), openB = BTM.filter(id => winState(id).open);
