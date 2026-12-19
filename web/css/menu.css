@@ -21,12 +21,17 @@
 .mi.primary b { color: var(--accent); }
 .menu-foot { margin-top: auto; padding-top: 32px; color: var(--faint); font: 11px/1.7 var(--mf); }
 .menu-r { flex: 1; max-width: 600px; display: flex; flex-direction: column; gap: 12px; align-self: flex-start; margin-top: 70px; }
-.save { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; }
+.save { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 34px 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; }
 .save:last-child { border-bottom: 0; }
 .save:hover { background: var(--panel2); }
 .save.sel { background: var(--panel2); border-left-color: var(--accent); }
 .save b { font: 500 12.5px var(--mf); } .save span { color: var(--dim); font-size: 12px; }
 .saves { max-height: 34vh; overflow: auto; }
+.save .ib { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; }
+.save:hover .ib, .save.sel .ib { opacity: 1; }
+.save .ib:hover { color: var(--red); }
+.tagline em { font-style: normal; color: var(--faint); }
+.tagline { color: var(--text); }
 .sdet { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 8px 14px; padding: 14px; }
 .sdet > span:nth-child(odd) { color: var(--faint); font-size: 9.5px; text-transform: uppercase; letter-spacing: .12em; padding-top: 2px; }
 .newc { align-items: center; justify-content: center; background: rgba(7, 10, 16, .84); }

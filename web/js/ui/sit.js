@@ -1,6 +1,6 @@
 import { repOpen } from './../main.js';
 import { $, KIND, S, T, UP, W, ago, bar, day, esc, hm, kv, now, own, pct, sel } from './../state.js';
-
+import { pl } from './kit.js';
 // the air campaign phases the commander can force, plus Auto
 export const PRIO = [['OCA', 'Airbases (OCA)'], ['DEAD', 'Air defences (DEAD)'], ['Strike', 'Command, depots, industry'], ['Interdiction', 'Supply lines'], ['Antiship', 'Warships (anti-ship)'], ['BAI', 'Troops behind the front'], ['CAS', 'Close air support']];
 
@@ -34,8 +34,7 @@ export function sit() {
   h += '</table><h2>Forces</h2><div class="kpi">'
     + `<div><span>Friendly ground units</span><b>${mine.length}</b><small>Strength ${pct(avg(mine, 'Str'))} · Ammo ${pct(avg(mine, 'Supply'))} · Fuel ${pct(avg(mine, 'Fuel'))}</small></div>`
     + `<div><span>Enemy (detected)</span><b>${foe.length}</b><small>est. strength ${pct(avg(foe, 'Str'))}</small></div>`
-    + `<div><span>Aircraft ready</span><b>${ac}/${size}</b><small>${W.Flights.filter(f => own(f) && (UP.includes(f.Status))).length} flights airborne · ${lost} lost</small></div>`
-    + `<div><span>Air contacts</span><b>${W.Flights.filter(f => f.Src).length}</b><small>Radar / AWACS</small></div></div>`;
+    + `<div><span>Aircraft ready</span><b>${ac}/${size}</b><small>${pl(W.Flights.filter(f => own(f) && (UP.includes(f.Status))).length, 'flight')} airborne · ${lost} lost</small></div>`
   const tg = W.Objs.filter(o => !own(o) && o.Side !== 'None').sort((a, b) => a.Kind.localeCompare(b.Kind) || a.Name.localeCompare(b.Name));
   const aimed = new Set(W.Pkgs.filter(p => p.TargetKind === 'obj').map(p => p.Target));
   h += `<h2>Known targets <span class="dim">(${tg.length})</span></h2><table><tr><th>Target</th><th>Type</th><th>Condition</th><th>Seen</th></tr>`

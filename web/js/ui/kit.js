@@ -14,6 +14,8 @@ export const playable = f => !!W.sq.get(f.Sqn)?.Player;
 /// A seat a player can take now: single player selects the flight, multiplayer opens a client slot
 export const takeable = f => own(f) && playable(f) && !W.Mission && (!f.Player || !!W.You && !f.Owner) && (!W.You || W.Mp) && ['planned', 'airborne', 'on task'].includes(f.Status);
 
+/// One or many: "1 flight", "3 flights"
+export const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const dur = m => m >= 60 ? `${Math.floor(m / 60)}:${pad(m % 60)} h` : `${m} min`;
 export const pkName = p => p?.Name || (p ? `Package ${p.Code || p.Id}` : '');
 export const tgt = f => pkName(W.pk.get(f.Pkg));

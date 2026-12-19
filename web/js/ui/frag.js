@@ -2,7 +2,7 @@
 // one line each, their elements under them, and the planning of the flight you take
 // the seat in: route, loadout, cartridge, start.
 import { FT, KT, S, T, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
-import { fstat, kitOf, mixTxt, myFlight, pkName, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
+import { fstat, kitOf, mixTxt, myFlight, pkName, pl, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
 import { render } from './shell.js';
 
 export function frag() {
@@ -114,7 +114,7 @@ export const FTAB = {
       for (const r of l.filter(x => x.p)) {
         const op = open.has('p' + r.p.Id);
         rows += `<tr class="pk${sel?.t === 'p' && sel.id === r.p.Id ? ' sel' : ''}" data-pkg="${r.p.Id}" data-q="${esc(r.txt)}" data-act="pk" data-id="${r.p.Id}" title="${esc(r.p.Why)}">`
-          + `<td class="mono">${hm(iso(r.tot))}<div class="rel">${r.fl.length} flights · ${r.fl.reduce((a, x) => a + x.N, 0)} ac</div></td>`
+          + `<td class="mono">${hm(iso(r.tot))}<div class="rel">${pl(r.fl.length, 'flight')} · ${r.fl.reduce((a, x) => a + x.N, 0)} ac</div></td>`
           + `<td><b class="mono">#${r.p.Code}</b><div class="rel mono">${r.nm} NM</div></td>`
           + `<td>${esc(pkName(r.p))}${stars(r.stars)}${risk(r.p)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
           + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
@@ -223,7 +223,7 @@ export const FTAB = {
       + '<div class="msg">Multiplayer: DCS → Multiplayer → New Server → this mission (folder Campaign). Other players take the "Player" slots, the AI flies the rest. If someone leaves while airborne, the AI flies their aircraft home – slot "…U" in the slot list brings it back. Once everyone has landed the campaign debriefs; the server loads the next mission by itself (needs the live-connection hook). Dedicated server on this PC: works the same – the app copies the hook into its Saved Games profile (restart the server once), load this mission there or any mission first, then "Fly" sends the next one.</div>';
     if (a) h += a.filter(l => l.startsWith('⚠')).map(l => `<div class="msg warn">${esc(l)}</div>`).join('') || '<div class="msg">Check: fuel, air defences and timing OK.</div>';
     if (W.You) return h + `<p class="note">The host generates the mission. In DCS take the slots of ${esc(f.Callsign)} (${esc(W.You)}).</p>`;
-    return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${W.mine.length} flights)` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\Campaign (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
+    return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${pl(W.mine.length, 'flight')})` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\Campaign (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
   },
 };
 /// Crew per machine: single player "you" + AI; multiplayer each seat player or AI (click switches)

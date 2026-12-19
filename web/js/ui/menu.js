@@ -3,7 +3,7 @@ import { newc } from './../main.js';
 import { label, map } from './../map/map.js';
 import { $, ATTACK, DEFTASK, FT, KIND, NM, S, T, TYP, UKIND, W, ago, api, bar, chip, day, deckable, dlg, dtg, editable, esc, fname, form, hm, item, join, kv, now, own, pct, put, saveSel, sel, setSaveSel, sideName, st, typ } from './../state.js';
 import { render } from './shell.js';
-import { takeable } from './kit.js';
+import { pl, takeable } from './kit.js';
 export let saves = [];                   // the save list of the menu
 
 // ---------- The selection card: what the map pointer picked ----------
@@ -116,12 +116,12 @@ export function screen() {
     const mineK = hasWar ? keys.filter(n => W.Owners[n.Id] === (W.Player === 'Blue' ? 2 : 1)).length : 0, sq = hasWar ? W.Sqns.filter(own) : [];
     return put(el, `<div class="scr menu"><div class="m-stamp">FRAG ORDER 001<br>${esc(S.Setup).toUpperCase()}</div><div class="menu-l"><div class="brand-xl"><img src="icon.svg" alt="">DcsFront</div>
       <div class="m-day">${hasWar ? `<b class="mono">${d}</b><span>day of the war · ${dtg(W.Time)}</span>` : '<b class="mono">—</b><span>no war on the board</span>'}</div>
-      <div class="tagline">Dynamic war · ${esc(S.Setup)}</div>
+      <div class="tagline">Dynamic war${S.Setup ? ` <em>·</em> ${esc(S.Setup)}` : ''}</div>
       <button class="mi primary" data-act="cont" ${hasWar || W.Save ? '' : 'disabled'}><b>Continue</b><span>${hasWar ? `Day ${d} · ${day(W.Time)} ${hm(W.Time)} · ${sideName(W.Player)} · Phase ${c.Phase} ${esc(S.Phases[c.Phase])}` : W.Save ? `Saved war: ${esc(sname(W.Save))} · ${esc(String((saves.find(x => x.File === W.Save) || {}).T || '').slice(0, 16).replace('T', ' '))}` : 'no campaign running'}</span></button>
       <button class="mi" data-act="newc"><b>New campaign</b><span>Theatre, side, fog of war, seed</span></button>
       <button class="mi" data-act="loadsel" ${canLoad ? '' : 'disabled'}><b>Load save</b><span>${canLoad ? esc(sv.File) : hasArch ? 'pick an older save on the right' : 'no saved campaigns'}</span></button>
       <div class="menu-foot">${hasWar ? 'Campaign running' : 'No campaign running'} · ${esc(location.host)}<br>Saves %LOCALAPPDATA%\\DcsFront\\saves · autosave every minute<br>Missions Saved Games\\DCS\\Missions\\Campaign</div></div>
-      <div class="menu-r"><div class="card"><div class="card-h">Campaign archive</div><div class="saves">${saves.length ? saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.Name)}</b><span>${esc(x.Setup)} · day ${x.Day}</span><span>${x.Current ? 'current war' : 'saved war'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this campaign">✕</button></span></div>`).join('') : '<div class="dim" style="padding:6px 0">No saved campaigns yet.</div>'}</div></div>
+      <div class="menu-r"><div class="card"><div class="card-h">Campaign archive</div><div class="saves">${saves.length ? saves.map((x, i) => `<div class="save ${i === saveSel ? 'sel' : ''}" data-act="save" data-i="${i}"><b>${esc(x.Name)}</b><span>${esc(x.Setup)} · day ${x.Day}</span><span>${x.Current ? 'current war' : 'saved war'}</span><span>saved ${esc(String(x.T).slice(0, 16).replace('T', ' '))}</span><button class="ib" data-act="delsave" data-file="${esc(x.File)}" data-cur="${x.Current ? '1' : ''}" title="Delete this campaign">✕</button></div>`).join('') : '<div class="dim" style="padding:6px 0">No saved campaigns yet.</div>'}</div></div>
       ${hasWar ? `<div class="card"><div class="card-h">Current war</div><div class="sdet"><span>War clock</span><span class="mono">Day ${d} · ${day(W.Time)} ${hm(W.Time)}</span>
         <span>Side</span><span>${sideName(W.Player)}${W.Fog ? ' · fog of war' : ''}</span><span>Phase</span><span>${c.Phase} ${esc(S.Phases[c.Phase])}</span>
         <span>Front</span><span>${mineK} of ${keys.length} key towns held</span>${W.Over ? `<span>Result</span><span class="warn">${esc(W.Over)}</span>` : ''}
@@ -162,7 +162,7 @@ export function screen() {
 
 export function flyDlg(r) {
   dlg(`<div class="card-h">Mission generated</div><div class="nc-b"><p class="mono"><b>${esc(fname(r.File))}</b><br><span class="dim">${esc(r.File)}</span></p>`
-    + `<p>Mission start ${hm(r.Start)} · schedule: ${r.Flights} flights · ${r.Units} ground units · ${r.Sites} sites – they spawn in DCS as soon as they come near you.</p>`
+    + `<p>Mission start ${hm(r.Start)} · schedule: ${pl(r.Flights, 'flight')} · ${pl(r.Units, 'ground unit')} · ${pl(r.Sites, 'site')} – they spawn in DCS as soon as they come near you.</p>`
     + (r.Notes.length ? `<p class="warn">${r.Notes.map(esc).join('<br>')}</p>` : '')
     + (W.Mp ? '<p>Multiplayer: if the server is already running a campaign mission, it loads this one by itself. Otherwise: <b>Multiplayer</b> → <b>New Server</b> → folder <b>Campaign</b> → this file.</p>' : '')
     + '<p>In DCS: <b>Mission</b> → folder <b>Campaign</b> → open the file → fly. The war clock waits for DCS and then follows DCS time. The kneeboard (sitrep, tasking, map) is in the mission. When the mission ends, the campaign takes over again.</p></div>'

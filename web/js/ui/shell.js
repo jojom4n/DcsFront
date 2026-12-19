@@ -1,7 +1,7 @@
 import { rehover } from './../map/layers.js';
 import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
 import { spdOpen, tplus } from './../main.js';
-import { info, screen } from './menu.js';
+import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
 import { log } from './log.js';
 import { me } from './kit.js';
@@ -54,7 +54,7 @@ export function topbar() {
     <span class="wx" title="cloud base · wind · pressure"><b>${Math.round(x.Cloud * 100)}%</b> cloud · <b>${String(Math.round(x.WindDir) % 360).padStart(3, '0')}°/${Math.round(x.Wind / 0.514444)} kt</b></span>
     ${W.Downed ? `<span class="alert" title="${W.Downed} pilot(s) missing - CSAR under way"><i></i>CSAR</span>` : ''}${front}
   </div>`;
-  put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'} · seed <span class="mono">${W.Seed}</span></small></div>
+  put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'}${W.Save ? ` · ${esc(sname(W.Save))}` : ''}</small></div>
     <div class="clk" title="War time (local) · ${dtg(W.Time)}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
     <div class="tc" ${W.You ? 'hidden' : ''}><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
     <span class="grow"></span>${rd}${right}<button class="ib2" data-act="pal" title="Find a window, place, ship, flight or package (Ctrl+K)">⌕</button><button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
