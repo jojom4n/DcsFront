@@ -32,7 +32,7 @@ async function enterMap() {
   if (typeof S.Map !== 'object') return healFail('An older DcsFront instance is still serving this page – close its console window and start DcsFront again');
   if (!gridReady()) return healFail('No campaign on this instance – start a new one or load a save');
   await initMap();                                                       // a throw here is caught by run(): the menu stays, the reason shows
-  st.screen = 'map'; saveSt(); render();
+  st.wins = {}; st.screen = 'map'; saveSt(); render();                                 // entering the campaign: every panel starts closed, the rail picks what you need
 }
 function healFail(msg) { st.screen = 'menu'; saveSt(); getSaves(); toast(msg, false, true); }
 
@@ -43,12 +43,12 @@ export const ACT = {
   plus1: () => { spdOpen = false; run(() => api('advance', { Minutes: 60 })); },
   menu: () => { st.screen = 'menu'; saveSt(); spdOpen = false; getSaves(); if (W.Speed && !W.Mission) setSpeed(0); else render(); },
   cont: () => {                                       // war only on the board (no auto-load at startup): load first, then the map
-    if (!W.Nowar) { if (map) { st.screen = 'map'; saveSt(); render(); } else run(enterMap); return; }   // no map yet: build it (boot had no war to build one from)
-    run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
+    if (!W.Nowar) { if (map) { st.wins = {}; st.screen = 'map'; saveSt(); render(); } else run(enterMap); return; }   // no map yet: build it (boot had no war to build one from)
+    run(async () => { await api('load', { File: W.Save }); st.wins = {}; st.screen = 'map'; saveSt(); location.reload(); });
   },
   save: d => { setSaveSel(+d.i); render(); },
   loadsel: () => dlg(`<div class="card-h">Load campaign?</div><div class="nc-b"><p><b>${esc(sname(saves[saveSel].File))}</b><br><span class="dim">${esc(saves[saveSel].Setup)} · day ${saves[saveSel].Day}</span></p><p>Each campaign has its own save file; the war in memory keeps its own and is not overwritten.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
-  loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
+  loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.wins = {}; st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
   delsave: d => {
     const cur = d.cur === '1';
     if (!confirm(cur ? 'Delete the current war? This cannot be undone – no campaign will be running afterwards. You can start a new campaign or load a saved one.' : `Delete ${d.file}? The current war is not affected.`)) return;
@@ -72,7 +72,7 @@ export const ACT = {
   ngo: () => run(async () => {
     const set = S.Setups.find(x => x.Id === newc.set);
     await api('new', { Setup: newc.set, Side: newc.side, Fog: newc.fog, Seed: newc.seed === '' ? null : +newc.seed, Start: newc.start, Carrier: set?.Cv ? newc.cv : '', Air: newc.Air, Ground: newc.Ground, Sam: newc.Sam, Skill: newc.Skill, Supply: newc.Supply, Sqns: newc.sq });
-    st.screen = 'map'; saveSt(); location.reload();
+    st.wins = {}; st.screen = 'map'; saveSt(); location.reload();
   }),
   win: d => openWin(d.id, !st.wins[d.id]?.open),
   wclose: d => openWin(d.id, false),
@@ -230,7 +230,6 @@ addEventListener('keydown', e => {
 // ---------- Boot ----------
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
-  if (!Object.keys(st.wins).length) st.wins = { frag: { open: true }, ato: { open: true } };
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
