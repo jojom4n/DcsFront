@@ -11,7 +11,7 @@ import { ev } from './ev.js';
 import { frag } from './frag.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
-import { $, PAL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 // tabbed drawer along the bottom edge - the map keeps the middle of the picture.
 
@@ -58,7 +58,7 @@ export function topbar() {
     ${W.Downed ? `<span class="alert" title="${W.Downed} pilot(s) missing - CSAR under way"><i></i>CSAR</span>` : ''}${front}
   </div>`;
   put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'}${W.Save ? ` · ${esc(sname(W.Save))}` : ''}</small></div>
-    <div class="clk" title="War time (Zulu) · ${day(W.Time)} ${new Date(T(W.Time)).getUTCFullYear()} · ${hm(W.Time)}Z · day ${d}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
+    <div class="clk" title="War time (Zulu)"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
     <div class="tc" ${W.You ? 'hidden' : ''}><span class="cst ${W.Mission ? '' : W.Speed ? 'run' : 'pause'}">${W.Mission ? 'DCS' : W.Speed ? `RUN ${run}×` : 'PAUSED'}</span><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
     <span class="grow"></span>${rd}${right}<button class="ib2" data-act="pal" title="Find a window, place, ship, flight or package (Ctrl+K)">⌕</button><button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
 }
