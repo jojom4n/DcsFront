@@ -10,7 +10,7 @@
   --line2: #27333f;
   --text: #e2e9f0;
   --dim: #8fa0af;
-  --faint: #5b6a78;
+  --faint: #738290;   /* >= 4.5:1 on the panels: every label that used #5b6a78 reads now */
 
   --accent: #f0c04f;  /* gold: selection, action, TOTs - the only decorative hue */
   --accent-hi: #ffcf66;

@@ -2,7 +2,7 @@ import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
 import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
-import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
+import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
@@ -155,7 +155,11 @@ export const CHG = {
   kit: (v, d) => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.s ? v : +v })),
   cmd: (v, d) => { const a = [...W.Plan.Cmds[d.p]]; a[+d.i] = +v; run(() => api('kit', { Type: W.pf.Type, Cmds: { [d.p]: a } })); },
   comm: (v, d) => { const [r, i] = d.c.split('-').map(Number), c = W.Plan.Comm[r - 1][i - 1], x = { F: c.F, N: c.N }; x[d.f] = d.f === 'F' ? +v : v; run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: x } })); },
-  tot: v => v && run(() => flt({ Tot: totIso(v) })),
+  tot: (v, d, t) => {                                                     // the custom HH:MM field: the engine takes Zulu; an invalid entry snaps back to the current TOT
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(v ?? '');
+    if (!m || +m[1] > 23) { toast(`TOT: use HH:MM in Zulu - now ${hm(W.pf?.Tot)}`); if (t) t.value = hm(W.pf?.Tot); return; }
+    run(() => flt({ Tot: totIso(v) }));
+  },
   wpalt: (v, d) => editWp(+d.i, p => p.Alt = +v * FT + (p.Gnd ?? 0)),   // the field is AGL: stored as MSL above the ground under the point
   wpspd: (v, d) => editWp(+d.i, p => p.Spd = +v * KT),
   ptask: v => { form.task = v; form.sqn = ''; put($('#info'), '<button class="ib" data-act="unsel" title="Clear selection (Esc)">✕</button>' + INFO[sel.t](item(sel)), true); },
@@ -187,6 +191,15 @@ document.addEventListener('change', e => {
     redraw();
   }
   if ('bm' in t.dataset) { lay.bm = t.value; store('lay', lay); basemap(); }
+});
+document.addEventListener('keydown', e => {                             // the HH:MM field: the arrows adjust the minutes and commit like a change - the native time spinner follows the OS locale
+  if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !e.target.matches?.('input.hm') || !W.pf) return;
+  e.preventDefault();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(e.target.value);
+  const [h, mm] = m ? [+m[1], +m[2]] : W.pf.Tot.slice(11, 16).split(':').map(Number);
+  const v = (h * 60 + mm + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 1 : 5) + 1440) % 1440;
+  e.target.value = `${pad(Math.floor(v / 60))}:${pad(v % 60)}`;
+  CHG.tot(e.target.value, {}, e.target);
 });
 document.addEventListener('input', e => {
   if (e.target.dataset.k === 'q' && e.target.dataset.chg === 'of') {        // live search: hide rows, the list is rebuilt when the dialog closes

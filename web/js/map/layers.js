@@ -1,6 +1,6 @@
 import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
-import { HB, bnd, cw, focus, kk, label, loadImg, map, mpp, pt, redraw, vis } from './map.js';
+import { HB, bnd, cw, ch, focus, kk, label, loadImg, map, mpp, padBox, pt, redraw, vis } from './map.js';
 import { edFlight } from './../ui/route-edit.js';
 import { FT, MONO, NM, PAL, S, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
 // ---------- Layer state (written here) ----------
@@ -536,10 +536,12 @@ export function selPos() {
   return sel.t === 'f' && !up(o) ? null : pt(o.X, o.Z);
 }
 
-/// Scale bar at the top in the middle
+/// Scale bar at the bottom left of the free area
 export function scale(g) {
   const m = 130 * mpp() / NM, steps = [1, 2, 5, 10, 20, 50, 100, 200];
-  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp(), x = cw() / 2 - w / 2, y = 70;
+  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp();
+  const [, , b, l] = padBox();                                           // the bottom left of the free area: out of the ticker band, above the corner credit, clear of the open docks
+  const x = l + 14, y = ch() - Math.max(b, 22) - 22;
   g.strokeStyle = PAL.dim; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 5); g.stroke();
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }
