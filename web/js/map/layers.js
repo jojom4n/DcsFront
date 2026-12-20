@@ -573,8 +573,12 @@ export function routes(g) {
   }
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
-    const f = W.fl.get(id), r = rt(f);
-    if (!r.length) continue;
+    const f = W.fl.get(id), r0 = rt(f);
+    if (!r0.length) continue;
+    // airborne flight: the line starts at the symbol and runs ahead, not back to the field it left
+    const nowT = now(), live = up(f) ? posAt(f, nowT) : null;
+    const r = live ? [{ ...live, Kind: 'pos', num: -1 }, ...r0.filter(p => T(p.T) > nowT).map(p => ({ ...p, num: r0.indexOf(p) }))]
+      : r0.map((p, i) => ({ ...p, num: i }));
     g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || PAL.dim; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
     g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
     if (lvl === 2) {
@@ -583,20 +587,21 @@ export function routes(g) {
       g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = TASKC[f.Task] || PAL.dim;
       const placed = [];
       const fo = g.font; g.font = '600 10px ' + MONO;
-      r.forEach((p, i) => {
-        const [x, y] = pt(p.X, p.Z), big = f === ed && i > 0 && i < r.length - 1;
+      r.forEach(p => {
+        if (p.Kind === 'pos') return;                                          // the live position is the symbol itself
+        const [x, y] = pt(p.X, p.Z), mid = p.num > 0 && p.num < r0.length - 1, big = f === ed && mid;
         g.beginPath();
         if (p.Kind === 'target') g.rect(x - 6, y - 6, 12, 12);
         else if (p.Kind === 'ip') { g.moveTo(x, y - 7); g.lineTo(x + 6.5, y + 5); g.lineTo(x - 6.5, y + 5); g.closePath(); }
         else g.arc(x, y, big ? 6 : 4, 0, 7);
         g.fillStyle = PAL.bg; g.fill(); g.lineWidth = 1.6; g.stroke();
-        if (i > 0 && i < r.length - 1) {
+        if (mid) {
           // waypoint number: never over another label (first free one of the 4 offsets)
-          const w = g.measureText(String(i)).width + 4, offs = [[8, 4], [-w - 8, 4], [8, 18], [-w - 8, -6]];
+          const w = g.measureText(String(p.num)).width + 4, offs = [[8, 4], [-w - 8, 4], [8, 18], [-w - 8, -6]];
           let o = offs[0];
           for (const c of offs) if (!placed.some(d => x + c[0] - 2 < d[2] && x + c[0] + w + 2 > d[0] && y + c[1] - 11 < d[3] && y + c[1] + 3 > d[1])) { o = c; break; }
           placed.push([x + o[0] - 2, y + o[1] - 11, x + o[0] + w + 2, y + o[1] + 3]);
-          label(String(i), x + o[0], y + o[1], 'wp');
+          label(String(p.num), x + o[0], y + o[1], 'wp');
         }
       });
       g.font = fo;
