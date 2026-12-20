@@ -11,7 +11,7 @@ export function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': 
 export const FT = 0.3048, KT = 0.514444, NM = 1852;
 // The map palette: the same ink, gold and faction colours the chrome uses, so a symbol on the
 // picture and its tag in a window read as one thing. Blue/Red/None are keyed by the Side enum.
-export const PAL = { sym: '#05070c', text: '#e2e9f0', dim: '#8fa0af', faint: '#5b6a78', accent: '#f0c04f', front: '#f0c04f', ok: '#52c07a', warn: '#e6b44a', red: '#ef6a55', bg: '#070a10', Blue: '#6fb7ff', Red: '#ef6a55', None: '#9aa6b0' };
+export const PAL = { sym: '#05070c', text: '#e2e9f0', dim: '#8fa0af', faint: '#738290', accent: '#f0c04f', front: '#f0c04f', ok: '#52c07a', warn: '#e6b44a', red: '#ef6a55', bg: '#070a10', Blue: '#6fb7ff', Red: '#ef6a55', None: '#9aa6b0' };
 export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
 export const TASKC = { CAP: '#6fb7ff', Sweep: '#6fb7ff', Escort: '#8fc9ff', TARCAP: '#8fc9ff', SEAD: '#c98cff', DEAD: '#f0c04f', Strike: '#f0a13f', OCA: '#ef6a55', CAS: '#7fd48c', BAI: '#a3d97a', Interdiction: '#e6b44a', AWACS: '#9aa6b0', Tanker: '#9aa6b0', Recon: '#5fd0d8', Jammer: '#d98ce0', Antiship: '#4fd0b8' };
 export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
@@ -25,9 +25,10 @@ export const TYP = { MOSCOW: 'Slava cruiser', REZKY: 'Krivak frigate', ALBATROS:
 export const SKILL = ['Average', 'Good', 'High', 'Excellent'];
 export const ATTACK = ['Strike', 'OCA', 'DEAD', 'CAS', 'BAI', 'Interdiction'];
 export const DEFTASK = { Sam: 'DEAD', Bridge: 'Interdiction', Airbase: 'OCA' };
-export const WINS = { sit: ['Situation', '1', 'Sitrep'], ato: ['ATO', '2', 'ATO'], frag: ['Frag order', '3', 'Frag'], log: ['Logistics', '4', 'Log'], sqn: ['Squadrons', '5', 'Squadron'], ev: ['Reports', '6', 'Reports'], deb: ['Debriefing', '7', 'Debrief'], pilot: ['Pilot', '8', 'Pilot'] };
+export const WINS = { sit: ['Situation', '1', 'Sitrep', '<rect x="3" y="3.5" width="12" height="11" rx="1"/><path d="M3 7.5h12M7.5 7.5v7"/>'], ato: ['ATO', '2', 'ATO', '<circle cx="9" cy="9" r="6"/><path d="M9 5.6V9l2.3 1.9"/>'], frag: ['Frag order', '3', 'Frag', '<path d="M6.5 4.5H15M6.5 9H15M6.5 13.5H12"/><path d="M3 4.2l1.1 1.1L6.3 3M3 8.7l1.1 1.1L6.3 7.5"/>'], log: ['Logistics', '4', 'Log', '<path d="M2.5 5h8v7h-8z"/><path d="M10.5 7.5h2.6l2.4 2.5v2h-5"/><circle cx="5.6" cy="13.6" r="1.4"/><circle cx="12.4" cy="13.6" r="1.4"/>'], sqn: ['Squadrons', '5', 'Squadron', '<path d="M4.5 15.5v-12M4.5 3.5h9l-2.2 3 2.2 3h-9"/>'], ev: ['Reports', '6', 'Reports', '<path d="M9 3a4.6 4.6 0 0 1 4.6 4.6v2.9l1.4 2.4H3l1.4-2.4V7.6A4.6 4.6 0 0 1 9 3z"/><path d="M7.4 15.4a1.7 1.7 0 0 0 3.2 0"/>'], deb: ['Debriefing', '7', 'Debrief', '<path d="M3.5 14.5h11M6.2 14.5V9.2M9 14.5V5.5M11.8 14.5v-6.6"/>'], pilot: ['Pilot', '8', 'Pilot', '<circle cx="9" cy="6" r="2.7"/><path d="M3.9 15c.8-3 2.7-4.6 5.1-4.6S13.3 12 14.1 15"/>'] };   // the fourth field is the rail icon: 18x18 stroke paths, dock() wraps them
 export const UP = ['airborne', 'on task', 'RTB', 'aborted'];
 export const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+export const WDD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 // ---------- Helpers ----------
 
@@ -37,8 +38,8 @@ export function iso(ms) { return new Date(ms).toISOString().slice(0, 19); }
 // war time interpolated smoothly between fetches: seconds into the running minute (Acc) + real time elapsed since then x tempo
 export function now() { return T(W.Time) + ((W.Acc || 0) + Math.min((performance.now() - W.at) / 1000, Math.max(1.5, 65 / (W.Rate || 1))) * (W.Rate || 0)) * 1000; }
 export function pad(n) { return String(n).padStart(2, '0'); }
-export function day(s) { const d = new Date(T(s)); return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} ${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`; }
-export function dtg(s) { const d = new Date(T(s)); return `${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}L ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; }
+export function day(s) { const d = new Date(T(s)); return `${WDD[d.getUTCDay()]} ${pad(d.getUTCDate())} ${MON[d.getUTCMonth()]}`; }   // SAT 20 DEC - never DD/MM, which reads as MM/DD across the Atlantic
+export function dtg(s) { const d = new Date(T(s)); return `${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}Z ${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; }
 export function ago(s) { const m = Math.max(0, Math.round((now() - T(s)) / 60000)); return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; }
 export function pct(v) { return v < 0 ? '?' : Math.round(v * 100) + ' %'; }
 export function bar(v, w) { return v < 0 ? '<span class="dim">?</span>' : `<span class="bar" title="${pct(v)}"${w ? ` style="width:${w}px"` : ''}><i style="width:${Math.max(0, Math.min(100, v * 100))}%;background:${v < 0.35 ? 'var(--red)' : v < 0.7 ? 'var(--warn)' : 'var(--ok)'}"></i></span>`; }

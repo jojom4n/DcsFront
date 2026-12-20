@@ -1,6 +1,6 @@
 import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
-import { HB, bnd, cw, focus, kk, label, loadImg, map, mpp, pt, redraw, vis } from './map.js';
+import { HB, bnd, cw, ch, focus, kk, label, loadImg, map, mpp, padBox, pt, redraw, vis } from './map.js';
 import { edFlight } from './../ui/route-edit.js';
 import { FT, MONO, NM, PAL, S, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
 // ---------- Layer state (written here) ----------
@@ -30,20 +30,22 @@ export function territory() {
   for (const n of N) { if (n.X < x0) x0 = n.X; if (n.X > x1) x1 = n.X; if (n.Z < z0) z0 = n.Z; if (n.Z > z1) z1 = n.Z; }
   x0 = Math.max(x0 - PAD, T.X0); x1 = Math.min(x1 + PAD, T.X1);
   z0 = Math.max(z0 - PAD, T.Z0); z1 = Math.min(z1 + PAD, T.Z1);
-  const C = Math.max(2500, Math.sqrt((x1 - x0) * (z1 - z0) * N.length / 3e7));   // 2.5 km cells, coarser only on huge maps
+  const C = Math.max(1200, Math.sqrt((x1 - x0) * (z1 - z0) * N.length / 3e7) / 2);   // 1.2 km cells: fine enough that the traced edge needs no heroic smoothing
   const cols = Math.ceil((z1 - z0) / C), rows = Math.ceil((x1 - x0) / C);
   const ow = W.Owners, own = new Uint8Array(cols * rows), D = new Float32Array(cols * rows).fill(NaN);
   for (let r = 0; r < rows; r++) {
     const x = x1 - (r + 0.5) * C;
     for (let k = 0; k < cols; k++) {
       const z = z0 + (k + 0.5) * C;
-      if (isSea(x, z)) continue;
       let best = 2.1e9, o = 0, bb = Infinity, br = Infinity;
       for (let i = 0; i < N.length; i++) {
         const dx = N[i].X - x, dz = N[i].Z - z, q = dx * dx + dz * dz;
         if (q < best) { best = q; o = ow[i]; }
         if (ow[i] === 2) { if (q < bb) bb = q; } else if (ow[i] === 1 && q < br) br = q;
       }
+      // The water mask eats the cell of a coastal town and leaves a bare notch around it:
+      // within 6 km of a town the town wins over the sea.
+      if (isSea(x, z) && best > 3.6e7) continue;
       if (Math.min(bb, br) < 1.6e9) D[r * cols + k] = Math.sqrt(bb) - Math.sqrt(br);   // front only within 40 km of a town
       if (o && best <= 3.6e9) own[r * cols + k] = o;                                   // > 60 km from the nearest town: no territory
     }
@@ -62,42 +64,119 @@ export function territory() {
   map?.getSource('terr')?.setData(terr.geo);
 }
 
-/// Cells -> rectangles: horizontal runs per row, then identical runs merged over the rows below.
+/// Cells -> polygons per owner: 3x3 majority filter first (the nearest-town grid leaves
+/// single-cell speckles), then each owner's union boundary is traced as cell edges,
+/// holes hang off the ring containing them, rings are Chaikin-smoothed and projected vertex by
+/// vertex (a TM edge is curved on Mercator), edges sampled every 20 km.
 export function terrGeo(own, cols, rows, C, x1, z0) {
-  const rects = [];
-  for (let r = 0; r < rows; r++) {
-    let k = 0;
-    while (k < cols) {
-      const o = own[r * cols + k];
-      if (!o) { k++; continue; }
-      let e = k + 1;
-      while (e < cols && own[r * cols + e] === o) e++;
-      const last = rects[rects.length - 1];
-      if (last && last.o === o && last.r1 === r - 1 && last.k0 === k && last.k1 === e) last.r1 = r;
-      else rects.push({ o, r0: r, r1: r, k0: k, k1: e });
-      k = e;
-    }
+  const g = majority(own, cols, rows);
+  const feats = [];
+  for (const o of [1, 2]) {
+    const loops = traceLoops(g, cols, rows, o);
+    // outer vs hole by nesting depth, not by ring sign: the trace direction is arbitrary
+    const depth = loops.map(L => loops.filter(O => O !== L && inRing(L.ring[0], O.ring)).length);
+    const polys = loops.filter((L, i) => depth[i] % 2 === 0).map(L => ({ ring: L.ring, area: Math.abs(L.area), hole: [] }));
+    loops.forEach((L, i) => {
+      if (depth[i] % 2 !== 1) return;
+      let host = null;
+      for (const O of polys) if (inRing(L.ring[0], O.ring) && (!host || O.area > host.area)) host = O;
+      if (host) host.hole.push(L.ring);                                   // a hole with no host: dropped, it renders as nothing either way
+    });
+    for (const O of polys)
+      feats.push({ type: 'Feature', properties: { c: PAL[TERR_C[o]] },
+        geometry: { type: 'Polygon', coordinates: [ringLL(O.ring, C, x1, z0), ...O.hole.map(h => ringLL(h, C, x1, z0))] } });
   }
-  return {
-    type: 'FeatureCollection',
-    features: rects.map(q => ({
-      type: 'Feature', properties: { c: PAL[TERR_C[q.o]] },
-      geometry: { type: 'Polygon', coordinates: [terrRing(q, C, x1, z0)] },
-    })),
-  };
+  return { type: 'FeatureCollection', features: feats };
 }
-/// One DCS-grid rectangle as a lat/lon ring: every edge sampled at ≤ 20 km, so the TM curvature survives.
-export function terrRing(q, C, x1, z0) {
-  const zA = z0 + q.k0 * C, zB = z0 + q.k1 * C, xA = x1 - q.r0 * C, xB = x1 - (q.r1 + 1) * C;
-  const ring = [];
-  const edge = (ax, az, bx, bz) => {
-    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 20000));
-    for (let i = 0; i < n; i++) { const t = i / n, [la, lo] = toLL(ax + (bx - ax) * t, az + (bz - az) * t, S.Map); ring.push([lo, la]); }
-  };
-  edge(xA, zA, xB, zA); edge(xB, zA, xB, zB); edge(xB, zB, xA, zB); edge(xA, zB, xA, zA);
-  ring.push(ring[0]);
-  return ring;
+/// Corner ring (cell corners) -> lat/lon: Chaikin x3 to take the stair step out, then every edge
+/// sampled at <= 20 km so the TM curvature survives the projection.
+function ringLL(ring, C, x1, z0) {
+  let pts = ring.map(([k, r]) => [x1 - r * C, z0 + k * C]);
+  for (let it = 0; it < 4; it++) {
+    const q = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      q.push([a[0] + (b[0] - a[0]) / 4, a[1] + (b[1] - a[1]) / 4], [a[0] + 3 * (b[0] - a[0]) / 4, a[1] + 3 * (b[1] - a[1]) / 4]);
+    }
+    pts = q;
+  }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20000));
+    for (let j = 0; j < n; j++) { const t = j / n, [la, lo] = toLL(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, S.Map); out.push([lo, la]); }
+  }
+  return out;
 }
+/// 3x3 majority vote: an owned cell survives only if it is not outnumbered by the other side and
+/// has at least one owned neighbour - a lone cell or a diagonal-only spur is a grid artefact, not territory.
+function majority(own, cols, rows) {
+  const g = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const o = own[r * cols + k];
+    if (!o) continue;
+    let n = 1, m = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dk = -1; dk <= 1; dk++) {
+      const rr = r + dr, kk = k + dk;
+      if (rr < 0 || kk < 0 || rr >= rows || kk >= cols) continue;
+      const v = own[rr * cols + kk];
+      if (v === o) { if (!dr || !dk) n++; }                                // diagonals do not connect for survival
+      else if (v) m++;
+    }
+    if (n >= 2 && n >= m) g[r * cols + k] = o;
+  }
+  return g;
+}
+/// Boundary of the owner-o union as closed corner rings [k, r] (cell corners), plus shoelace area.
+function traceLoops(g, cols, rows, o) {
+  const at = (r, k) => r >= 0 && k >= 0 && r < rows && k < cols && g[r * cols + k] === o;
+  const key = (k, r) => k * 10000 + r, ek = (a, b) => a < b ? a * 1e8 + b : b * 1e8 + a;
+  const adj = new Map();
+  const link = (a, b) => { if (!adj.has(a)) adj.set(a, []); if (!adj.has(b)) adj.set(b, []); adj.get(a).push(b); adj.get(b).push(a); };
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    if (!at(r, k)) continue;
+    if (!at(r - 1, k)) link(key(k + 1, r), key(k, r));                    // top
+    if (!at(r + 1, k)) link(key(k, r + 1), key(k + 1, r + 1));            // bottom
+    if (!at(r, k - 1)) link(key(k, r + 1), key(k, r));                    // left
+    if (!at(r, k + 1)) link(key(k + 1, r), key(k + 1, r + 1));            // right
+  }
+  const used = new Set(), loops = [];
+  for (const s0 of [...adj.keys()]) {
+    if (!adj.get(s0).some(b => !used.has(ek(s0, b)))) continue;
+    const ring = [];
+    let cur = s0, prev = -1, closed = false;
+    for (;;) {
+      ring.push(cur);
+      const cands = adj.get(cur).filter(b => b !== prev && !used.has(ek(cur, b)));
+      if (!cands.length) break;
+      // at a diagonal pinch (four edges at one corner) continue straight: that keeps two blobs
+      // touching at a corner in one loop instead of splitting the smaller one off as a hole
+      const dk = prev < 0 ? 0 : Math.floor(cur / 10000) - Math.floor(prev / 10000), dx = prev < 0 ? 0 : cur % 10000 - prev % 10000;
+      const nx = cands.find(b => Math.floor(b / 10000) - Math.floor(cur / 10000) === dk && b % 10000 - cur % 10000 === dx) ?? cands[0];
+      used.add(ek(cur, nx));
+      prev = cur;
+      if (nx === s0) { closed = true; break; }
+      cur = nx;
+    }
+    if (!closed) continue;                                                 // stuck at a pinch: skip, the neighbour loop covers the blob
+    const pts = ring.map(c => [Math.floor(c / 10000), c % 10000]);
+    loops.push({ ring: pts, area: shoelace(pts) });
+  }
+  return loops;
+}
+const shoelace = (ring) => {
+  let s = 0;
+  for (let i = 0; i < ring.length; i++) { const [ak, ar] = ring[i], [bk, br] = ring[(i + 1) % ring.length]; s += ak * br - bk * ar; }
+  return s / 2;
+};
+const inRing = ([k, r], ring) => {
+  let inn = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ki, ri] = ring[i], [kj, rj] = ring[j];
+    if ((ri > r) !== (rj > r) && k < (kj - ki) * (r - ri) / (rj - ri) + ki) inn = !inn;
+  }
+  return inn;
+};
 
 export function front(g) {
   const s = terr.seg;
@@ -496,8 +575,12 @@ export function routes(g) {
   }
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
-    const f = W.fl.get(id), r = rt(f);
-    if (!r.length) continue;
+    const f = W.fl.get(id), r0 = rt(f);
+    if (!r0.length) continue;
+    // airborne flight: the line starts at the symbol and runs ahead, not back to the field it left
+    const nowT = now(), live = up(f) ? posAt(f, nowT) : null;
+    const r = live ? [{ ...live, Kind: 'pos', num: -1 }, ...r0.filter(p => T(p.T) > nowT).map(p => ({ ...p, num: r0.indexOf(p) }))]
+      : r0.map((p, i) => ({ ...p, num: i }));
     g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || PAL.dim; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
     g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
     if (lvl === 2) {
@@ -506,20 +589,21 @@ export function routes(g) {
       g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = TASKC[f.Task] || PAL.dim;
       const placed = [];
       const fo = g.font; g.font = '600 10px ' + MONO;
-      r.forEach((p, i) => {
-        const [x, y] = pt(p.X, p.Z), big = f === ed && i > 0 && i < r.length - 1;
+      r.forEach(p => {
+        if (p.Kind === 'pos') return;                                          // the live position is the symbol itself
+        const [x, y] = pt(p.X, p.Z), mid = p.num > 0 && p.num < r0.length - 1, big = f === ed && mid;
         g.beginPath();
         if (p.Kind === 'target') g.rect(x - 6, y - 6, 12, 12);
         else if (p.Kind === 'ip') { g.moveTo(x, y - 7); g.lineTo(x + 6.5, y + 5); g.lineTo(x - 6.5, y + 5); g.closePath(); }
         else g.arc(x, y, big ? 6 : 4, 0, 7);
         g.fillStyle = PAL.bg; g.fill(); g.lineWidth = 1.6; g.stroke();
-        if (i > 0 && i < r.length - 1) {
+        if (mid) {
           // waypoint number: never over another label (first free one of the 4 offsets)
-          const w = g.measureText(String(i)).width + 4, offs = [[8, 4], [-w - 8, 4], [8, 18], [-w - 8, -6]];
+          const w = g.measureText(String(p.num)).width + 4, offs = [[8, 4], [-w - 8, 4], [8, 18], [-w - 8, -6]];
           let o = offs[0];
           for (const c of offs) if (!placed.some(d => x + c[0] - 2 < d[2] && x + c[0] + w + 2 > d[0] && y + c[1] - 11 < d[3] && y + c[1] + 3 > d[1])) { o = c; break; }
           placed.push([x + o[0] - 2, y + o[1] - 11, x + o[0] + w + 2, y + o[1] + 3]);
-          label(String(i), x + o[0], y + o[1], 'wp');
+          label(String(p.num), x + o[0], y + o[1], 'wp');
         }
       });
       g.font = fo;
@@ -536,10 +620,12 @@ export function selPos() {
   return sel.t === 'f' && !up(o) ? null : pt(o.X, o.Z);
 }
 
-/// Scale bar at the top in the middle
+/// Scale bar at the bottom left of the free area
 export function scale(g) {
   const m = 130 * mpp() / NM, steps = [1, 2, 5, 10, 20, 50, 100, 200];
-  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp(), x = cw() / 2 - w / 2, y = 70;
+  const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp();
+  const [, , b, l] = padBox();                                           // the bottom left of the free area: out of the ticker band, above the corner credit, clear of the open docks
+  const x = l + 14, y = ch() - Math.max(b, 22) - 22;
   g.strokeStyle = PAL.dim; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 5); g.stroke();
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }

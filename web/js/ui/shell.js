@@ -11,7 +11,7 @@ import { ev } from './ev.js';
 import { frag } from './frag.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
-import { $, PAL, S, T, UP, W, WINS, dtg, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 // tabbed drawer along the bottom edge - the map keeps the middle of the picture.
 
@@ -48,15 +48,18 @@ export function topbar() {
 
   // readiness chips: phase, weather, the alerts that mean "act now"
   const x = W.Wx, ph = W.Cmd.Set ? W.Cmd.Set : W.Cmd.Phase;
-  const front = x.FrontKm > 40 && x.FrontKmh ? `<span class="alert" title="weather front inbound"><i></i>front in ~${Math.round(x.FrontKm / x.FrontKmh)} h</span>` : x.FrontKm > -40 ? '<span class="alert" title="no new strikes while the front sits over the front line"><i></i>weather hold</span>' : '';
+  const hold = (x.Cloud > 0.85 && x.Base < 900) || x.Vis < 5000;   // the gate of MissionPlan.Offensive - the chip must never claim a hold the engine does not apply
+  const front = hold
+    ? `<span class="alert" title="Rain and low cloud over the battle area: no new strike packages while it stays; CAP, tankers, AWACS and airlift keep flying and packages already in the air fly to completion.${x.FrontKmh > 0 ? ` The front moves east at ${Math.round(x.FrontKmh)} km/h and the weather clears behind it.` : ''}"><i></i>weather hold</span>`
+    : x.FrontKm > 40 && x.FrontKmh ? `<span class="alert" title="Weather front ${Math.round(x.FrontKm)} km west of the battle area, moving east at ${Math.round(x.FrontKmh)} km/h: it reaches the front line in ~${Math.round(x.FrontKm / x.FrontKmh)} h and brings rain, low cloud and wind for ~${Math.round(120 / x.FrontKmh)} h until it passes"><i></i>front in ~${Math.round(x.FrontKm / x.FrontKmh)} h</span>` : '';
   const rd = `<div class="rd">
     <button class="pill" data-act="win" data-id="sit" title="Air campaign phase – Situation window"><b>${ph}</b>${esc(S.Phases[W.Cmd.Phase])}${W.Cmd.Set ? ' locked' : ''}</button>
     <span class="wx" title="cloud base · wind · pressure"><b>${Math.round(x.Cloud * 100)}%</b> cloud · <b>${String(Math.round(x.WindDir) % 360).padStart(3, '0')}°/${Math.round(x.Wind / 0.514444)} kt</b></span>
     ${W.Downed ? `<span class="alert" title="${W.Downed} pilot(s) missing - CSAR under way"><i></i>CSAR</span>` : ''}${front}
   </div>`;
   put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'}${W.Save ? ` · ${esc(sname(W.Save))}` : ''}</small></div>
-    <div class="clk" title="War time (local) · ${dtg(W.Time)}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
-    <div class="tc" ${W.You ? 'hidden' : ''}><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
+    <div class="clk" title="War time (Zulu)"><b class="mono">${hm(W.Time)}<small>Z</small></b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
+    <div class="tc" ${W.You ? 'hidden' : ''}><span class="cst ${W.Mission ? '' : W.Speed ? 'run' : 'pause'}">${W.Mission ? 'DCS' : W.Speed ? `RUN ${run}×` : 'PAUSED'}</span><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
     <span class="grow"></span>${rd}${right}<button class="ib2" data-act="pal" title="Find a window, place, ship, flight or package (Ctrl+K)">⌕</button><button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
 }
 export const pad2 = n => String(n).padStart(2, '0');
@@ -75,8 +78,8 @@ function ticker() {
 
 export function dock() {
   const p = W.pf, dot = { frag: p && p.Status === 'planned', deb: W.Debrief.length && !st.wins.deb?.open };
-  put($('#rail'), Object.entries(WINS).map(([id, [t, k, s]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><span class="k">${k}</span><span class="t">${s}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
-    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><span class="k">E</span><span class="t">Layers</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5 L13.5 2.5 M6 8 l2 2 M8.5 5.5 l2 2 M11 3 l2 2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
+  put($('#rail'), Object.entries(WINS).map(([id, [t, k, s, ic]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg><span class="t">${s}</span><span class="k">${k}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
+    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.8l6.2 3.4L9 9.6 2.8 6.2z"/><path d="M2.8 9.2L9 12.6l6.2-3.4"/><path d="M2.8 12.2L9 15.6l6.2-3.4"/></svg><span class="t">Layers</span><span class="k">E</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 15.5 L15.5 2.5 M6.5 11.5 l2 2 M9.5 8.5 l2 2 M12.5 5.5 l2 2"/></svg><span class="t">Ruler</span></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
 }
 
 export function layers() {

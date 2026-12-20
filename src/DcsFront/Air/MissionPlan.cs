@@ -39,7 +39,7 @@ class MissionPlan
         if (p >= 3 && w.Axes.FirstOrDefault(a => a.OpSide == s && a.Op == "attack") is { } oa) (p, why) = (4, $"own offensive on axis {oa.Name}");
         else if (p >= 3 && w.Axes.FirstOrDefault(a => a.OpSide == s && a.Op == "staging") is { } ob) (p, why) = (3, $"Staging on axis {ob.Name}: cut enemy supply first");
         if (c.Set > 0) (p, why) = (c.Set, "set by the commander");
-        else if (p != c.Phase && w.Time < c.Since.AddHours(12)) (p, why) = (c.Phase, c.Why.Split(" · ")[0]);   // a phase holds for at least 12 h
+        else if (p != c.Phase && w.Time < c.Since.AddHours(12) && !c.Why.StartsWith("set by the commander")) (p, why) = (c.Phase, c.Why.Split(" · ")[0]);   // a phase holds for at least 12 h - but a phase the commander locked and then released never holds the AI out of a new choice
         if (p != c.Phase) { w.Log(s, "ato", $"Commander {s.Label()}: phase {p} {Targeting.Phases[p]} – {why}."); c.Since = w.Time; }
         c.Phase = p; c.Why = why;
     }

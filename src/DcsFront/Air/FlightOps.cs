@@ -216,7 +216,7 @@ class FlightOps
         string sc = task == "AWACS" ? "Magic" : shell ? "Shell" : "Texaco";
         if (task is "AWACS" or "Tanker" && q.Side == Side.Blue)
             f.Callsign = $"{sc} {1 + w.Flights.Count(o => !o.Done && o.Side == Side.Blue && o.Task == task && o.Callsign.StartsWith(sc)) % 9}";
-        else f.Callsign = q.Side == Side.Blue ? $"{BlueCs[k % 8]} {k / 8 % 9 + 1}" : $"{200 + k % 700}";
+        else f.Callsign = q.Side == Side.Blue ? $"{BlueCs[k % 8]} {k / 8 % 9 + 1}" : $"{RedCs[k % 8]} {k / 8 % 9 + 1}";
         f.Freq = task switch { "AWACS" => 251.0, "Tanker" => shell ? 271.0 : 270.0, _ => 300 + (f.Id % 79) * 1.25 };
         f.Tacan = task == "Tanker" ? (shell ? 52 : 51) : 0;
         f.Load = task is "AWACS" or "Tanker" ? "" : Loadout.PickLoad(w, q, task, n);
@@ -232,6 +232,7 @@ class FlightOps
     }
 
     public static readonly string[] BlueCs = ["Enfield", "Springfield", "Uzi", "Colt", "Dodge", "Ford", "Chevy", "Pontiac"];
+    public static readonly string[] RedCs = ["Sokol", "Vostok", "Kobra", "Zmey", "Tango", "Alfa", "Delta", "Sigma"];
 
     /// Airfield open: runway at least that intact (other targets: overall state)
     public static bool Open(Obj b, double min = 0.4) => b.P("Runway") >= min;

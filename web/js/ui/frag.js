@@ -7,7 +7,7 @@ import { render } from './shell.js';
 
 export function frag() {
     const f = myFlight(), t = f ? (FTABS.some(x => x[0] === st.ftab) ? st.ftab : 'plan') : 'list', i = FTABS.findIndex(x => x[0] === t);
-    let h = `<div class="tabs steps">${FTABS.map(([k, n], j) => `<button data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${f || !j ? '' : 'disabled'}><i>${j + 1}</i>${n}</button>`).join('')}</div>`;
+    let h = `<div class="tabs steps">${FTABS.map(([k, n], j) => `<button data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${f || !j ? '' : 'disabled'}><i>${j + 1}</i><span class="st-t">${n}</span>${stepState(j, f)}</button>`).join('')}</div>`;
     if (W.Mission) h += `<div class="msg ${W.MissionLive ? '' : 'warn'}">${W.MissionLive ? 'DCS mission running – the war clock follows DCS time.' : `Mission ready: in DCS Mission → folder Campaign → ${esc(fname(W.MissionFile))}`} <button class="stop" data-act="end" style="margin-left:8px">End mission</button></div>`;
     h += FTAB[t](f);
     if (f) h += `<div class="wnav">${i > 0 ? `<button data-act="ftab" data-v="${FTABS[i - 1][0]}">‹ ${FTABS[i - 1][1]}</button>` : '<span></span>'}`
@@ -18,6 +18,14 @@ export function frag() {
 export const FTABS = [['list', 'Frag order'], ['plan', 'Plan'], ['wpn', 'Weapons'], ['kit', 'Cartridge'], ['go', 'Start']];
 export const ART = { 'Air-to-air': ['CAP', 'Escort', 'Sweep'], 'Air-to-ground': ['Strike', 'OCA', 'CAS', 'BAI', 'Interdiction', 'Antiship'], 'SEAD/DEAD': ['SEAD', 'DEAD', 'Jammer'] };
 export const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, n]) => `<button data-act="${act}" data-v="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}</span>`;
+/// Step state, from what the engine actually says: the assessment lines (fuel, air defences, timing).
+/// Only the two steps carrying the check show an icon - a green tick no computation stands behind is noise.
+export function stepState(j, f) {
+  if (!f || (j !== 1 && j !== 4) || assess.id !== f.Id || !assess.lines.length) return '';
+  return assess.lines.some(l => l.startsWith('⚠'))
+    ? '<span class="st-s warn" title="The check has warnings - open the Plan or the Start step">⚠</span>'
+    : '<span class="st-s ok" title="The check is clean">✔</span>';
+}
 
 /// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
 /// is over the target. Any element a player unit flies can be selected - selecting it builds the package as
@@ -249,7 +257,7 @@ export function card(f) {
       + `<span>Takeoff</span><span class="seg">${Object.entries({ cold: 25, hot: 10, runway: 2, 'air start': -1e9 }).map(([s, m]) => { const left = Math.floor((T(f.Takeoff) - now()) / 60e3), no = f.Status === 'planned' && left < m;   // too tight: DCS picks the next faster start
           return `<button data-act="fstart" data-v="${s}" class="${s === f.Start ? 'on' : ''}" ${no ? `disabled title="takeoff in ${left} min – ${s} start needs ${m} min (move the TOT)"` : ''}>${s}</button>`; }).join('')}</span>`
       + (dmpi ? `<span>Aim</span><span class="seg">${[-1, ...dmpi.map((_, i) => i)].map(i => `<button data-act="fpart" data-v="${i}" class="${i === f.Part ? 'on' : ''}" title="${i < 0 ? 'AI picks: runway first, then shelters / the fuller store' : 'aim point'}">${i < 0 ? 'Auto' : esc(dmpi[i])}</button>`).join('')}</span>` : '')
-      + `<span>TOT</span><span><input type="time" data-chg="tot" value="${hm(f.Tot)}"> <span class="dim">times are recalculated</span></span>`
+      + `<span>TOT</span><span><input class="hm" data-chg="tot" value="${esc(hm(f.Tot))}" maxlength="5" inputmode="numeric" placeholder="HH:MM" title="Zulu, 24 h - the arrow keys adjust by 5 minutes, with Shift by 1"> <span class="dim">times are recalculated</span></span>`
       + `<span>Crew</span><span>${crewSeg(f)} <button class="ib" data-act="crewn" data-v="-1" title="one aircraft fewer – it stays with the squadron" ${f.N > 1 ? '' : 'disabled'}>−</button><button class="ib" data-act="crewn" data-v="1" title="one more aircraft from the squadron">+</button></span></div>`;
   }
   h += '<h2>Waypoints</h2><table class="wpt"><tr><th>#</th><th>Point</th><th>Time</th><th>Alt ft AGL</th><th>Speed kt</th><th></th></tr>';

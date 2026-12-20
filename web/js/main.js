@@ -2,7 +2,7 @@ import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
 import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
 import { hovPts } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
-import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, index, item, join, kprof, lay, load, loading, mapEl, open, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
+import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
@@ -32,7 +32,7 @@ async function enterMap() {
   if (typeof S.Map !== 'object') return healFail('An older DcsFront instance is still serving this page – close its console window and start DcsFront again');
   if (!gridReady()) return healFail('No campaign on this instance – start a new one or load a save');
   await initMap();                                                       // a throw here is caught by run(): the menu stays, the reason shows
-  st.screen = 'map'; saveSt(); render();
+  st.wins = {}; st.screen = 'map'; saveSt(); render();                                 // entering the campaign: every panel starts closed, the rail picks what you need
 }
 function healFail(msg) { st.screen = 'menu'; saveSt(); getSaves(); toast(msg, false, true); }
 
@@ -43,12 +43,12 @@ export const ACT = {
   plus1: () => { spdOpen = false; run(() => api('advance', { Minutes: 60 })); },
   menu: () => { st.screen = 'menu'; saveSt(); spdOpen = false; getSaves(); if (W.Speed && !W.Mission) setSpeed(0); else render(); },
   cont: () => {                                       // war only on the board (no auto-load at startup): load first, then the map
-    if (!W.Nowar) { if (map) { st.screen = 'map'; saveSt(); render(); } else run(enterMap); return; }   // no map yet: build it (boot had no war to build one from)
-    run(async () => { await api('load', { File: W.Save }); st.screen = 'map'; saveSt(); location.reload(); });
+    if (!W.Nowar) { if (map) { st.wins = {}; st.screen = 'map'; saveSt(); render(); } else run(enterMap); return; }   // no map yet: build it (boot had no war to build one from)
+    run(async () => { await api('load', { File: W.Save }); st.wins = {}; st.screen = 'map'; saveSt(); location.reload(); });
   },
   save: d => { setSaveSel(+d.i); render(); },
   loadsel: () => dlg(`<div class="card-h">Load campaign?</div><div class="nc-b"><p><b>${esc(sname(saves[saveSel].File))}</b><br><span class="dim">${esc(saves[saveSel].Setup)} · day ${saves[saveSel].Day}</span></p><p>Each campaign has its own save file; the war in memory keeps its own and is not overwritten.</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="go" data-act="loadok">Load</button></div>`),
-  loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
+  loadok: () => run(async () => { await api('load', { File: saves[saveSel].File }); st.wins = {}; st.screen = 'map'; saveSt(); location.reload(); }),   // the theatre can change: road net and map reloaded
   delsave: d => {
     const cur = d.cur === '1';
     if (!confirm(cur ? 'Delete the current war? This cannot be undone – no campaign will be running afterwards. You can start a new campaign or load a saved one.' : `Delete ${d.file}? The current war is not affected.`)) return;
@@ -72,7 +72,7 @@ export const ACT = {
   ngo: () => run(async () => {
     const set = S.Setups.find(x => x.Id === newc.set);
     await api('new', { Setup: newc.set, Side: newc.side, Fog: newc.fog, Seed: newc.seed === '' ? null : +newc.seed, Start: newc.start, Carrier: set?.Cv ? newc.cv : '', Air: newc.Air, Ground: newc.Ground, Sam: newc.Sam, Skill: newc.Skill, Supply: newc.Supply, Sqns: newc.sq });
-    st.screen = 'map'; saveSt(); location.reload();
+    st.wins = {}; st.screen = 'map'; saveSt(); location.reload();
   }),
   win: d => openWin(d.id, !st.wins[d.id]?.open),
   wclose: d => openWin(d.id, false),
@@ -155,7 +155,11 @@ export const CHG = {
   kit: (v, d) => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.s ? v : +v })),
   cmd: (v, d) => { const a = [...W.Plan.Cmds[d.p]]; a[+d.i] = +v; run(() => api('kit', { Type: W.pf.Type, Cmds: { [d.p]: a } })); },
   comm: (v, d) => { const [r, i] = d.c.split('-').map(Number), c = W.Plan.Comm[r - 1][i - 1], x = { F: c.F, N: c.N }; x[d.f] = d.f === 'F' ? +v : v; run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: x } })); },
-  tot: v => v && run(() => flt({ Tot: totIso(v) })),
+  tot: (v, d, t) => {                                                     // the custom HH:MM field: the engine takes Zulu; an invalid entry snaps back to the current TOT
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(v ?? '');
+    if (!m || +m[1] > 23) { toast(`TOT: use HH:MM in Zulu - now ${hm(W.pf?.Tot)}`); if (t) t.value = hm(W.pf?.Tot); return; }
+    run(() => flt({ Tot: totIso(v) }));
+  },
   wpalt: (v, d) => editWp(+d.i, p => p.Alt = +v * FT + (p.Gnd ?? 0)),   // the field is AGL: stored as MSL above the ground under the point
   wpspd: (v, d) => editWp(+d.i, p => p.Spd = +v * KT),
   ptask: v => { form.task = v; form.sqn = ''; put($('#info'), '<button class="ib" data-act="unsel" title="Clear selection (Esc)">✕</button>' + INFO[sel.t](item(sel)), true); },
@@ -188,6 +192,15 @@ document.addEventListener('change', e => {
   }
   if ('bm' in t.dataset) { lay.bm = t.value; store('lay', lay); basemap(); }
 });
+document.addEventListener('keydown', e => {                             // the HH:MM field: the arrows adjust the minutes and commit like a change - the native time spinner follows the OS locale
+  if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !e.target.matches?.('input.hm') || !W.pf) return;
+  e.preventDefault();
+  const m = /^(\d{1,2}):(\d{2})$/.exec(e.target.value);
+  const [h, mm] = m ? [+m[1], +m[2]] : W.pf.Tot.slice(11, 16).split(':').map(Number);
+  const v = (h * 60 + mm + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 1 : 5) + 1440) % 1440;
+  e.target.value = `${pad(Math.floor(v / 60))}:${pad(v % 60)}`;
+  CHG.tot(e.target.value, {}, e.target);
+});
 document.addEventListener('input', e => {
   if (e.target.dataset.k === 'q' && e.target.dataset.chg === 'of') {        // live search: hide rows, the list is rebuilt when the dialog closes
     const q = e.target.value.toLowerCase();
@@ -217,7 +230,6 @@ addEventListener('keydown', e => {
 // ---------- Boot ----------
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
-  if (!Object.keys(st.wins).length) st.wins = { frag: { open: true }, ato: { open: true } };
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
