@@ -30,20 +30,22 @@ export function territory() {
   for (const n of N) { if (n.X < x0) x0 = n.X; if (n.X > x1) x1 = n.X; if (n.Z < z0) z0 = n.Z; if (n.Z > z1) z1 = n.Z; }
   x0 = Math.max(x0 - PAD, T.X0); x1 = Math.min(x1 + PAD, T.X1);
   z0 = Math.max(z0 - PAD, T.Z0); z1 = Math.min(z1 + PAD, T.Z1);
-  const C = Math.max(2500, Math.sqrt((x1 - x0) * (z1 - z0) * N.length / 3e7));   // 2.5 km cells, coarser only on huge maps
+  const C = Math.max(1200, Math.sqrt((x1 - x0) * (z1 - z0) * N.length / 3e7) / 2);   // 1.2 km cells: fine enough that the traced edge needs no heroic smoothing
   const cols = Math.ceil((z1 - z0) / C), rows = Math.ceil((x1 - x0) / C);
   const ow = W.Owners, own = new Uint8Array(cols * rows), D = new Float32Array(cols * rows).fill(NaN);
   for (let r = 0; r < rows; r++) {
     const x = x1 - (r + 0.5) * C;
     for (let k = 0; k < cols; k++) {
       const z = z0 + (k + 0.5) * C;
-      if (isSea(x, z)) continue;
       let best = 2.1e9, o = 0, bb = Infinity, br = Infinity;
       for (let i = 0; i < N.length; i++) {
         const dx = N[i].X - x, dz = N[i].Z - z, q = dx * dx + dz * dz;
         if (q < best) { best = q; o = ow[i]; }
         if (ow[i] === 2) { if (q < bb) bb = q; } else if (ow[i] === 1 && q < br) br = q;
       }
+      // The water mask eats the cell of a coastal town and leaves a bare notch around it:
+      // within 6 km of a town the town wins over the sea.
+      if (isSea(x, z) && best > 3.6e7) continue;
       if (Math.min(bb, br) < 1.6e9) D[r * cols + k] = Math.sqrt(bb) - Math.sqrt(br);   // front only within 40 km of a town
       if (o && best <= 3.6e9) own[r * cols + k] = o;                                   // > 60 km from the nearest town: no territory
     }
@@ -90,7 +92,7 @@ export function terrGeo(own, cols, rows, C, x1, z0) {
 /// sampled at <= 20 km so the TM curvature survives the projection.
 function ringLL(ring, C, x1, z0) {
   let pts = ring.map(([k, r]) => [x1 - r * C, z0 + k * C]);
-  for (let it = 0; it < 3; it++) {
+  for (let it = 0; it < 4; it++) {
     const q = [];
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
