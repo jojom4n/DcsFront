@@ -48,14 +48,17 @@ export function topbar() {
 
   // readiness chips: phase, weather, the alerts that mean "act now"
   const x = W.Wx, ph = W.Cmd.Set ? W.Cmd.Set : W.Cmd.Phase;
-  const front = x.FrontKm > 40 && x.FrontKmh ? `<span class="alert" title="weather front inbound"><i></i>front in ~${Math.round(x.FrontKm / x.FrontKmh)} h</span>` : x.FrontKm > -40 ? '<span class="alert" title="no new strikes while the front sits over the front line"><i></i>weather hold</span>' : '';
+  const hold = (x.Cloud > 0.85 && x.Base < 900) || x.Vis < 5000;   // the gate of MissionPlan.Offensive - the chip must never claim a hold the engine does not apply
+  const front = hold
+    ? `<span class="alert" title="Rain and low cloud over the battle area: no new strike packages while it stays; CAP, tankers, AWACS and airlift keep flying and packages already in the air fly to completion.${x.FrontKmh > 0 ? ` The front moves east at ${Math.round(x.FrontKmh)} km/h and the weather clears behind it.` : ''}"><i></i>weather hold</span>`
+    : x.FrontKm > 40 && x.FrontKmh ? `<span class="alert" title="Weather front ${Math.round(x.FrontKm)} km west of the battle area, moving east at ${Math.round(x.FrontKmh)} km/h: it reaches the front line in ~${Math.round(x.FrontKm / x.FrontKmh)} h and brings rain, low cloud and wind for ~${Math.round(120 / x.FrontKmh)} h until it passes"><i></i>front in ~${Math.round(x.FrontKm / x.FrontKmh)} h</span>` : '';
   const rd = `<div class="rd">
     <button class="pill" data-act="win" data-id="sit" title="Air campaign phase – Situation window"><b>${ph}</b>${esc(S.Phases[W.Cmd.Phase])}${W.Cmd.Set ? ' locked' : ''}</button>
     <span class="wx" title="cloud base · wind · pressure"><b>${Math.round(x.Cloud * 100)}%</b> cloud · <b>${String(Math.round(x.WindDir) % 360).padStart(3, '0')}°/${Math.round(x.Wind / 0.514444)} kt</b></span>
     ${W.Downed ? `<span class="alert" title="${W.Downed} pilot(s) missing - CSAR under way"><i></i>CSAR</span>` : ''}${front}
   </div>`;
   put($('#top'), `<div class="op">${esc(S.MapName)}<small>${esc(W.Player)} · fog ${W.Fog ? 'on' : 'off'}${W.Save ? ` · ${esc(sname(W.Save))}` : ''}</small></div>
-    <div class="clk" title="War time (Zulu) · ${dtg(W.Time)}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
+    <div class="clk" title="War time (Zulu) · ${day(W.Time)} ${new Date(T(W.Time)).getUTCFullYear()} · ${hm(W.Time)}Z · day ${d}"><b class="mono">${hm(W.Time)}</b><span>${day(W.Time)} · day ${d} ${dn >= 7 && dn < 19 ? '☀' : '☾'}</span></div>
     <div class="tc" ${W.You ? 'hidden' : ''}><span class="cst ${W.Mission ? '' : W.Speed ? 'run' : 'pause'}">${W.Mission ? 'DCS' : W.Speed ? `RUN ${run}×` : 'PAUSED'}</span><button class="ib2 ${W.Speed && !W.Mission ? 'on' : ''}" data-act="play" ${W.Mission ? 'disabled' : ''} title="${W.Speed ? 'Pause' : 'Run'} clock (Space)">${W.Speed && !W.Mission ? '❚❚' : '▶'}</button><button class="spd mono" data-act="spdd" ${W.Mission ? 'disabled' : ''} title="Time compression">${W.Mission ? 'DCS' : run + '×'} <span>▾</span></button>${dd}</div>
     <span class="grow"></span>${rd}${right}<button class="ib2" data-act="pal" title="Find a window, place, ship, flight or package (Ctrl+K)">⌕</button><button class="ib2" data-act="menu" title="Main menu" ${W.You ? 'hidden' : ''}>☰</button>`);
 }
