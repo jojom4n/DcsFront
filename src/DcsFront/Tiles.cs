@@ -144,7 +144,7 @@ static class Tiles
     static byte[] Picture(Theater t, int z, int tx, int ty)
     {
         var (lat, lon) = Grid(z, tx, ty);
-        var s = t.PicBox!.Value;
+        var s = t.PicBox!.Value; var (bx0, bz0, bx1, bz1) = Box(t);
         double dz = (s.Z1 - s.Z0) / t.PW, dx = (s.X1 - s.X0) / t.PH;
         double pix = World * Math.Pow(2, -z) * Math.Cos(Math.Abs(lat[Size / 2]) * Math.PI / 180);   // m/px on this tile
         int nu = Math.Min(4, Math.Max(1, (int)Math.Ceiling(dz / pix))), nv = Math.Min(4, Math.Max(1, (int)Math.Ceiling(dx / pix)));
@@ -157,7 +157,12 @@ static class Tiles
                 var (x, zz) = Geo.ToXZ(lat[r], lon[c]);
                 int o = r * d.Stride + c * 4;
                 double u = (zz - s.Z0) / dz - 0.5, v = (s.X1 - x) / dx - 0.5;
-                if (u < -0.5 || v < -0.5 || u > t.PW - 0.5 || v > t.PH - 0.5) continue;             // no picture here
+                if (u < -0.5 || v < -0.5 || u > t.PW - 0.5 || v > t.PH - 0.5)
+                {
+                    // Outside the picture the clamp below would smear the edge pixel: only water keeps it, so the sea
+                    // reads as sea beyond the picture's edge and land does not bleed into the void.
+                    if (!t.Sea(Math.Clamp(x, bx0, bx1), Math.Clamp(zz, bz0, bz1))) continue;
+                }
                 long R = 0, G = 0, B = 0; int n = 0;                                                  // average over tile pixels when shrinking
                 for (int j = 0; j < nv; j++)
                     for (int i = 0; i < nu; i++)
