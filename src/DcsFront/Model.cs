@@ -293,6 +293,11 @@ public class World
         w.Th = th ?? Theater.Get(w.Map);
         Geo.Use(w.Th.Map);
         w.Link();
+        // Saves written before the red callsign pool: bare numbers ("432") become pool names, so ticker and
+        // debrief stay readable and the mission writer can still derive a unit id from the callsign.
+        foreach (var f in w.Flights)
+            if (f.Side == Side.Red && int.TryParse(f.Callsign, out _))
+                f.Callsign = $"{FlightOps.RedCs[f.Id % 8]} {f.Id / 8 % 9 + 1}";
         // SAM data comes from the catalogue on every load: Range/MinRange/Band = missile envelope (shooting, planning), Ring =
         // nominal DTC warning ring (display and card only). Systems with no catalogue entry keep what the save contains.
         foreach (var o in w.Objs)
