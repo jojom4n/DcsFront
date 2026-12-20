@@ -1,0 +1,34 @@
+/* DcsFront - base layer: reset, form controls, utilities shared by chrome and windows.
+   Window content lives in windows.css, the menu and wizard in menu.css. */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sea); color: var(--text); font: 13px/1.45 var(--f); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+
+button, select, input { font: inherit; font-size: 12.5px; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--r); padding: 4px 9px; }
+button { cursor: pointer; white-space: nowrap; transition: border-color .12s ease-out, background .12s ease-out, color .12s ease-out; }
+button:hover:not(:disabled) { border-color: var(--dim); }
+button:disabled { opacity: .4; cursor: default; }
+button.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+button.go, button.pri { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: .1em; font-size: 11.5px; }
+button.go:hover:not(:disabled), button.pri:hover:not(:disabled) { background: var(--accent-hi); border-color: var(--accent-hi); }
+button.stop, button.danger { background: transparent; color: var(--red); border-color: rgba(232, 112, 95, .5); text-transform: uppercase; letter-spacing: .1em; font-size: 11.5px; font-weight: 600; }
+button.stop:hover:not(:disabled) { border-color: var(--red); background: rgba(232, 112, 95, .1); }
+select { padding-right: 6px; }
+input[type=number] { width: 70px; } input[type=time] { width: 90px; }
+input[type=range] { accent-color: var(--accent); padding: 0; height: 14px; }
+input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+.mono { font-family: var(--mf); font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .red, .Red { color: var(--red); } .blue, .Blue { color: var(--blue); } .ok { color: var(--ok); } .warn { color: var(--warn); }
+.grow { flex: 1; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line2); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--dim); border: 2px solid transparent; background-clip: padding-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

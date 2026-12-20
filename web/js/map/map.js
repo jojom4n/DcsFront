@@ -1,6 +1,6 @@
 import { clipBorders, D2R, R2D, theaterBnd, toLL, toXZ } from './geo.js';
 import { CNAT, convoys, countries, flights, front, fronts, loadNames, loadSea, objs, radar, rails, roads, routes, scale, selPos, sortieEvents, supply, terr, territory, threats, towns, units } from './layers.js';
-import { $, C, COL, FONT, MONO, S, W, ctx, lay, load, mapEl, now, ov, ruler, toast } from './../state.js';
+import { $, FONT, MONO, PAL, S, W, ctx, lay, load, mapEl, now, ov, ruler, toast } from './../state.js';
 import { bindMap } from '../ui/route-edit.js';
 // ---------- Map state (written here, read by the layers) ----------
 export let map = null, zFit = 0, bnd = null;                    // the MapLibre map, the whole-map zoom and its frame
@@ -64,6 +64,8 @@ export function padBox() {
     if ((q.left + q.right) / 2 < mid) l = Math.max(l, q.right - m.left); else r = Math.max(r, m.right - q.left);
     t = Math.max(t, q.top - m.top); b = Math.max(b, m.bottom - q.bottom);
   }
+  const dB = document.getElementById('dock-B');                               // the drawer spans the bottom edge: it hands over its own height
+  if (dB && !dB.hidden) { const q = dB.getBoundingClientRect(); b = Math.max(b, m.bottom - q.top); }
   // Past a share of the window the panels stop handing their ground to the camera and simply overlap the map:
   // with the Frag order, the layer box and a target card open on a 1365x768 screen they took 1259 of 1365 px,
   // and a camera with no room left neither frames the front nor answers fitBounds at all (MapLibre moves
@@ -71,7 +73,7 @@ export function padBox() {
   const limW = Math.max(0, m.width * 0.66 - 72), limH = Math.max(0, m.height * 0.66 - 60);
   if (l + r > limW) { const k = limW / (l + r); l *= k; r *= k; }
   if (t + b > limH) { const k = limH / (t + b); t *= k; b *= k; }
-  return [Math.max(52, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the top bar and the rail are always there
+  return [Math.max(80, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the command bar, the ticker and the rail are always there
 }
 export function free() { const [t, r, b, l] = padBox(); return { w: Math.max(200, cw() - l - r), h: Math.max(200, ch() - t - b) }; }
 /// fr grown by dx/dy world pixels: the biggest viewport that still holds the free area. The latitude grows
@@ -127,10 +129,11 @@ export function center(o) {   // at the target centre + minimal zoom (as before)
   const [la, lo] = toLL(o.X, o.Z, S.Map);
   map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
 }
-/// The view the frag order asks for while a line is under the pointer: the points of those routes (or of the
-/// hop to a new tasking's target), never further out than the whole front. Their own frame is used when it
-/// fits near the whole-front zoom - a package that fights over one airfield then reads as a package instead
-/// of a dot on the theatre - and it is centred in what the panels leave free, not in the window.
+/// The view the frag order asks for while a line is under the pointer: the task part of those routes (or of
+/// the hop to a new tasking's target). The frame is used when it fits; when the routes span more than half
+/// the front the view is centred on them at that half-front zoom instead of jumping to the whole theatre -
+/// a preview that zooms out to a hairline shows nothing the player can judge. Centred in what the panels
+/// leave free, not in the window.
 export function focus(pts) {
   if (!map || !W || !pts?.length) return;
   let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
@@ -143,7 +146,8 @@ export function focus(pts) {
   if (w1 - w0 < 0.05) { w0 -= 0.3; w1 += 0.3; }                                               // one point still centres, it does not zoom the map to a street
   if (s1 - s0 < 0.05) { s0 -= 0.3; s1 += 0.3; }
   const [[wb, sb], [eb, nb]] = frontBnd();
-  if (w1 - w0 > (eb - wb) * 0.8 || s1 - s0 > (nb - sb) * 0.8) { fit(); return; }              // routes across the front: the whole front stays in view
+  const capW = (eb - wb) * 0.8, capS = (nb - sb) * 0.8;
+  if (w1 - w0 > capW || s1 - s0 > capS) { const cx = (w0 + w1) / 2, cy = (s0 + s1) / 2; w0 = cx - capW / 2; w1 = cx + capW / 2; s0 = cy - capS / 2; s1 = cy + capS / 2; }
   setPad();
   // fitBounds' padding is added to what setPad already handed to the panels, and MapLibre answers a padding
   // that eats the whole canvas by not moving at all - a hovered package would then do nothing. Keep the
@@ -157,8 +161,8 @@ export function focus(pts) {
 export let LQ = [];
 export const LP = { scale: 10, wp: 9, fr: 8, ab: 6, cnat: 5, key: 5, '': 4, thr: 3, dim: 1 };   // country names beat unit/threat tags: on a map the country name always reads
 let LSt = null;                                                   // label styles, built on the first draw: the fonts and colours live in state.js, and the import graph is cyclic so state.js may not be evaluated yet when this module runs
-function LS() { return LSt ??= { '': ['500 10.5px', '#b9c0c7', FONT, .07], key: ['600 11px', C.text, FONT, .07], ab: ['600 10.5px', C.text, FONT, .07], dim: ['500 10.5px', C.faint, FONT, .07],
-  cnat: ['700 13px', '#dfe3e7', FONT, .14], fr: ['700 11px', C.front, FONT, .12], thr: ['500 10px', COL.Red, MONO, 0], wp: ['600 10px', C.text, MONO, 0], scale: ['10px', C.dim, MONO, 0] }; }
+function LS() { return LSt ??= { '': ['500 10.5px', PAL.dim, FONT, .07], key: ['600 11px', PAL.text, FONT, .07], ab: ['600 10.5px', PAL.text, FONT, .07], dim: ['500 10.5px', PAL.faint, FONT, .07],
+  cnat: ['700 13px', PAL.text, FONT, .14], fr: ['700 11px', PAL.front, FONT, .12], thr: ['500 10px', PAL.Red, MONO, 0], wp: ['600 10px', PAL.text, MONO, 0], scale: ['10px', PAL.dim, MONO, 0] }; }
 export const label = (t, x, y, c = '', fs) => LQ.push({ t: String(t).toUpperCase(), x, y, c, p: LP[c], fs });
 export function labels(g) {
   const done = [];
@@ -171,7 +175,7 @@ export function labels(g) {
     if (l.p < 9 && done.some(d => r[0] < d[2] && r[2] > d[0] && r[1] < d[3] && r[3] > d[1])) continue;
     done.push(r);
     g.textAlign = ctr ? 'center' : 'left';
-    g.lineWidth = 3; g.strokeStyle = C.sym; g.strokeText(l.t, l.x, l.y); g.fillStyle = col; g.fillText(l.t, l.x, l.y);
+    g.lineWidth = 3; g.strokeStyle = PAL.sym; g.strokeText(l.t, l.x, l.y); g.fillStyle = col; g.fillText(l.t, l.x, l.y);
   }
   g.letterSpacing = '0px';
   LQ = [];
@@ -231,7 +235,7 @@ export function draw() {
   routes(g);
   if (lay.air) flights(g);
   const p = selPos();
-  if (p) { g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.setLineDash([]); }
+  if (p) { g.strokeStyle = PAL.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.setLineDash([]); }
   rulerDraw(g);
   scale(g);
   labels(g);
@@ -248,12 +252,12 @@ export function rulerDraw(g) {
   const brg = (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * R2D + 360) % 360;
   const hav = Math.sin((la2 - la1) * D2R / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   const nm = 6880.13 * Math.asin(Math.sqrt(hav));   // 2 x earth radius in nautical miles (3440.065)
-  g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+  g.strokeStyle = PAL.accent; g.lineWidth = 1.5; g.setLineDash([6, 4]);
   g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   g.setLineDash([]);
   if (Math.abs(bx - ax) + Math.abs(by - ay) > 4) {                    // no info text while the line has zero length
     const t = `${String(Math.round(brg) % 360).padStart(3, '0')}° · ${nm.toFixed(1)} NM`;
-    g.font = `700 11px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = C.sym; g.fillStyle = C.text;
+    g.font = `700 11px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = PAL.sym; g.fillStyle = PAL.text;
     const mx = (ax + bx) / 2, my = (ay + by) / 2 - 8;
     g.strokeText(t, mx, my); g.fillText(t, mx, my); g.textAlign = 'left';
   }
@@ -303,7 +307,7 @@ export async function initMap() {
     { id: 'terr-fill', type: 'fill', source: 'terr', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': 0.24 }, layout: { visibility: lay.terr ? 'visible' : 'none' } },
     ...(bordersFC ? [
       { id: 'borders-case', type: 'line', source: 'borders', paint: { 'line-color': 'rgba(9,11,13,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.8, 9, 4.4] }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
-      { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': C.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], 'line-opacity': 0.92 }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
+      { id: 'borders', type: 'line', source: 'borders', paint: { 'line-color': PAL.text, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.6, 9, 2.6], 'line-opacity': 0.92 }, layout: { visibility: lay.borders ? 'visible' : 'none' } },
     ] : []),
   ];
   const pol = frame();                                                    // bnd and zFit are set here; the constructor gets the same frame fit() and basemap() use

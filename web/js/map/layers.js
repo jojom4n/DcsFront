@@ -2,7 +2,7 @@ import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
 import { HB, bnd, cw, focus, kk, label, loadImg, map, mpp, pt, redraw, vis } from './map.js';
 import { edFlight } from './../ui/route-edit.js';
-import { C, COL, FT, MONO, NM, S, SC, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
+import { FT, MONO, NM, PAL, S, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
 // ---------- Layer state (written here) ----------
 export let sea = null, terr = null, terrKey = '';                // water mask, the territory GeoJSON source, its cache key
 export let CNAT = null;                                          // web/countries.geojson: name anchor per country (centroid of its largest ring)
@@ -15,7 +15,7 @@ export const seaAt = (x, z) => {
 };
 export const isSea = (x, z) => seaAt(x, z) ?? true;                            // outside the grid: no territory
 
-export const TERR_C = { 1: '#ff6a5c', 2: '#64aaff' };   // Side enum: 1 = Red, 2 = Blue (same mapping as the town tags)
+export const TERR_C = { 1: 'Red', 2: 'Blue' };   // Side enum: 1 = Red, 2 = Blue - keys into PAL, read at draw time (the import graph is cyclic)
 /// Territory: every cell belongs to the owner of the nearest town; the front is the zero line of
 /// (distance to the nearest blue town − distance to the nearest red town). Recomputed only when ownership changes.
 /// The grid runs in DCS metres (true ground distances); the fill leaves as GeoJSON whose edges are sampled
@@ -81,7 +81,7 @@ export function terrGeo(own, cols, rows, C, x1, z0) {
   return {
     type: 'FeatureCollection',
     features: rects.map(q => ({
-      type: 'Feature', properties: { c: TERR_C[q.o] },
+      type: 'Feature', properties: { c: PAL[TERR_C[q.o]] },
       geometry: { type: 'Polygon', coordinates: [terrRing(q, C, x1, z0)] },
     })),
   };
@@ -103,16 +103,29 @@ export function front(g) {
   const s = terr.seg;
   g.beginPath();
   for (let i = 0; i < s.length; i += 4) { g.moveTo(...pt(s[i], s[i + 1])); g.lineTo(...pt(s[i + 2], s[i + 3])); }
-  g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 0.7; g.strokeStyle = C.sym; g.lineWidth = 5; g.stroke();
-  g.globalAlpha = 1; g.strokeStyle = C.front; g.lineWidth = 1.8; g.stroke(); g.lineCap = 'butt';
+  g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 0.7; g.strokeStyle = PAL.sym; g.lineWidth = 5; g.stroke();
+  g.globalAlpha = 1; g.strokeStyle = PAL.front; g.lineWidth = 1.8; g.stroke();
+  // hachures: short ticks on the defender's side, every 26 px - the front reads as a line with an owner
+  g.lineWidth = 1.2; g.globalAlpha = 0.55; g.beginPath();
+  for (let i = 0, d = 13; i < s.length - 4; i += 4) {
+    const [ax, ay] = pt(s[i], s[i + 1]), [bx, by] = pt(s[i + 2], s[i + 3]), len = Math.hypot(bx - ax, by - ay);
+    if (!len) continue;
+    const nx = -(by - ay) / len, ny = (bx - ax) / len;                       // perpendicular, toward the blue rear
+    for (; d < len; d += 26) {
+      const px = ax + (bx - ax) * (d / len), py = ay + (by - ay) * (d / len);
+      g.moveTo(px, py); g.lineTo(px + nx * 6, py + ny * 6);
+    }
+    d -= len;
+  }
+  g.stroke(); g.globalAlpha = 1; g.lineCap = 'butt';
 }
 
 /// Tracks: dark line with light cross ties (rail signature), under the symbols
 export function rails(g) {
   g.beginPath();
   for (const e of S.Edges) if (e.Rail) { const a = S.Nodes[e.A], b = S.Nodes[e.B]; g.moveTo(...pt(a.X, a.Z)); g.lineTo(...pt(b.X, b.Z)); }
-  g.strokeStyle = 'rgba(9,11,13,.9)'; g.lineWidth = 3; g.stroke();
-  g.setLineDash([5, 5]); g.strokeStyle = '#6b737c'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(5,7,12,.9)'; g.lineWidth = 3; g.stroke();
+  g.setLineDash([5, 5]); g.strokeStyle = PAL.dim; g.globalAlpha = 0.75; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
 }
 
 export function roads(g) {
@@ -123,7 +136,7 @@ export function roads(g) {
       const a = S.Nodes[e.A], b = S.Nodes[e.B];
       g.moveTo(...pt(a.X, a.Z)); g.lineTo(...pt(b.X, b.Z));
     }
-    g.setLineDash(pass ? [4, 4] : []); g.strokeStyle = pass ? 'rgba(239,195,90,.4)' : 'rgba(160,175,190,.2)'; g.lineWidth = 1; g.stroke();
+    g.setLineDash(pass ? [4, 4] : []); g.strokeStyle = pass ? 'rgba(240,192,79,.45)' : 'rgba(143,160,175,.28)'; g.lineWidth = 1; g.stroke();
   }
   if (W.Wx.Snow) {                                                          // snow: pass closed
     g.beginPath();
@@ -139,7 +152,7 @@ export function towns(g) {
     const [x, y] = pt(n.X, n.Z);
     if (!vis(x, y)) continue;
     const key = n.Key === n.Id;                                              // key place (axes, targets)
-    if (k > 1.4 || key) { g.fillStyle = C.faint; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
+    if (k > 1.4 || key) { g.fillStyle = PAL.faint; g.fillRect(x - 1.5, y - 1.5, 3, 3); }
     if ((key ? k >= 0.9 : k > 2.2) && !ab.some(o => Math.abs(o.X - n.X) < 9000 && Math.abs(o.Z - n.Z) < 9000)) label(n.Name, x + 5, y - 4, key ? 'key' : 'dim');
   }
 }
@@ -191,7 +204,7 @@ export function fronts(g) {
   W.Fronts.forEach((f, i) => {
     if (!f) return;
     const a = S.Nodes[f[0]], b = S.Nodes[f[1]], pa = pt(a.X, a.Z), pb = pt(b.X, b.Z), x = (pa[0] + pb[0]) / 2, y = (pa[1] + pb[1]) / 2;
-    g.strokeStyle = C.front; g.lineWidth = 2.4; g.lineCap = 'square';
+    g.strokeStyle = PAL.front; g.lineWidth = 2.4; g.lineCap = 'square';
     g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke();
     g.lineCap = 'butt';
     if (k > 0.8 && S.Axes?.[i]) label(S.Axes[i].Name, x + 11, y + 15, 'fr');   // a front can sit on an axis the map defines no name for
@@ -203,10 +216,15 @@ export function threats(g) {
   const ring = (x, z, r, enemy, name) => {
     const [X, Y] = pt(x, z), R = r / mpp();
     if (!vis(X, Y, R + 20)) return;
-    g.beginPath(); g.arc(X, Y, R, 0, 7);
-    if (enemy) { g.fillStyle = 'rgba(255,106,92,.04)'; g.fill(); g.setLineDash([5, 4]); g.strokeStyle = COL.Red; }
-    else { g.setLineDash([1, 4]); g.strokeStyle = COL.Blue; g.globalAlpha = 0.5; }
-    g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    if (enemy) {
+      // the envelope darkens outward: where you can be killed, not just where a missile can reach
+      const gr = g.createRadialGradient(X, Y, R * 0.45, X, Y, R);
+      gr.addColorStop(0, 'rgba(239,106,85,0)'); gr.addColorStop(1, 'rgba(239,106,85,.17)');
+      g.beginPath(); g.arc(X, Y, R, 0, 7); g.fillStyle = gr; g.fill();
+      g.setLineDash([5, 4]); g.strokeStyle = PAL.Red;
+    }
+    else { g.setLineDash([1, 4]); g.strokeStyle = PAL.Blue; g.globalAlpha = 0.5; }
+    g.beginPath(); g.arc(X, Y, R, 0, 7); g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     if (enemy && name && R > 34) label(name, X - 14, Y - R + 13, 'thr');
   };
   for (const o of W.Objs)
@@ -228,7 +246,7 @@ export function radar(g) {
     const [X, Y] = pt(o.X, o.Z), R = Math.min(o.Range, hor) / mpp();
     if (!vis(X, Y, R + 20)) continue;
     g.beginPath(); g.arc(X, Y, R, 0, 7);
-    g.globalAlpha = 0.55; g.setLineDash([10, 6]); g.strokeStyle = own(o) ? COL.Blue : C.warn; g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    g.globalAlpha = 0.55; g.setLineDash([10, 6]); g.strokeStyle = own(o) ? PAL.Blue : PAL.warn; g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   }
 }
 
@@ -238,7 +256,7 @@ export function supply(g) {
   for (const u of W.Units) {
     const d = W.ob.get(u.Dp);
     if (!d) continue;
-    g.strokeStyle = u.Supply < 0.35 ? C.red : u.Supply < 0.7 ? C.warn : C.ok;
+    g.strokeStyle = u.Supply < 0.35 ? PAL.red : u.Supply < 0.7 ? PAL.warn : PAL.ok;
     g.beginPath(); g.moveTo(...pt(u.X, u.Z)); g.lineTo(...pt(d.X, d.Z)); g.stroke();
   }
   g.setLineDash([4, 4]); g.lineWidth = 1.3; g.globalAlpha = 0.75;
@@ -248,7 +266,7 @@ export function supply(g) {
     g.beginPath(); g.moveTo(...pt(c.X, c.Z));
     if (port) g.lineTo(...pt(port.X, port.Z));                              // sea route to the port
     for (const n of c.Path) g.lineTo(...pt(S.Nodes[n].X, S.Nodes[n].Z));
-    g.strokeStyle = SC[c.Side]; g.stroke();
+    g.strokeStyle = PAL[c.Side]; g.stroke();
   }
   g.setLineDash([]); g.globalAlpha = 1;
 }
@@ -276,13 +294,13 @@ export function objs(g) {
     HB.push(['o', o.Id, x, y]);
     g.globalAlpha = dead ? 0.55 : o.Seen && now() - T(o.Seen) > 6 * 3600e3 ? 0.6 : 1;
     glyph(g, o.Kind, x, y, r);
-    g.fillStyle = COL[o.Side] || COL.None; g.fill(); g.strokeStyle = C.sym; g.lineWidth = 1.3; g.stroke();
+    g.fillStyle = PAL[o.Side] || PAL.None; g.fill(); g.strokeStyle = PAL.sym; g.lineWidth = 1.3; g.stroke();
     if (ab) {
       const b = S.Bases.find(b => b.Id === o.BaseId), a = (b?.RwyHdg ?? 0) * Math.PI / 180;
       g.lineWidth = 2.4; g.beginPath();
       g.moveTo(x - Math.sin(a) * 6, y + Math.cos(a) * 6); g.lineTo(x + Math.sin(a) * 6, y - Math.cos(a) * 6); g.stroke();
     }
-    if (dead) { g.strokeStyle = C.red; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
+    if (dead) { g.strokeStyle = PAL.red; g.lineWidth = 2; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); }
     g.globalAlpha = 1;
     if (ab ? k > 0.75 : k > 2.4) label(o.Name, x + r + 3, y + 4, ab ? 'ab' : '');
   }
@@ -293,7 +311,7 @@ export function convoys(g) {
     const [x, y] = pt(c.X, c.Z);
     if (!vis(x, y)) continue;
     HB.push(['c', c.Id, x, y]);
-    g.fillStyle = COL[c.Side]; g.strokeStyle = C.sym; g.lineWidth = 1;
+    g.fillStyle = PAL[c.Side]; g.strokeStyle = PAL.sym; g.lineWidth = 1;
     if (c.Ship) {                                                           // Rumpf + Aufbau
       g.beginPath(); g.moveTo(x - 9, y - 2); g.lineTo(x + 9, y - 2); g.lineTo(x + 6, y + 4); g.lineTo(x - 6, y + 4); g.closePath(); g.fill(); g.stroke();
       g.beginPath(); g.rect(x - 2, y - 7, 5, 5); g.fill(); g.stroke();
@@ -311,7 +329,7 @@ export function units(g) {
     if (!vis(x, y)) continue;
     g.beginPath();
     if (own(p)) g.rect(x - 5, y - 3.5, 10, 7); else { g.moveTo(x, y - 5.5); g.lineTo(x + 6, y); g.lineTo(x, y + 5.5); g.lineTo(x - 6, y); g.closePath(); }
-    g.fillStyle = COL[p.Side]; g.fill(); g.strokeStyle = C.sym; g.lineWidth = 1; g.stroke();
+    g.fillStyle = PAL[p.Side]; g.fill(); g.strokeStyle = PAL.sym; g.lineWidth = 1; g.stroke();
   }
   for (const u of W.Units) {
     const [ux, uy] = pt(u.X, u.Z);
@@ -323,27 +341,31 @@ export function units(g) {
     const mine = own(u), yb = y + (mine ? 9 : 12);
     if (mine && u.Path.length && k > 1.1) {                                   // march target
       const t = sp[u.Path[0]];
-      g.strokeStyle = u.Order === 'attack' ? C.front : C.faint; g.lineWidth = 1.2; g.setLineDash([2, 3]);
+      g.strokeStyle = u.Order === 'attack' ? PAL.front : PAL.faint; g.lineWidth = 1.2; g.setLineDash([2, 3]);
       g.beginPath(); g.moveTo(x, y); g.lineTo(...pt(t.X, t.Z)); g.stroke(); g.setLineDash([]);
     }
     g.globalAlpha = !mine && u.Seen && now() - T(u.Seen) > 2 * 3600e3 ? 0.5 : 1;
     g.beginPath();
     if (mine) g.rect(x - 10, y - 7, 20, 14); else { g.moveTo(x, y - 10); g.lineTo(x + 11, y); g.lineTo(x, y + 10); g.lineTo(x - 11, y); g.closePath(); }
-    g.fillStyle = COL[u.Side]; g.fill(); g.strokeStyle = C.sym; g.lineWidth = 1.3; g.stroke();
-    g.fillStyle = C.sym; g.beginPath();
+    // APP-6 lite: ink plate, faction frame, faction weapon sign - the frame carries the side, so the
+    // symbol stays legible over the DCS picture at every zoom
+    g.fillStyle = 'rgba(5,7,12,.82)'; g.fill();
+    g.strokeStyle = PAL[u.Side]; g.lineWidth = 1.6; g.stroke();
+    g.strokeStyle = PAL[u.Side]; g.lineWidth = 1.2; g.beginPath();
     const X = (a, b) => { g.moveTo(x - a, y - b); g.lineTo(x + a, y + b); g.moveTo(x + a, y - b); g.lineTo(x - a, y + b); };
     switch (u.Kind) {
       case 'Armor': g.ellipse(x, y, 5.5, 3, 0, 0, 7); break;
       case 'Mech': g.ellipse(x, y, 5.5, 3, 0, 0, 7); X(5, 3.5); break;
       case 'Motor': X(5, 3.5); g.moveTo(x, y - 4); g.lineTo(x, y + 4); break;
-      case 'Art': g.arc(x, y, 2.2, 0, 7); g.fill(); break;
+      case 'Art': g.arc(x, y, 2.2, 0, 7); g.fillStyle = PAL[u.Side]; g.fill(); break;
       case 'Shorad': g.moveTo(x - 4.5, y + 3); g.arc(x, y + 3, 4.5, Math.PI, 0); break;
+      default: g.moveTo(x - 4, y + 3); g.lineTo(x, y - 3); g.lineTo(x + 4, y + 3);   // unarmoured: open triangle
     }
     g.stroke();
     const ech = /Rgt\b/.test(u.Name) ? 'III' : /Brigade|Brig\./.test(u.Name) && !/Btl|Abt/.test(u.Name) ? 'X' : 'II';
-    g.font = `700 8.5px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 2.5; g.strokeStyle = C.sym; g.fillStyle = C.text;
+    g.font = `700 8.5px ${MONO}`; g.textAlign = 'center'; g.lineWidth = 2.5; g.strokeStyle = PAL.sym; g.fillStyle = PAL.text;
     g.strokeText(ech, x, y - (mine ? 9 : 12)); g.fillText(ech, x, y - (mine ? 9 : 12)); g.textAlign = 'start';
-    if (u.Str >= 0) { g.globalAlpha *= 0.85; g.fillStyle = C.sym; g.fillRect(x - 10, yb, 20, 2.5); g.globalAlpha /= 0.85; g.fillStyle = u.Str < 0.35 ? C.red : u.Str < 0.7 ? C.warn : C.ok; g.fillRect(x - 10, yb, 20 * Math.min(1, u.Str), 2.5); }
+    if (u.Str >= 0) { g.globalAlpha *= 0.85; g.fillStyle = PAL.sym; g.fillRect(x - 10, yb, 20, 2.5); g.globalAlpha /= 0.85; g.fillStyle = u.Str < 0.35 ? PAL.red : u.Str < 0.7 ? PAL.warn : PAL.ok; g.fillRect(x - 10, yb, 20 * Math.min(1, u.Str), 2.5); }
     g.globalAlpha = 1;
     if (k > 2.6) label(u.Name.replace(/\s*\(.*?\)/, ''), x + 12, y + 4, 'dim');
   }
@@ -376,9 +398,22 @@ export function flights(g) {
     const [x, y] = pt(p.X, p.Z);
     if (!vis(x, y)) continue;
     HB.push(['f', f.Id, x, y]);
+    if (!tplus && !f.Src && up(f)) {                                       // trail: where the flight has come from
+      let px = x, py = y;
+      g.lineCap = 'round';
+      for (const [m, a] of [[150, .3], [90, .5], [45, .75]]) {
+        const q = posAt(f, t - m * 60e3); if (!q) continue;
+        const [qx, qy] = pt(q.X, q.Z);
+        g.globalAlpha = a; g.strokeStyle = f.Player ? PAL.accent : PAL[f.Side]; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke();
+        px = qx; py = qy;
+      }
+      g.lineCap = 'butt'; g.globalAlpha = 1;
+    }
+    if (f.Player) { g.globalAlpha = .5; g.strokeStyle = PAL.accent; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     g.save(); g.translate(x, y); g.rotate(hd); g.globalAlpha = tplus ? 0.55 : 1;
     g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath();
-    g.fillStyle = f.Src ? COL.Red : f.Player ? C.accent : COL[f.Side]; g.fill(); g.strokeStyle = C.sym; g.lineWidth = f.Player ? 1.2 : 1; g.stroke(); g.restore();
+    g.fillStyle = f.Src ? PAL.Red : f.Player ? PAL.accent : PAL[f.Side]; g.fill(); g.strokeStyle = PAL.sym; g.lineWidth = f.Player ? 1.2 : 1; g.stroke(); g.restore();
     const me = f.Player || f.Id === s;
     if (f.Src) label(`${f.N}× ?`, x + 10, y - 6, 'thr');
     else if (k > 0.9 || me) label(f.Callsign, x + 10, y - 6, f.Player ? 'key' : '');
@@ -391,14 +426,19 @@ export function flights(g) {
 export let hov = null;
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
-/// The points the line under the pointer belongs to: every route of that package or flight, and for a new
-/// tasking the hop from its own airfield to the target - the same two ends the dashed line draws, so the map
-/// moves onto what the player is about to order even though no flight exists yet.
+/// The points the line under the pointer belongs to, and the box the map is framed on: the *task* part of
+/// every route of that package or flight - not its takeoff and landing ends. A strike that lifts from 200 km
+/// away is judged by its push, IP, target and egress; framing the whole out-and-back would zoom the map out
+/// until the route is a hairline, which is the one thing a preview must not be. An offered package frames
+/// only its target, for the same reason: the hops run in from bases that are by definition far away.
 export const hovPts = h => {
   const p = [];
-  for (const id of hovFlights(h)) for (const q of W.fl.get(id)?.Route ?? []) p.push(q);
+  for (const id of hovFlights(h)) {
+    const r = W.fl.get(id)?.Route ?? [], t = r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
+    p.push(...(t.length ? t : r));                                                  // an aborted flight with no task left still frames what it has
+  }
   const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
-  if (q) { p.push({ X: q.X, Z: q.Z }); for (const e of q.El) { const u = baseOf(W.sq.get(e.Sqn)); if (u) p.push({ X: u.X, Z: u.Z }); } }
+  if (q) p.push({ X: q.X, Z: q.Z });
   return p;
 };
 /// What a pointer over a list line means: an ordered package, one of its flights, a flight symbol (the ATO
@@ -445,19 +485,25 @@ export function routes(g) {
     const [tx, ty] = pt(pp.X, pp.Z);
     for (const e of pp.El) {
       const u = baseOf(W.sq.get(e.Sqn)); if (!u) continue;
-      g.strokeStyle = TASKC[e.Task] || '#ddd'; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
-      g.beginPath(); g.moveTo(...pt(u.X, u.Z)); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      const [bx, by] = pt(u.X, u.Z), c = TASKC[e.Task] || PAL.dim;
+      g.strokeStyle = c; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
+      g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      g.globalAlpha = e.Core ? 0.95 : 0.6; g.fillStyle = c;                        // where the element lifts off
+      g.beginPath(); g.arc(bx, by, 2.6, 0, 7); g.fill();
     }
-    g.globalAlpha = 1; g.lineWidth = 1.6;
+    g.globalAlpha = 1; g.strokeStyle = PAL.text; g.lineWidth = 1.6;
     g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.stroke();
   }
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
     const f = W.fl.get(id), r = rt(f);
     if (!r.length) continue;
-    g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || '#ddd'; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
+    g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || PAL.dim; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
     g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
     if (lvl === 2) {
+      // the dash runs toward the target: which way the flight goes
+      g.setLineDash([3, 9]); g.lineDashOffset = -(performance.now() / 45) % 12; g.strokeStyle = PAL.text; g.globalAlpha = 0.75; g.lineWidth = 1.4;
+      g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = TASKC[f.Task] || PAL.dim;
       const placed = [];
       const fo = g.font; g.font = '600 10px ' + MONO;
       r.forEach((p, i) => {
@@ -466,7 +512,7 @@ export function routes(g) {
         if (p.Kind === 'target') g.rect(x - 6, y - 6, 12, 12);
         else if (p.Kind === 'ip') { g.moveTo(x, y - 7); g.lineTo(x + 6.5, y + 5); g.lineTo(x - 6.5, y + 5); g.closePath(); }
         else g.arc(x, y, big ? 6 : 4, 0, 7);
-        g.fillStyle = C.bg; g.fill(); g.lineWidth = 1.6; g.stroke();
+        g.fillStyle = PAL.bg; g.fill(); g.lineWidth = 1.6; g.stroke();
         if (i > 0 && i < r.length - 1) {
           // waypoint number: never over another label (first free one of the 4 offsets)
           const w = g.measureText(String(i)).width + 4, offs = [[8, 4], [-w - 8, 4], [8, 18], [-w - 8, -6]];
@@ -494,7 +540,7 @@ export function selPos() {
 export function scale(g) {
   const m = 130 * mpp() / NM, steps = [1, 2, 5, 10, 20, 50, 100, 200];
   const nm = steps.findLast(s => s <= m) || 1, w = nm * NM / mpp(), x = cw() / 2 - w / 2, y = 70;
-  g.strokeStyle = C.dim; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 5); g.stroke();
+  g.strokeStyle = PAL.dim; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y - 5); g.stroke();
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }
 
@@ -507,15 +553,15 @@ export function sortieEvents(g) {
     const [x, y] = pt(e.X, e.Z);
     if (!vis(x, y)) continue;
     HB.push(['e', W.MapEvents.indexOf(e), x, y]);
-    const col = e.Side === W.Player ? C.ok : e.Side === 'None' ? C.dim : C.red;
-    g.fillStyle = col; g.strokeStyle = C.sym; g.lineWidth = 1.2;
+    const col = e.Side === W.Player ? PAL.ok : e.Side === 'None' ? PAL.dim : PAL.red;
+    g.fillStyle = col; g.strokeStyle = PAL.sym; g.lineWidth = 1.2;
     switch (e.Kind) {
       case 'kill':   // crosshair
         g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.stroke();
         g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); g.stroke();
         break;
       case 'loss':   // X mark
-        g.strokeStyle = C.red; g.lineWidth = 2.5;
+        g.strokeStyle = PAL.red; g.lineWidth = 2.5;
         g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke();
         break;
       case 'impact':   // explosion burst
