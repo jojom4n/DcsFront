@@ -34,7 +34,7 @@ export async function sendRoute(f, r) {
   redraw();
   await run(async () => {
     const wps = r.slice(1, -1).map(p => ({ Name: p.Name, Kind: p.Kind, X: p.X, Z: p.Z, Alt: p.Alt, Spd: p.Spd }));
-    setAssess({ id: f.Id, key: '', lines: await api('flight', { Flight: f.Id, Wps: wps }) });
+    setAssess({ id: f.Id, key: '', lines: await api('flight', { Flight: f.Id, Wps: wps }), busy: false });
   });
   pending = null;
   redraw();

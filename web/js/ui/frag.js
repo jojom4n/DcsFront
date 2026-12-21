@@ -1,7 +1,7 @@
 // DcsFront - the fragmentary order: the packages the staff has ordered and would offer,
 // one line each, their elements under them, and the planning of the flight you take
 // the seat in: route, loadout, cartridge, start.
-import { FAM, FT, KT, S, T, TASKC, TASKG, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
+import { FAM, FT, KT, NM, S, T, TASKC, TASKG, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
 import { fstat, kitOf, mixTxt, myFlight, pkName, pl, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
 import { atoPlay } from './../main.js';
 import { render } from './shell.js';
@@ -11,8 +11,8 @@ export function frag() {
     let h = `<div class="tabs steps">${FTABS.map(([k, n], j) => `<button data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${f || !j ? '' : 'disabled'}><i>${j + 1}</i><span class="st-t">${n}</span>${stepState(j, f)}</button>`).join('')}</div>`;
     if (W.Mission) h += `<div class="msg ${W.MissionLive ? '' : 'warn'}">${W.MissionLive ? 'DCS mission running – the war clock follows DCS time.' : `Mission ready: in DCS Mission → folder Campaign → ${esc(fname(W.MissionFile))}`} <button class="stop" data-act="end" style="margin-left:8px">End mission</button></div>`;
     h += FTAB[t](f);
-    if (f) h += `<div class="wnav">${i > 0 ? `<button data-act="ftab" data-v="${FTABS[i - 1][0]}">‹ ${FTABS[i - 1][1]}</button>` : '<span></span>'}`
-      + `${i < FTABS.length - 1 ? `<button class="go" data-act="ftab" data-v="${FTABS[i + 1][0]}">Next: ${FTABS[i + 1][1]} ›</button>` : ''}</div>`;
+    if (f) h += `<div class="wnav">${t === 'plan' ? checkBar(f) : ''}<div class="wnav-nav">${i > 0 ? `<button data-act="ftab" data-v="${FTABS[i - 1][0]}">‹ ${FTABS[i - 1][1]}</button>` : '<span></span>'}`
+      + `${i < FTABS.length - 1 ? `<button class="go" data-act="ftab" data-v="${FTABS[i + 1][0]}">Next: ${FTABS[i + 1][1]} ›</button>` : ''}</div></div>`;
     return h;
 }
 
@@ -22,7 +22,7 @@ export const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, n]) =>
 /// Only the two steps carrying the check show an icon - a green tick no computation stands behind is noise.
 export function stepState(j, f) {
   if (!f || (j !== 1 && j !== 4) || assess.id !== f.Id || !assess.lines.length) return '';
-  return assess.lines.some(l => l.startsWith('⚠'))
+  return assess.lines.some(l => l.status === 'warn' || l.status === 'fail')
     ? '<span class="st-s warn" title="The check has warnings - open the Plan or the Start step">⚠</span>'
     : '<span class="st-s ok" title="The check is clean">✔</span>';
 }
@@ -251,7 +251,7 @@ export const FTAB = {
       + `<span>Radio</span><span>${P.Comm[0].slice(0, 5).map((x, i) => `${i + 1} ${esc(x.N)} <span class="mono dim">${x.F.toFixed(1)}</span>`).join(' · ')}</span><span>TACAN</span><span>${esc(k.Tacan || P.Tacan || '–')}</span></div>`;
     if (W.Mp) h += `<h2>Mission flights <span class="dim">${W.mine.length}</span></h2><table class="ftbl">${W.mine.map(x => `<tr class="click${x === f ? ' me' : ''}" data-act="cur" data-id="${x.Id}"><td class="mono">${hm(x.Takeoff)}<div class="rel">${esc(x.Start)}</div></td><td>${typ(x.Type)}<div class="rel mono">${esc(x.Callsign)}</div></td><td>${[...crew(x)].map((c, i) => `${i + 1} ${c === 'P' ? 'Player' : 'AI'}`).join(' · ')}<div class="rel">${esc(x.Owner || 'open')}</div></td></tr>`).join('')}</table>`
       + '<div class="msg">Multiplayer: DCS → Multiplayer → New Server → this mission (folder Campaign). Other players take the "Player" slots, the AI flies the rest. If someone leaves while airborne, the AI flies their aircraft home – slot "…U" in the slot list brings it back. Once everyone has landed the campaign debriefs; the server loads the next mission by itself (needs the live-connection hook). Dedicated server on this PC: works the same – the app copies the hook into its Saved Games profile (restart the server once), load this mission there or any mission first, then "Fly" sends the next one.</div>';
-    if (a) h += a.filter(l => l.startsWith('⚠')).map(l => `<div class="msg warn">${esc(l)}</div>`).join('') || '<div class="msg">Check: fuel, air defences and timing OK.</div>';
+    if (a) h += a.filter(l => l.status !== 'ok').map(l => `<div class="msg ${l.status === 'warn' ? 'warn' : 'bad'}">${esc(l.text)}</div>`).join('') || '<div class="msg">Check: fuel, air defences and timing OK.</div>';
     if (W.You) return h + `<p class="note">The host generates the mission. In DCS take the slots of ${esc(f.Callsign)} (${esc(W.You)}).</p>`;
     return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${pl(W.mine.length, 'flight')})` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\Campaign (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
   },
@@ -265,38 +265,85 @@ export const crewSeg = f => `<span class="seg">${[...crew(f)].map((c, i) => W.Mp
 /// Height above ground (ft) of a waypoint: MSL minus the terrain height under the point.
 export const agl = p => Math.max(0, Math.round((p.Alt - (p.Gnd ?? 0)) / FT / 100) * 100);
 
-/// Own flight: head, takeoff/TOT, waypoints, check, fly.
-export function card(f) {
-  const r = rt(f), plan = editable(f), pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn), mates = W.Flights.filter(x => x.Pkg === f.Pkg && x !== f);
-  let h = `<div class="fhead"><div><div class="cs">${esc(f.Callsign)}</div><div>${typ(f.Type)} ×${f.Alive} · ${chip(f.Task)} · <b>${esc(f.Status)}</b></div></div>`
-    + `<div class="times"><span>Takeoff</span><span>Push</span><span>TOT</span><span>Landing</span><b>${hm(f.Takeoff)}</b><b>${hm(r.find(p => p.Kind === 'push')?.T)}</b><b style="color:var(--accent)">${hm(f.Tot)}</b><b>${hm(f.Land)}</b></div></div>`;
-  h += `<p class="why">${pk ? `<b class="mono">#${pk.Code}</b> ${esc(pkName(pk))}` : ''} – ${esc(f.Why)}${f.Result ? ' – ' + esc(f.Result) : ''}<br>Radio <span class="mono">${f.Freq.toFixed(2)} MHz</span>${f.Tacan ? ` · TACAN <span class="mono">${f.Tacan}X</span>` : ''} · ${esc(q?.Name ?? '')}${q ? ', ' + esc(baseName(q)) : ''}</p>`;
-  if (mates.length) h += '<div class="row">' + mates.map(x => `<span class="tag" data-act="sel" data-t="f" data-id="${x.Id}" style="cursor:pointer"><span class="mono">${esc(x.Callsign)}</span>&nbsp;${x.Task}&nbsp;<span class="dim">${hm(x.Tot)}</span></span>`).join('') + '</div>';
-  if (plan) {
-    const tg = f.TargetKind === 'obj' && W.ob.get(f.Target), dmpi = tg && !['Recon', 'DEAD', 'SEAD'].includes(f.Task) && S.Parts[tg.Kind];   // aim point (part)
-    h += '<div class="form">'
-      + ((S.Variants[f.Type] ?? []).length > 1 ? `<span>Variant</span><span>${seg('mvar', f.Type, S.Variants[f.Type].map(t => [t, typ(t)]))}</span>` : '')
-      + `<span>Takeoff</span><span class="seg">${Object.entries({ cold: 25, hot: 10, runway: 2, 'air start': -1e9 }).map(([s, m]) => { const left = Math.floor((T(f.Takeoff) - now()) / 60e3), no = f.Status === 'planned' && left < m;   // too tight: DCS picks the next faster start
-          return `<button data-act="fstart" data-v="${s}" class="${s === f.Start ? 'on' : ''}" ${no ? `disabled title="takeoff in ${left} min – ${s} start needs ${m} min (move the TOT)"` : ''}>${s}</button>`; }).join('')}</span>`
-      + (dmpi ? `<span>Aim</span><span class="seg">${[-1, ...dmpi.map((_, i) => i)].map(i => `<button data-act="fpart" data-v="${i}" class="${i === f.Part ? 'on' : ''}" title="${i < 0 ? 'AI picks: runway first, then shelters / the fuller store' : 'aim point'}">${i < 0 ? 'Auto' : esc(dmpi[i])}</button>`).join('')}</span>` : '')
-      + `<span>TOT</span><span><input class="hm" data-chg="tot" value="${esc(hm(f.Tot))}" maxlength="5" inputmode="numeric" placeholder="HH:MM" title="Zulu, 24 h - the arrow keys adjust by 5 minutes, with Shift by 1"> <span class="dim">times are recalculated</span></span>`
-      + `<span>Crew</span><span>${crewSeg(f)} <button class="ib" data-act="crewn" data-v="-1" title="one aircraft fewer – it stays with the squadron" ${f.N > 1 ? '' : 'disabled'}>−</button><button class="ib" data-act="crewn" data-v="1" title="one more aircraft from the squadron">+</button></span></div>`;
-  }
-  h += '<h2>Waypoints</h2><table class="wpt"><tr><th>#</th><th>Point</th><th>Time</th><th>Alt ft AGL</th><th>Speed kt</th><th></th></tr>';
-  r.forEach((p, i) => {
-    const mid = i > 0 && i < r.length - 1, kind = wpk(f.Type, p.Kind);
-    const add = plan && i < r.length - 1 ? `<button class="ib" data-act="wpadd" data-i="${i}" title="insert a waypoint after ${i} (middle of the leg – then drag it on the map)">+</button>` : '';
-    h += `<tr><td>${i}</td><td>${esc(p.Name || kind)}${p.Name && p.Kind !== 'nav' && kind !== p.Name ? ` <span class="dim">${kind}</span>` : ''}</td><td class="mono">${hm(p.T)}</td>`
-      + (plan && mid ? `<td><input type="number" step="500" data-chg="wpalt" data-i="${i}" value="${agl(p)}"></td><td><input type="number" step="10" data-chg="wpspd" data-i="${i}" value="${Math.round(p.Spd / KT)}"></td>`
-        + `<td>${['target', 'orbit', 'orbit2'].includes(p.Kind) ? '' : `<button class="ib" data-act="wpdel" data-i="${i}" title="delete waypoint">✕</button>`}${add}</td>`
-        : `<td class="mono">${mid ? agl(p) : ''}</td><td class="mono">${mid ? Math.round(p.Spd / KT) : ''}</td><td>${add}</td>`) + '</tr>';
-  });
-  h += '</table>';
-  if (plan) { h += '<p class="note">+ inserts a waypoint, ✕ deletes it; altitude and speed are editable here (names are fixed by the nav system). Map: drag waypoints · Alt+click on the route = insert · right-click = delete. TOT stays, the takeoff time moves.</p>'; check(f); }
-  if (assess.id === f.Id && assess.lines.length) h += '<h2>Check</h2>' + assess.lines.map(l => `<div class="msg ${l.startsWith('⚠') ? 'warn' : ''}">${esc(l)}</div>`).join('');
-  return h;
+let optsOpen = false, altMsl = false;
+export const optsToggle = () => { optsOpen = !optsOpen; render(); };
+export const altToggle = v => { altMsl = v === 'msl'; render(); };
+
+const statusIcon = s => s === 'ok' ? '✓' : s === 'warn' ? '⚠' : '✕';
+const statusClass = s => s === 'ok' ? '' : s === 'warn' ? 'warn' : 'bad';
+const statusName = id => ({ fuel: 'Fuel', conflict: 'Conflict', airdefense: 'Air defence', weapons: 'Weapons', timing: 'Timing', takeoff: 'Takeoff', terrain: 'Terrain' })[id] || id;
+
+export function checkBar(f) {
+  if (assess.id !== f.Id || !assess.lines.length) return '';
+  return `<div class="checkbar"><span class="check-k">CHECK</span>${assess.lines.map((l, i) => `<button class="check-entry ${statusClass(l.status)}" data-act="assess" data-i="${i}" title="${esc(l.text)}">${statusIcon(l.status)} ${esc(statusName(l.id))}</button>`).join('')}</div>`;
 }
 
+export function checkDlg(f, i = 0) {
+  const lines = assess.id === f.Id ? assess.lines : [];
+  return `<div class="card-h">Check · ${esc(f.Callsign)}</div><div class="nc-b">${lines.length ? lines.map((l, j) => `<div class="msg ${statusClass(l.status)}${j === i ? ' sel' : ''}">${esc(l.text)}</div>`).join('') : '<div class="msg dim">Check is loading…</div>'}</div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Close</button></div>`;
+}
+
+function targetName(f) {
+  const o = W.ob.get(f.Target) || W.un.get(f.Target) || (W.Convoys || []).find(c => c.Id === f.Target);
+  return o?.Name || o?.What || tgtWp(f)?.Name || f.TargetKind || 'target';
+}
+
+/// Package elements on one time axis: the route is the subject, the other elements are context.
+function packageTimeline(f, pk) {
+  const all = W.Flights.filter(x => x.Pkg === f.Pkg && x.Route?.length);
+  if (!all.length) return '';
+  const starts = all.map(x => T(x.Takeoff)).filter(Boolean), ends = all.map(x => T(x.Land) || T(x.Tot) + 3600e3).filter(Boolean);
+  const t0 = starts.length ? Math.min(...starts) : T(f.Tot), t1 = ends.length ? Math.max(...ends) : t0 + 3600e3, span = Math.max(1, t1 - t0);
+  const why = f.Why || '', badge = risk(pk) || (/⚠|threat|air defense|fighter|SAM/i.test(why) ? `<span class="tag warn" title="${esc(why)}">threat note</span>` : '');
+  const rows = all.slice().sort((a, b) => T(a.Tot) - T(b.Tot)).map(x => {
+    const a = T(x.Takeoff), b = T(x.Land) || T(x.Tot) + 3600e3;
+    const left = Math.max(0, Math.min(100, (a - t0) / span * 100)), width = Math.max(2, Math.min(100 - left, (b - a) / span * 100));
+    const tot = Math.max(0, Math.min(100, (T(x.Tot) - t0) / span * 100));
+    const act = x.Id === f.Id ? '' : `data-act="sel" data-t="f" data-id="${x.Id}"`;
+    return `<div class="pt-row${x.Id === f.Id ? ' me' : ''}" ${act}><span class="pt-name mono">${esc(x.Callsign)}</span><span class="pt-task">${TASKG[x.Task] || '□'} ${esc(x.Task)}</span><span class="pt-track"><i style="left:${left}%;width:${width}%"></i><b style="left:${tot}%"></b></span><span class="pt-time mono">${hm(x.Tot)}</span></div>`;
+  }).join('');
+  return `<section class="ptimeline" title="${esc(why)}"><div class="pt-head"><span class="mono">#${pk?.Code ?? f.Pkg}</span><span>·</span>${chip(f.Task)}<span>·</span><span>${esc(targetName(f))}</span>${badge}</div><div class="pt-rows">${rows}</div></section>`;
+}
+
+/// Own flight: compact header, package context, optional settings, route and waypoint fuel.
+export function card(f) {
+  const r = rt(f), plan = editable(f), pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn);
+  const fuel = assess.id === f.Id ? assess.lines.find(l => l.id === 'fuel')?.data : null;
+  let h = `<div class="fhead"><div><div class="cs">${esc(f.Callsign)}</div><div>${typ(f.Type)} ×${f.Alive} · ${chip(f.Task)} · <b>${esc(f.Status)}</b></div></div>`
+    + `<div class="times"><span>Takeoff</span><span>Push</span><span>TOT</span><span>Landing</span><b>${hm(f.Takeoff)}</b><b>${hm(r.find(p => p.Kind === 'push')?.T)}</b><b class="tot" style="color:var(--accent)">${hm(f.Tot)}<span class="lock" title="TOT stays fixed when the route changes">🔒</span></b><b>${hm(f.Land)}</b></div></div>`;
+  h += `<div class="fsub">Radio <span class="mono">${f.Freq.toFixed(2)} MHz</span>${f.Tacan ? ` · TACAN <span class="mono">${f.Tacan}X</span>` : ''} · ${esc(q?.Name ?? '')}${q ? ', ' + esc(baseName(q)) : ''}${f.Result ? ' · ' + esc(f.Result) : ''}</div>`;
+  h += packageTimeline(f, pk);
+  if (plan) {
+    const tg = f.TargetKind === 'obj' && W.ob.get(f.Target), dmpi = tg && !['Recon', 'DEAD', 'SEAD'].includes(f.Task) && S.Parts[tg.Kind];
+    h += `<div class="optbar"><span>${esc(f.Start)} · TOT ${hm(f.Tot)} · ${esc(crew(f))}</span><button data-act="popts">${optsOpen ? 'Hide options' : 'Edit options'}</button></div>`;
+    if (optsOpen) h += '<div class="form plan-form">'
+      + ((S.Variants[f.Type] ?? []).length > 1 ? `<span>Variant</span><span>${seg('mvar', f.Type, S.Variants[f.Type].map(t => [t, typ(t)]))}</span>` : '')
+      + `<span>Takeoff</span><span class="seg">${Object.entries({ cold: 25, hot: 10, runway: 2, 'air start': -1e9 }).map(([s, m]) => { const left = Math.floor((T(f.Takeoff) - now()) / 60e3), no = f.Status === 'planned' && left < m;
+          return `<button data-act="fstart" data-v="${s}" class="${s === f.Start ? 'on' : ''}" ${no ? `disabled title="takeoff in ${left} min – ${s} start needs ${m} min (move the TOT)"` : ''}>${s}</button>`; }).join('')}</span>`
+      + (dmpi ? `<span>Aim</span><span class="seg">${[-1, ...dmpi.map((_, i) => i)].map(i => `<button data-act="fpart" data-v="${i}" class="${i === f.Part ? 'on' : ''}" title="${i < 0 ? 'AI picks: runway first, then shelters / the fuller store' : 'aim point'}">${i < 0 ? 'Auto' : esc(dmpi[i])}</button>`).join('')}</span>` : '')
+      + `<span>TOT</span><span><input class="hm" data-chg="tot" value="${esc(hm(f.Tot))}" maxlength="5" inputmode="numeric" placeholder="HH:MM" title="Zulu, 24 h - the arrow keys adjust by 5 minutes, with Shift by 1"></span>`
+      + `<span>Crew</span><span>${crewSeg(f)} <button class="ib" data-act="crewn" data-v="-1" title="one aircraft fewer – it stays with the squadron" ${f.N > 1 ? '' : 'disabled'}>−</button><button class="ib" data-act="crewn" data-v="1" title="one more aircraft from the squadron">+</button></span></div>`;
+  }
+  h += `<div class="wp-head"><h2>Waypoints</h2>${seg('palt', altMsl ? 'msl' : 'agl', [['agl', 'AGL'], ['msl', 'MSL']])}</div>`;
+  h += '<table class="wpt"><tr><th>#</th><th>Point</th><th>Time</th><th>HDG · DST NM</th><th>Alt ft</th><th>KT</th><th>Fuel lb</th><th></th></tr>';
+  r.forEach((p, i) => {
+    const mid = i > 0 && i < r.length - 1, kind = wpk(f.Type, p.Kind), prev = r[i - 1];
+    const dx = prev ? p.X - prev.X : 0, dz = prev ? p.Z - prev.Z : 0;
+    const hdg = prev ? (Math.atan2(dz, dx) * 180 / Math.PI + 360) % 360 : null, dst = prev ? Math.hypot(dx, dz) / NM : null;
+    const wf = fuel?.wps?.[i], alt = altMsl ? Math.round(p.Alt / FT / 100) * 100 : agl(p);
+    const fuelText = wf ? (wf.fuelLb >= 10000 ? (wf.fuelLb / 1000).toFixed(1) + 'k' : Math.round(wf.fuelLb)) : '–';
+    const fuelTitle = wf ? `${Math.round(wf.fuelLb)} lb · ${Math.round(wf.minutes)} min remaining` : '';
+    const add = plan && i < r.length - 1 ? `<button class="ib" data-act="wpadd" data-i="${i}" title="insert a waypoint after ${i} (middle of the leg – then drag it on the map)">+</button>` : '';
+    const del = plan && mid && !['target', 'orbit', 'orbit2'].includes(p.Kind) ? `<button class="ib" data-act="wpdel" data-i="${i}" title="delete waypoint">✕</button>` : '';
+    h += `<tr><td>${i}</td><td>${esc(p.Name || kind)}${p.Name && p.Kind !== 'nav' && kind !== p.Name ? ` <span class="dim">${kind}</span>` : ''}</td><td class="mono">${hm(p.T)}</td><td class="mono">${prev ? `${Math.round(hdg)}° · ${dst.toFixed(0)}` : '–'}</td>`
+      + (plan && mid ? `<td><input type="number" step="500" data-chg="wpalt" data-i="${i}" data-alt="${altMsl ? 'msl' : 'agl'}" value="${alt}"></td><td><input type="number" step="10" data-chg="wpspd" data-i="${i}" value="${Math.round(p.Spd / KT)}"></td>`
+        : `<td class="mono">${alt}</td><td class="mono">${Math.round(p.Spd / KT)}</td>`)
+      + `<td class="fuel mono" title="${esc(fuelTitle)}">${fuelText}</td><td>${del}${add}</td></tr>`;
+  });
+  h += '</table>';
+  if (plan) { h += '<p class="note">Map: drag waypoints · Alt+click inserts · right-click deletes. TOT stays fixed.</p>'; check(f); }
+  return h;
+}
 /// get the check (fuel, air defence, timing) once the route or the situation minute changed
 export function check(f) {
   const k = f.Id + JSON.stringify(f.Route.map(p => [p.X, p.Z, p.Alt, p.Spd])) + f.Load + W.Time.slice(0, 16);

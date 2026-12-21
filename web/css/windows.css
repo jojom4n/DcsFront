@@ -171,6 +171,57 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .wpt td:first-child { font-family: var(--mf); color: var(--faint); width: 24px; font-size: 11px; }
 .wpt input { padding: 2px 5px; width: 62px; font-family: var(--mf); font-size: 12px; background: transparent; border-color: var(--line); }
 .wpt input:hover { border-color: var(--line2); }
+
+/* Plan v2: route first, with the check kept in the window footer. */
+.fhead { align-items: flex-start; gap: 6px 12px; padding-bottom: 8px; }
+.fhead .cs { font-size: 20px; margin-bottom: 2px; }
+.fhead .times { gap: 0 10px; }
+.fhead .times span { font-size: 10px; }
+.fhead .times b { font-size: 14px; }
+.fhead .tot .lock { margin-left: 3px; font-size: 10px; }
+.fsub { margin: 6px 0; color: var(--dim); font-size: 11px; }
+.ptimeline { margin: 6px 0 8px; padding: 5px 7px; border: 1px solid var(--line); background: var(--panel2); }
+.pt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; }
+.pt-rows { max-height: 92px; overflow-y: auto; margin-top: 4px; }
+.pt-row { display: grid; grid-template-columns: minmax(64px, .8fr) minmax(64px, .8fr) minmax(70px, 1.5fr) 42px; gap: 5px; align-items: center; padding: 2px 0; cursor: pointer; }
+.pt-row.me { cursor: default; color: var(--accent); }
+.pt-name, .pt-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+.pt-track { position: relative; height: 8px; background: var(--panel3); border: 1px solid var(--line); }
+.pt-track i { position: absolute; top: 1px; bottom: 1px; background: var(--dim); }
+.pt-row.me .pt-track i { background: var(--accent); }
+.pt-track b { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--accent); }
+.pt-time { text-align: right; font-size: 10.5px; }
+.optbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 11px; }
+.optbar button { padding: 2px 6px; font-size: 10.5px; }
+.plan-form { margin: 6px 0 8px; }
+.wp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.wp-head h2 { margin: 0; }
+.wp-head .seg button { padding: 2px 7px; font-size: 10.5px; }
+.wpt { width: 100%; table-layout: fixed; }
+.wpt th { padding: 2px 3px; color: var(--faint); font-size: 10px; font-weight: 500; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+.wpt td { padding: 2px 3px; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.wpt th:nth-child(1), .wpt td:nth-child(1) { width: 20px; }
+.wpt th:nth-child(2), .wpt td:nth-child(2) { width: 22%; }
+.wpt th:nth-child(3), .wpt td:nth-child(3) { width: 48px; }
+.wpt th:nth-child(4), .wpt td:nth-child(4) { width: 76px; }
+.wpt th:nth-child(5), .wpt td:nth-child(5), .wpt th:nth-child(6), .wpt td:nth-child(6) { width: 48px; }
+.wpt th:nth-child(7), .wpt td:nth-child(7) { width: 48px; }
+.wpt th:nth-child(8), .wpt td:nth-child(8) { width: 48px; white-space: nowrap; }
+.wpt input { width: 100%; min-width: 0; padding: 1px 2px; font-size: 11px; appearance: textfield; -moz-appearance: textfield; }
+.wpt input::-webkit-inner-spin-button, .wpt input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.wpt .fuel { text-align: right; }
+.wnav { display: block; padding: 6px 16px; }
+.wnav-nav { display: flex; justify-content: space-between; gap: 8px; }
+.win-b:has(.wnav) { display: flex; flex-direction: column; }
+.win-b:has(.wnav) > :not(.wnav) { flex: none; }
+.win-b:has(.wnav) > .wnav { flex: none; margin-top: auto; }
+.checkbar { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 1px solid var(--line); }
+.check-k { flex: none; color: var(--faint); font: 700 10px var(--mf); letter-spacing: .12em; }
+.check-entry { flex: none; border: 0; background: none; padding: 1px 4px; color: var(--dim); font-size: 10.5px; }
+.check-entry.warn { color: var(--warn); }
+.check-entry.bad { color: var(--red); }
+.check-entry:hover { background: var(--panel3); }
+.msg.sel { background: color-mix(in oklab, var(--accent) 10%, transparent); }
 .stn td:first-child { width: 56px; color: var(--faint); font: 11px var(--mf); }
 .stn select { width: 100%; }
 .cmds input { width: 62px; }

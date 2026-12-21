@@ -156,6 +156,15 @@ static class PlanTest
               && ordCode == top?.Code && keyGone,
             $"offered packages carry a package number from the first offer: {ps.Count} proposals, first numbers {string.Join(", ", ps.Take(3).Select(p => p.Code))}, the same on every poll; "
           + $"no number drawn twice ({basew.Pkgs.Count} packages and {basew.PropCodes.Count} offers never share one); the ordered package kept the number it was offered by ({ordCode}) and released the offer's key");
+        var af = basew.Flights.FirstOrDefault(f => !f.Done && f.Route.Count > 1);
+        if (af != null)
+        {
+            var al = Routing.Assess(basew, af);
+            var fuel = al.FirstOrDefault(x => x.id == "fuel")?.data as Routing.FuelData;
+            check(al.Count > 0 && al.All(x => x.id.Length > 0 && x.status is "ok" or "warn" or "fail") && al.All(x => !x.text.Contains(" km"))
+                  && fuel is not null && fuel.fuelLb > 0 && fuel.wps.Count == af.Route.Count && fuel.wps[0].fuelLb == fuel.fuelLb && fuel.wps.All(x => x.fuelLb >= 0 && x.minutes >= 0),
+                $"assess contract: {al.Count} structured lines, fuel {fuel?.needNm:0} NM of {fuel?.reachNm:0} NM, {fuel?.wps.Count} waypoint fuel rows, no km in the UI text");
+        }
         // outside the package planner the war still creates single flights without asking the unit first
         // (QRA, CSAR, air-assault escort), which can promise a unit into the ground: reported, not asserted.
         Console.WriteLine($"       ({over} unit-reads over 48 war hours where planned flights promise more aircraft than the unit owns - AI paths that build one flight without a free-aircraft check)");

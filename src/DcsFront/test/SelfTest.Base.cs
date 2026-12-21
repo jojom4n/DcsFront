@@ -109,12 +109,12 @@ static class BaseTest
         Airframe.Perfs["ShortRange"] = new(220, 5, 9000);
         var kl = new Flight { Id = -1, Pkg = -1, Side = Side.Blue, Type = "ShortRange", Task = k0.Task, Callsign = "Clone 1", Route = k0.Route };
         w.Flights.Add(kl); var ka = Routing.Assess(w, kl); w.Flights.Remove(kl);
-        check(ka.Any(s => s.StartsWith("⚠ Conflict") && s.Contains(k0.Callsign)) && ka[0].StartsWith("⚠ Fuel"), $"route check: {ka[0]} · {ka[1]}");
+        check(ka.Any(s => s.id == "conflict" && s.status == "warn" && s.text.Contains(k0.Callsign)) && ka[0].id == "fuel" && ka[0].status != "ok", $"route check: {ka[0].text} · {ka[1].text}");
         var runs = new[] { lr }.Concat(w.Flights.Where(f => f.Route.Any(r => r.Kind == "ip") && f.Route.Any(r => r.Kind == "target")).Select(f => f.Route))
             .Select(r => r.Where(x => x.Kind is "push" or "ip" or "target" or "egress").ToList()).Where(a => a.Count > 1).ToList();
         bool OneRun(List<Wp> a) => a.Max(x => x.Alt) - a.Min(x => x.Alt) <= 1000;   // attack run at one altitude: no dive to the IP, no climb to the release point
-        check(runs.Count > 1 && runs.All(OneRun) && lr.Max(r => r.Alt) >= 7000 && asx.All(a => a.Any(s => s.Contains("onflict"))),
-            $"routes: attack run at one altitude ({runs.Count} runs, biggest step {runs.Max(a => a.Max(x => x.Alt) - a.Min(x => x.Alt)):0} m, target {lr.First(r => r.Kind == "target").Alt:0} m), {asx.Count(a => a.Any(s => s.StartsWith("⚠ Conflict")))} of {asx.Count} flights with a conflict warning, {asx.Count(a => a.Any(s => s.Contains("TACAN")))} with a tanker warning");
+        check(runs.Count > 1 && runs.All(OneRun) && lr.Max(r => r.Alt) >= 7000 && asx.All(a => a.Any(s => s.id == "conflict")),
+            $"routes: attack run at one altitude ({runs.Count} runs, biggest step {runs.Max(a => a.Max(x => x.Alt) - a.Min(x => x.Alt)):0} m, target {lr.First(r => r.Kind == "target").Alt:0} m), {asx.Count(a => a.Any(s => s.id == "conflict" && s.status == "warn"))} of {asx.Count} flights with a conflict warning, {asx.Count(a => a.Any(s => s.text.Contains("TACAN")))} with a tanker warning");
         int Ev(string s) => w.Events.Count(e => e.Text.Contains(s));
         check(Ev("Weather front") > 0, $"weather fronts move through ({Ev("Weather front")}x, now {w.Wx.FrontKm:0} km west, {w.Wx.FrontKmh:0} km/h)");
         check(Ev("Commander") > 0 && Ev("relocates") > 0 && Ev("goes dark") + Ev("reported position") > 0, $"the picture reacts: {Ev("Commander")} phase changes, {Ev("relocates")} SAM relocations, {Ev("reported position")} attacks on empty ground, {Ev("goes dark")}x SAM dark before SEAD");

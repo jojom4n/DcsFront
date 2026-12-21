@@ -5,6 +5,9 @@ namespace DcsFront;
 
 static class Routing
 {
+    public sealed record AssessLine(string id, string status, string text, object? data = null);
+    public sealed record WpFuel(int i, double nm, double fuelLb, double minutes);
+    public sealed record FuelData(double needNm, double reachNm, double fuelLb, double minutes, List<WpFuel> wps);
     public static (double X, double Z, double Alt) PosAt(Flight f, DateTime t)
     {
         var r = f.Route;
@@ -20,9 +23,9 @@ static class Routing
         return (r[^1].X, r[^1].Z, r[^1].Alt);
     }
     /// Live check of a flight: fuel, threats, timing.
-    public static List<string> Assess(World w, Flight f)
+    public static List<AssessLine> Assess(World w, Flight f)
     {
-        var l = new List<string>();
+        var l = new List<AssessLine>();
         var perf = Airframe.PerfOf(f.Type);
         double len = 0;
         for (int i = 1; i < f.Route.Count; i++) len += Geo.Dist(f.Route[i - 1].X, f.Route[i - 1].Z, f.Route[i].X, f.Route[i].Z);
@@ -30,11 +33,23 @@ static class Routing
         double orbitKm = oi > 0 ? (f.Route[oi].T - f.Route[oi - 1].T).TotalSeconds * perf.Spd * 0.8 / 1000 : 0;
         double reach = perf.Radius * 2.3;
         double need = len / 1000 + orbitKm;
+        double needNm = need / 1.852, reachNm = reach / 1.852;
+        double fuelLb = Loadout.PolOf(f.Type) * 1000 * 2.20462;   // PolOf is the fuel loaded per aircraft, in tonnes
+        double speedKt = perf.Spd * 1.944, minutes = reachNm / Math.Max(1, speedKt) * 60;
+        var wps = new List<WpFuel>(); double cum = 0; bool orbitAdded = false;
+        for (int i = 0; i < f.Route.Count; i++)
+        {
+            if (i > 0) cum += Geo.Dist(f.Route[i - 1].X, f.Route[i - 1].Z, f.Route[i].X, f.Route[i].Z) / 1852;
+            if (oi > 0 && i >= oi && !orbitAdded) { cum += orbitKm / 1.852; orbitAdded = true; }
+            double left = Math.Clamp(1 - cum / Math.Max(0.001, reachNm), 0, 1);
+            wps.Add(new WpFuel(i, cum, fuelLb * left, minutes * left));
+        }
         var tw = f.Route.FirstOrDefault(r => r.Kind is "target" or "orbit") ?? f.Route[^1];
         var tk = w.Flights.Where(o => o.Side == f.Side && o.Task == "Tanker" && !o.Done && o.Route.Any(r => r.Kind == "orbit") && Stations.OrbitEnd(o) > tw.T.AddMinutes(-60) && o.Takeoff < tw.T)
             .MinBy(o => Geo.Dist(o.Route.First(r => r.Kind == "orbit").X, o.Route.First(r => r.Kind == "orbit").Z, tw.X, tw.Z));
-        l.Add(need <= reach ? $"✓ Fuel: {need:0} km of approx. {reach:0} km"
-            : $"⚠ Fuel: {need:0} km route, range approx. {reach:0} km – " + (tk == null ? "no friendly tanker at TOT" : $"Tanker {tk.Callsign} {tk.Freq:0.0} MHz, TACAN {tk.Tacan}X, on station until {Stations.OrbitEnd(tk):HH:mm}"));
+        string fuelText = need <= reach ? $"✓ Fuel: {needNm:0} NM of approx. {reachNm:0} NM"
+            : $"⚠ Fuel: {needNm:0} NM route, range approx. {reachNm:0} NM – " + (tk == null ? "no friendly tanker at TOT" : $"Tanker {tk.Callsign} {tk.Freq:0.0} MHz, TACAN {tk.Tacan}X, on station until {Stations.OrbitEnd(tk):HH:mm}");
+        l.Add(new AssessLine("fuel", need <= reach ? "ok" : "fail", fuelText, new FuelData(needNm, reachNm, fuelLb, minutes, wps)));
         var clash = new Dictionary<string, DateTime>();
         bool Near(Flight x, double px, double pz) => Geo.Dist(px, pz, x.Route[0].X, x.Route[0].Z) < 10000 || Geo.Dist(px, pz, x.Route[^1].X, x.Route[^1].Z) < 10000;
         var others = w.Flights.Where(o => o.Side == f.Side && o != f && o.Pkg != f.Pkg && !o.Done && o.Route.Count > 1 && !(o.Task == f.Task && o.TargetKind == f.TargetKind && f.TargetKind.StartsWith("station"))).ToList();
@@ -48,8 +63,8 @@ static class Routing
                 if (Math.Abs(oa - a) < 300 && Geo.Dist(x, z, ox, oz) < 3000 && !Near(o, ox, oz)) clash[o.Callsign] = t;
             }
         }
-        if (f.Status == "planned" && w.Sqns.FirstOrDefault(q => q.Id == f.Sqn) is { } fq && Stations.BaseOf(w, fq) is var fb && Loadout.Short(w, fb, f.Load, f.N) is { Length: > 0 } sh) l.Add($"⚠ Not enough weapons at {fb.Name}: {sh} – choose another loadout");
-        l.Add(clash.Count == 0 ? "✓ no conflicts with other friendly flights" : "⚠ Conflict (< 3 km, < 300 m): " + string.Join(", ", clash.Select(c => $"{c.Key} {c.Value:HH:mm}")));
+        if (f.Status == "planned" && w.Sqns.FirstOrDefault(q => q.Id == f.Sqn) is { } fq && Stations.BaseOf(w, fq) is var fb && Loadout.Short(w, fb, f.Load, f.N) is { Length: > 0 } sh) l.Add(new AssessLine("weapons", "warn", $"⚠ Not enough weapons at {fb.Name}: {sh} – choose another loadout"));
+        l.Add(new AssessLine("conflict", clash.Count == 0 ? "ok" : "warn", clash.Count == 0 ? "✓ no conflicts with other friendly flights" : $"⚠ Conflict (< 1.6 NM, < 1000 ft): " + string.Join(", ", clash.Select(c => $"{c.Key} {c.Value:HH:mm}"))));
         var hits = new Dictionary<string, double>();
         for (int i = 1; i < f.Route.Count; i++)
         {
@@ -60,16 +75,16 @@ static class Routing
                 if (dd >= t.MinR && dd < t.R) hits[t.Name] = Math.Max(hits.GetValueOrDefault(t.Name), t.Leth);   // below the minimum range the missile cannot launch
             }
         }
-        l.Add(hits.Count == 0 ? "✓ no known air defenses on the route" : "⚠ Route through known air defenses: " + string.Join(", ", hits.OrderByDescending(h => h.Value).Select(h => h.Key)));
+        l.Add(new AssessLine("airdefense", hits.Count == 0 ? "ok" : "warn", hits.Count == 0 ? "✓ no known air defenses on the route" : "⚠ Route through known air defenses: " + string.Join(", ", hits.OrderByDescending(h => h.Value).Select(h => h.Key))));
         for (int i = 1; i < f.Route.Count; i++)
         {
             var a = f.Route[i - 1]; var b = f.Route[i];
             double sec = (b.T - a.T).TotalSeconds, d = Geo.Dist(a.X, a.Z, b.X, b.Z);
-            if (b.Kind != "orbit2" && sec > 0 && d / sec > perf.Spd * 1.35) l.Add($"⚠ Timing: {a.Name}→{b.Name} requires {d / sec * 1.944:0} kt");
+            if (b.Kind != "orbit2" && sec > 0 && d / sec > perf.Spd * 1.35) l.Add(new AssessLine("timing", "warn", $"⚠ Timing: {a.Name}→{b.Name} requires {d / sec * 1.944:0} kt"));
         }
-        if (f.Status == "planned" && f.Takeoff < w.Time.AddMinutes(10)) l.Add("⚠ Takeoff in less than 10 minutes");
+        if (f.Status == "planned" && f.Takeoff < w.Time.AddMinutes(10)) l.Add(new AssessLine("takeoff", "warn", "⚠ Takeoff in less than 10 minutes"));
         foreach (var r in f.Route.Where(r => r.Kind is not ("start" or "land")))
-            if (r.Alt < w.Th.Peak(r.X, r.Z, 2000) + 150) { l.Add($"⚠ Terrain: {(r.Name == "" ? r.Kind : r.Name)} below terrain elevation"); break; }
+            if (r.Alt < w.Th.Peak(r.X, r.Z, 2000) + 150) { l.Add(new AssessLine("terrain", "fail", $"⚠ Terrain: {(r.Name == "" ? r.Kind : r.Name)} below terrain elevation")); break; }
         return l;
     }
     /// Recompute times after a route change: TOT stays fixed, station time is preserved.

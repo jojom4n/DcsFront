@@ -91,7 +91,30 @@ if (await evaluate(`!!document.querySelector('[data-pkg]')`)) {
   if (!await evaluate(`!!document.querySelector('#w-frag.act')`)) throw new Error('the Frag window did not take the gold frame on selection');
   await clickSel('[data-act="ftab"][data-v="plan"]');                     // the Plan step: the Frag order's second tab, enabled because a flight is already yours
   for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('.fhead')`)); i++) await sleep(500);   // the Plan step renders the flight's plan card
+  await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+  for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('.check-entry')`)); i++) await sleep(500);
+  const b5 = await evaluate(`(() => { const q = s => document.querySelector(s), first = q('.wpt tr:nth-child(2)'), win = q('.win-b'), bar = q('.wnav'), input = q('.wpt input[type=number]'), r = first?.getBoundingClientRect(), wr = win?.getBoundingClientRect(), br = bar?.getBoundingClientRect(); return { timeline: !!q('.ptimeline'), options: !!q('.optbar'), check: !!q('.checkbar'), visible: !!r && !!wr && r.top >= wr.top && r.bottom <= (br?.top || wr.bottom), hdg: (q('.wpt tr:nth-child(3) td:nth-child(4)')?.textContent || '').includes('°'), fuel: !!q('.wpt .fuel')?.textContent.trim(), km: /\\bkm\\b/i.test(q('#w-frag')?.textContent || ''), spinners: input ? getComputedStyle(input).appearance : 'missing' }; })()`);
+  if (!b5.timeline || !b5.options || !b5.check) throw new Error('Plan v2 is missing the package timeline, collapsed options or sticky CHECK');
+  if (!b5.visible) throw new Error('the first waypoint is not visible without scrolling at 1080p');
+  if (!b5.hdg || !b5.fuel) throw new Error('the waypoint table has no HDG/DST or engine fuel');
+  if (b5.km) throw new Error('the Plan still contains km units');
+  if (b5.spinners !== 'textfield') throw new Error('waypoint number inputs still have native spinners: ' + b5.spinners);
   await shot('plan');
+  await clickSel('[data-act="popts"]'); await sleep(200);
+  if (!await evaluate(`!!document.querySelector('.plan-form')`)) throw new Error('Plan options did not expand');
+  await clickSel('[data-act="popts"]');
+  await clickSel('[data-act="palt"][data-v="msl"]'); await sleep(200);
+  if (!await evaluate(`document.querySelector('.wpt input')?.dataset.alt === 'msl'`)) throw new Error('AGL/MSL toggle did not switch the editor to MSL');
+  await clickSel('[data-act="palt"][data-v="agl"]');
+  await clickSel('[data-act="popts"]'); await sleep(200);
+  const totBefore = await evaluate(`document.querySelector('input.hm')?.value`);
+  await evaluate(`(() => { const t = document.querySelector('input.hm'); t?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); })()`);
+  if (!totBefore || await evaluate(`document.querySelector('input.hm')?.value`) === totBefore) throw new Error('TOT ArrowUp did not edit the Zulu time');
+  await sleep(300);
+  await clickSel('.check-entry'); await sleep(200);
+  if (!await evaluate(`!document.getElementById('dlg').hidden && document.getElementById('dlg').textContent.includes('Check')`)) throw new Error('CHECK entries did not open the check dialog');
+  await clickSel('[data-act="dlgclose"]');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1365, height: 768, deviceScaleFactor: 1, mobile: false });
 }
 await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // open the ATO drawer
 if (!await evaluate(`document.querySelector('.afilt input')?.checked`)) throw new Error('the ATO playable flag is not shared with Frag');
