@@ -26,6 +26,18 @@
   --sea: #04060a;
   --front: #f0c04f;
 
+  /* Mission families (task palette): one hue per family, plus a per-task glyph.
+     Deliberately none of the action/faction tokens above: a task colour is never
+     gold (action), never --fr/--ho (who), never --ok/--warn (state). Chosen so the
+     families keep hue separation under deuteranopia and protanopia. */
+  --tk-air: #5b8fd9;    /* CAP, Sweep, Escort, TARCAP: the blue of the engagement */
+  --tk-sup: #c98cff;    /* SEAD, DEAD, Jammer: the violet of suppression */
+  --tk-atk: #e8834f;    /* Strike, OCA, BAI, Interdiction: the orange of attack */
+  --tk-cas: #6fd08c;    /* CAS: green, the troops' own colour */
+  --tk-ship: #4fd0c8;   /* Antiship: the teal of the sea */
+  --tk-spt: #8d99a6;    /* AWACS, Tanker, Recon: neutral support, not --none */
+  --sym: #05070c;       /* map ink: the halo and stroke every symbol shares */
+
   --f: 'Bahnschrift SemiCondensed', Bahnschrift, 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
   --mf: Consolas, 'Cascadia Mono', 'IBM Plex Mono', monospace;
   --r: 2px;
