@@ -9,17 +9,21 @@ import { render, wins } from './ui/shell.js';
 export function $(s) { return document.querySelector(s); }
 export function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 export const FT = 0.3048, KT = 0.514444, NM = 1852;
-// The palette is read off the CSS tokens once at boot: the canvas and the chrome
-// cannot drift apart, and a theme change is a change to tokens.css only (B3).
-const cssTok = getComputedStyle(document.documentElement);
-export const tok = n => cssTok.getPropertyValue(n).trim();
+// The palette is read off the CSS tokens at boot and again on every theme switch:
+// the canvas and the chrome cannot drift apart (B3).
+export const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 // Blue/Red/None are keyed by the Side enum.
-export const PAL = { sym: tok('--sym'), text: tok('--text'), dim: tok('--dim'), faint: tok('--faint'), accent: tok('--accent'), front: tok('--front'), ok: tok('--ok'), warn: tok('--warn'), red: tok('--red'), bg: tok('--bg'), Blue: tok('--fr'), Red: tok('--ho'), None: tok('--none') };
+export const PAL = {};
 export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
 // The mission families: one hue per family (--tk-* in tokens.css) and one glyph per task.
 export const FAM = { CAP: 'air', Sweep: 'air', Escort: 'air', TARCAP: 'air', SEAD: 'sup', DEAD: 'sup', Jammer: 'sup', Strike: 'atk', OCA: 'atk', BAI: 'atk', Interdiction: 'atk', CAS: 'cas', Antiship: 'ship', AWACS: 'spt', Tanker: 'spt', Recon: 'spt', CSAR: 'spt', Transport: 'spt' };   // CSAR and Transport are in tasks.txt: rescue and airlift fly as neutral support
-export const TASKC = Object.fromEntries(Object.entries(FAM).map(([t, f]) => [t, tok('--tk-' + f)]));
+export const TASKC = {};
 export const TASKG = { CAP: '○', Sweep: '◇', Escort: '△', TARCAP: '◎', SEAD: '⊗', DEAD: '⊘', Jammer: '⊞', Strike: '■', OCA: '▣', BAI: '▽', Interdiction: '▬', CAS: '▲', Antiship: '◆', AWACS: '⊚', Tanker: '⊟', Recon: '◉', CSAR: '⊕', Transport: '↔' };
+export function refreshPalette() {           // mutates in place: every importer holds the same objects
+  Object.assign(PAL, { sym: tok('--sym'), text: tok('--text'), dim: tok('--dim'), faint: tok('--faint'), accent: tok('--accent'), front: tok('--front'), ok: tok('--ok'), warn: tok('--warn'), red: tok('--red'), bg: tok('--bg'), Blue: tok('--fr'), Red: tok('--ho'), None: tok('--none') });
+  for (const [task, fam] of Object.entries(FAM)) TASKC[task] = tok('--tk-' + fam);
+}
+refreshPalette();
 export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
 export const UKIND = { Armor: 'Armor', Mech: 'Mech. infantry', Motor: 'Mot. infantry', Art: 'Artillery', Shorad: 'SHORAD' };
 export const WPK = { start: 'Takeoff', nav: 'Waypoint', push: 'Push', ip: 'IP', target: 'Target', egress: 'Egress', orbit: 'Station', orbit2: 'Station end', land: 'Landing' };

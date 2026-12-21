@@ -5,7 +5,7 @@
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; background: var(--sea); filter: saturate(.85) brightness(.94) contrast(1.07); }
 /* Ruler mode: crosshair over the whole map; !important beats MapLibre's inline cursor resets. */
 #map.ruler-on, #map.ruler-on .maplibregl-canvas-container, #map.ruler-on .maplibregl-canvas { cursor: crosshair !important; }
-#vig { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .42)); }
+#vig { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, var(--vig)); }
 #ov { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }   /* symbols over the basemap, under every UI element (z >= 9). width/height explicit: otherwise the canvas BUFFER resolves the CSS width and draw() pumps the canvas up in a feedback loop. */
 /* map corner credit; panels are allowed to cover it */
 #attr { position: absolute; left: 80px; bottom: 2px; z-index: 9; max-width: 60vw; font-size: 10.5px; color: var(--dim); pointer-events: none; }
@@ -147,7 +147,7 @@
 .win.min .win-b { display: none; }
 
 /* ---------- Overlay, dialog, toast, palette ---------- */
-#dlg { position: absolute; inset: 0; z-index: 70; background: rgba(6, 8, 11, .78); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; }
+#dlg { position: absolute; inset: 0; z-index: 70; background: color-mix(in oklab, var(--bg) 78%, transparent); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; }
 #dlg[hidden], [hidden] { display: none !important; }
 #dlg .card { width: min(560px, 92vw); }
 #dlg .nc-b p { margin: 0 0 10px; text-wrap: pretty; }

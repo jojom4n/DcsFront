@@ -16,6 +16,7 @@ export const seaAt = (x, z) => {
 export const isSea = (x, z) => seaAt(x, z) ?? true;                            // outside the grid: no territory
 
 export const TERR_C = { 1: 'Red', 2: 'Blue' };   // Side enum: 1 = Red, 2 = Blue - keys into PAL, read at draw time (the import graph is cyclic)
+export function resetTerritory() { terr = null; terrKey = ''; }   // a theme switch: the fill colours are baked into the GeoJSON features
 /// Territory: every cell belongs to the owner of the nearest town; the front is the zero line of
 /// (distance to the nearest blue town − distance to the nearest red town). Recomputed only when ownership changes.
 /// The grid runs in DCS metres (true ground distances); the fill leaves as GeoJSON whose edges are sampled

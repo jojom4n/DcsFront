@@ -1,8 +1,8 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
-import { basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
-import { hovPts } from './map/layers.js';
+import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
+import { hovPts, resetTerritory } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
-import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
+import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
@@ -150,6 +150,11 @@ export const CHG = {
   me: v => run(() => api('me', { Name: v })),
   kprof: v => { setKprof(v); },
   of: (v, d) => ofSet(d.k, v),
+  theme: v => {                                                // Night / Day / Red-night: the tokens drive chrome and canvas
+    if (v === 'night') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    store('theme', v);
+    refreshPalette(); resetTerritory(); applyTheme(); render();
+  },
   load: v => run(() => flt({ Load: v })),
   pyl: (v, d) => run(() => flt({ Pyl: { [d.n]: v } })),
   kit: (v, d) => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.s ? v : +v })),

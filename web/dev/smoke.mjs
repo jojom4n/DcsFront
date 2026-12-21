@@ -53,10 +53,10 @@ const shot = async name => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(shots, name + '.png'), Buffer.from(r.result.data, 'base64'));
 };
-const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, clickCount: type === 'mousePressed' ? 1 : 0, buttons: type === 'mouseMoved' ? 0 : 1 });
+const hoverRow = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return true; })()`);   // CDP input does not reach the page reliably here: drive the same listeners with DOM events
+const clickRow = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.click(); return true; })()`);   // pointerdown lights the window frame, click runs the row action
 const clickText = t => evaluate(`(() => { const k = ${JSON.stringify(t.toLowerCase())}; const els = [...document.querySelectorAll('*')].filter(e => e.textContent.trim().toLowerCase() === k); const el = els[els.length - 1]; (el?.closest('button, [data-act], .card') || el)?.click(); return !!el; })()`);
 const clickSel = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);   // rail buttons carry their key digit in the textContent, so their labels never match clickText
-const rectOf = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 
 await shot('home');                                                       // landing: continue, new campaign, load save
 await clickText('Continue');
@@ -65,17 +65,22 @@ await shot('map');                                                       // clea
 await clickSel('[data-act="win"][data-id="frag"]');
 await clickSel('[data-act="ftab"][data-v="list"]');                       // the dock opens on the Plan step when a flight is already yours; the list is the first tab
 for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('[data-pkg]')`)); i++) await sleep(500);   // the dock renders on the 1 s poll: wait for the rows, don't race them
-const pk = await rectOf('[data-pkg]');                                   // a package row in the Frag dock
-if (pk) {
-  await mouse('mouseMoved', pk[0], pk[1]); await sleep(900);
+if (await evaluate(`!!document.querySelector('[data-pkg]')`)) {
+  await hoverRow('[data-pkg]'); await sleep(900);
   await shot('frag');                                                     // hover: the routes preview
-  await mouse('mousePressed', pk[0], pk[1]); await mouse('mouseReleased', pk[0], pk[1]); await sleep(1200);   // ▸ opens the package's elements
+  await clickRow('[data-pkg]'); await sleep(1200);                        // ▸ opens the package's elements
+  if (!await evaluate(`!!document.querySelector('#w-frag.act')`)) throw new Error('the Frag window did not take the gold frame on selection');
   await clickSel('[data-act="ftab"][data-v="plan"]');                     // the Plan step: the Frag order's second tab, enabled because a flight is already yours
   for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('.fhead')`)); i++) await sleep(500);   // the Plan step renders the flight's plan card
   await shot('plan');
 }
 await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // open the ATO drawer
 await shot('ato');
+await clickSel('[data-act="layt"]'); await sleep(600);                            // open the Layers panel: the theme switcher lives there
+const setTheme = v => evaluate(`(() => { const s = document.querySelector('[data-chg="theme"]'); if (!s) return false; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+for (const th of ['day', 'red', 'night']) {                                      // every theme: the canvas palette must follow the tokens
+  if (await setTheme(th)) { await sleep(1500); await shot(th); }
+}
 ws.close();
 try { execSync(`taskkill /pid ${browser.pid} /t /f`, { stdio: 'ignore' }); } catch { browser.kill(); }
 rmSync(profile, { recursive: true, force: true });
