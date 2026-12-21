@@ -24,6 +24,8 @@ Our own work on top of Warclock (all on `develop`):
 - Starting a new campaign or loading a save right after program start (no campaign in memory) no longer fails, and the situation map no longer crashes with a MapLibre error while no campaign is running
 - "New campaign" opens its assistant again: while no campaign is running the main menu no longer pushes the dialog away every second
 - Plan v2: route-first flight card with a package timeline, NM/ft/kt waypoint data, per-waypoint fuel and a sticky structured CHECK.
+- ATO axis fits the displayed flights with hourly ticks, horizontal zoom/scroll, compact flight bars and a content-sized, resizable drawer whose height is remembered per tab.
+- Flight hover centres and fits the complete route, including takeoff and landing; a fixed ruler ignores left-click until middle-click closes it.
 
 ## 0.9.0 – 2026-10-09
 

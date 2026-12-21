@@ -61,6 +61,7 @@ export function bindMap() {
   const cc = () => map.getCanvasContainer();   // the cursor sits on MapLibre's inner container
   map.on('mousedown', e => {
     if (ruler.on) {                                                            // measure mode takes its points on mousedown: a jittery real click never becomes a micro-drag and loses its point
+      if (ruler.b) return;                                                     // a fixed measurement ignores left click; middle-click owns closing it
       if (e.originalEvent.button === 0) {
         if (!ruler.a || ruler.b) { ruler.a = inv(e.point.x, e.point.y); ruler.b = null; ruler.h = ruler.a; }   // first click = start, third starts a new line
         else ruler.b = inv(e.point.x, e.point.y);                             // second click = end, the line fixes
