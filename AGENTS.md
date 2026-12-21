@@ -40,6 +40,7 @@ writes saves into a junk `.\1\` folder next to the current directory). It also s
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
 the number of `ERROR` lines. Baseline on `develop`: **248 OK / 0 ERRORS**, and the build
 must be warning-free.
+Always run the Release build when a work task is finished, even for UI-only changes, so the user can inspect the result with their own eyes.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria carrier bda gulf supply`. Run them when you
