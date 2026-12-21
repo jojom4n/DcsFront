@@ -81,6 +81,38 @@ const setTheme = v => evaluate(`(() => { const s = document.querySelector('[data
 for (const th of ['day', 'red', 'night']) {                                      // every theme: the canvas palette must follow the tokens
   if (await setTheme(th)) { await sleep(1500); await shot(th); }
 }
+await clickSel('[data-act="theme"]'); await sleep(400);   // the rail button cycles Night → Day → Red-night → Night, icon and label follow
+const compact = await evaluate(`['hidepanels', 'ruler', 'theme', 'zin', 'zout', 'zfit'].map(a => { const b = document.querySelector('[data-act="' + a + '"]'); return b && b.classList.contains('z'); })`);
+if (compact.some(v => !v)) throw new Error('Hide, Ruler, Theme, +, -, box are not all in the compact zoom group');
+const railOrder = await evaluate(`[...document.querySelectorAll('#rail [data-act]')].map(b => b.dataset.act).join(',')`);
+if (!railOrder.includes('hidepanels,ruler,theme,zin,zout,zfit')) throw new Error('the compact rail group is out of order: ' + railOrder);
+const themeNow = () => evaluate(`document.documentElement.dataset.theme || 'night'`);
+if (await themeNow() !== 'day') throw new Error('the rail theme button did not switch to Day');
+await clickSel('[data-act="theme"]'); await sleep(400);
+if (await themeNow() !== 'red') throw new Error('the rail theme button did not switch to Red-night');
+await clickSel('[data-act="theme"]'); await sleep(400);
+if (await themeNow() !== 'night') throw new Error('the rail theme button did not switch back to Night');
+await shot('rail-theme');
+const key = k => evaluate(`dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true }))`);   // same listener the real keyboard hits
+const middle = () => evaluate(`(() => { const m = document.getElementById('map'), b = m.getBoundingClientRect(), o = { button: 1, bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }; m.dispatchEvent(new MouseEvent('mousedown', o)); m.dispatchEvent(new MouseEvent('mouseup', o)); return true; })()`);   // a full click: route-edit's capture listener clears down on mouseup, or put() would skip the rail refresh
+const rulerOn = () => evaluate(`document.getElementById('map').classList.contains('ruler-on')`);
+await key('r'); await sleep(300);
+if (!await rulerOn()) throw new Error('the R hotkey did not switch the ruler on');
+await shot('ruler');
+await key('r'); await sleep(300);
+if (await rulerOn()) throw new Error('the R hotkey did not switch the ruler off');
+await middle(); await sleep(300);                         // middle click opens the ruler and starts it from the clicked point
+if (!await rulerOn()) throw new Error('the middle click did not open the ruler');
+await middle(); await sleep(300);                         // middle click again closes it
+if (await rulerOn()) throw new Error('the middle click did not close the ruler');
+await clickSel('[data-act="hidepanels"]'); await sleep(400);   // H: panels are hidden, not closed
+if (await evaluate(`document.getElementById('wins').style.display`) !== 'none') throw new Error('Hide all panels did not hide the windows');
+const hideState = await evaluate(`(() => { const b = document.querySelector('[data-act="hidepanels"]'); return b ? b.title + '|' + b.className : 'MISSING'; })()`);
+if (!hideState.includes('Show all panels') || !hideState.includes('on')) throw new Error('the rail button does not show the hidden state: ' + hideState);
+await shot('panels-hidden');
+await key('h'); await sleep(400);                         // H brings them back, every open window keeps its state
+if (await evaluate(`document.getElementById('wins').style.display`) === 'none') throw new Error('the H hotkey did not bring the panels back');
+if (!await evaluate(`!!document.querySelector('#w-frag')`)) throw new Error('hiding the panels closed a window instead of hiding it');
 ws.close();
 try { execSync(`taskkill /pid ${browser.pid} /t /f`, { stdio: 'ignore' }); } catch { browser.kill(); }
 rmSync(profile, { recursive: true, force: true });

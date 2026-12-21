@@ -1,11 +1,11 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
-import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, map, redraw } from './map/map.js';
+import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, inv, map, redraw } from './map/map.js';
 import { hovPts, resetTerritory } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { crew, invite, ofClear, ofSet } from './ui/frag.js';
 import { me } from './ui/kit.js';
-import { openWin, render, topbar, tplusTxt, wins } from './ui/shell.js';
+import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
@@ -78,6 +78,8 @@ export const ACT = {
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  theme: () => setTheme({ night: 'day', day: 'red', red: 'night' }[document.documentElement.dataset.theme || 'night']),   // the rail button cycles Night → Day → Red-night
+  hidepanels: () => { const hidden = togglePanels(); toast(hidden ? 'Panels hidden – press H or the rail button to bring them back' : 'Panels back'); },
   pal: () => palOpen(true),
   ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
     mapEl.classList.toggle('ruler-on', ruler.on); render(); },
@@ -146,15 +148,17 @@ export const ACT = {
   evk: d => { evKind = d.v; render(); },
 };
 
+export function setTheme(v) {                                                // Night / Day / Red-night: the tokens drive chrome and canvas
+  if (v === 'night') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+  store('theme', v);
+  refreshPalette(); resetTerritory(); applyTheme(); render();
+}
+
 export const CHG = {
   me: v => run(() => api('me', { Name: v })),
   kprof: v => { setKprof(v); },
   of: (v, d) => ofSet(d.k, v),
-  theme: v => {                                                // Night / Day / Red-night: the tokens drive chrome and canvas
-    if (v === 'night') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
-    store('theme', v);
-    refreshPalette(); resetTerritory(); applyTheme(); render();
-  },
+  theme: v => setTheme(v),
   load: v => run(() => flt({ Load: v })),
   pyl: (v, d) => run(() => flt({ Pyl: { [d.n]: v } })),
   kit: (v, d) => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.s ? v : +v })),
@@ -230,6 +234,18 @@ addEventListener('keydown', e => {
   if (w) { openWin(w[0], !st.wins[w[0]]?.open); return; }
   if (e.key === ' ' && !W.Mission && !W.You) { e.preventDefault(); ACT.play(); }
   if (e.key === 'e' || e.key === 'E') ACT.layt();
+  if (e.key === 'r' || e.key === 'R') ACT.ruler();
+  if (e.key === 'h' || e.key === 'H') ACT.hidepanels();
+});
+
+mapEl.addEventListener('mousedown', e => {   // middle click: open/close the ruler; opening starts it from the clicked point, left click fixes the points
+  if (e.button !== 1) return;
+  e.preventDefault();
+  ACT.ruler();                               // toggle: middle click again closes it, R / the rail icon do the same
+  if (!ruler.on) return;
+  const b = mapEl.getBoundingClientRect();
+  ruler.a = inv(e.clientX - b.left, e.clientY - b.top); ruler.b = null; ruler.h = ruler.a;   // the ruler starts from this point
+  render();
 });
 
 // ---------- Boot ----------

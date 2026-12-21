@@ -22,6 +22,14 @@ document.addEventListener('pointerdown', e => {                      // a clicke
   for (const x of document.querySelectorAll('.win.act')) x.classList.remove('act');
   w.classList.add('act');
 });
+const THEME_IC = {   // the rail button wears the icon of the theme it is in
+  night: '<path d="M13.8 10.6A5.8 5.8 0 1 1 7.4 3.2a4.6 4.6 0 0 0 6.4 7.4z"/>',   // crescent moon
+  day: '<circle cx="9" cy="9" r="3.4"/><path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M3.9 14.1l1.4-1.4M12.7 5.3l1.4-1.4"/>',   // sun
+  red: '<circle cx="9" cy="9" r="5.6"/><path d="M12.9 5.1a5.6 5.6 0 0 0-7.8 7.8"/>',   // blood moon: eclipsed disc
+};
+const THL = { night: 'Night', day: 'Day', red: 'Red' }, THN = { night: 'Day', day: 'Red-night', red: 'Night' };
+let panelsHidden = false;   // H: panels are hidden, not closed - every open window keeps its state
+export function togglePanels() { panelsHidden = !panelsHidden; render(); return panelsHidden; }
 
 export function render() {
   if (!W) return;
@@ -34,6 +42,7 @@ export function render() {
   for (const s of ['#top', '#rail', '#wins', '#tick']) $(s).style.display = onMap ? '' : 'none';
   if (onMap) { topbar(); ticker(); dock(); layers(); wins(); } else $('#layers').hidden = true;
   info();
+  if (onMap) { $('#info').style.display = ''; if (panelsHidden) { $('#wins').style.display = 'none'; $('#layers').hidden = true; $('#info').style.display = 'none'; } }   // H: hidden, not closed
   $('#over').hidden = !(W.Over || W.Truce) || !onMap;
   $('#over').innerHTML = W.Over ? esc(W.Over) : W.Truce ? `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>` : '';
   setPad();                                                 // the map is centred in what the panels leave free: they change with every render
@@ -86,8 +95,12 @@ function ticker() {
 
 export function dock() {
   const p = W.pf, dot = { frag: p && p.Status === 'planned', deb: W.Debrief.length && !st.wins.deb?.open };
+  const th = document.documentElement.dataset.theme || 'night';
   put($('#rail'), Object.entries(WINS).map(([id, [t, k, s, ic]]) => `<button data-act="win" data-id="${id}" class="${st.wins[id]?.open ? 'on' : ''}" title="${t} (key ${k})"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg><span class="t">${s}</span><span class="k">${k}</span>${dot[id] ? '<i class="dot"></i>' : ''}</button>`).join('')
-    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.8l6.2 3.4L9 9.6 2.8 6.2z"/><path d="M2.8 9.2L9 12.6l6.2-3.4"/><path d="M2.8 12.2L9 15.6l6.2-3.4"/></svg><span class="t">Layers</span><span class="k">E</span></button><button data-act="ruler" class="${ruler.on ? 'on' : ''}" title="Ruler – click two points: bearing (°) and nautical miles"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2.5 15.5 L15.5 2.5 M6.5 11.5 l2 2 M9.5 8.5 l2 2 M12.5 5.5 l2 2"/></svg><span class="t">Ruler</span></button><span class="rsep"></span><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
+    + `<span class="grow"></span><button data-act="layt" class="${st.layOpen ? 'on' : ''}" title="Layers (key E)"><svg class="ic" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.8l6.2 3.4L9 9.6 2.8 6.2z"/><path d="M2.8 9.2L9 12.6l6.2-3.4"/></svg><span class="t">Layers</span><span class="k">E</span></button>`
+    + `<span class="rsep"></span><button data-act="hidepanels" class="z${panelsHidden ? ' on' : ''}" title="${panelsHidden ? 'Show all panels' : 'Hide all panels'} (key H)"><svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">${panelsHidden ? '<rect x="3" y="4" width="12" height="10" rx="1"/><path d="M3 8h12M3 3l12 12"/>' : '<rect x="3" y="4" width="12" height="10" rx="1"/><path d="M3 8h12"/>'}</svg><span class="k">H</span></button>`
+    + `<button data-act="ruler" class="z${ruler.on ? ' on' : ''}" title="Ruler (key R, or middle click) – click two points: bearing (°) and nautical miles"><svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M2.5 15.5 L15.5 2.5 M6.5 11.5 l2 2 M9.5 8.5 l2 2 M12.5 5.5 l2 2"/></svg><span class="k">R</span></button>`
+    + `<button data-act="theme" class="z" title="Theme: ${THL[th]} – click for ${THN[th]}"><svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" style="display:block" aria-hidden="true">${THEME_IC[th]}</svg></button><button data-act="zin" title="Zoom in" class="z">+</button><button data-act="zout" title="Zoom out" class="z">−</button><button data-act="zfit" title="Whole front" class="z">⌂</button>`);
 }
 
 export function layers() {
