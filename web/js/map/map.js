@@ -108,33 +108,41 @@ export function frontBnd() {
 /// free area, and the frame clamp is loosened by exactly the surplus, so the picture stays over that area at
 /// every zoom and the player can still pan it clear of a panel. Called whenever the panels change or the zoom
 /// settles (the clamp is measured in world pixels of the current zoom).
-let padKey = '';
+let padKey = '', routeFocus = false, routeCamera = false;
+
+function releaseRouteFocus() {
+  if (!routeFocus) return;
+  routeFocus = false; padKey = '';
+  setPad();
+}
+
 export function setPad() {
   if (!map || !bnd) return;
   const [t, r, b, l] = padBox(), f = free();
   const key = `${t}|${r}|${b}|${l}|${f.w}|${f.h}|${Math.round(map.getZoom() * 100)}`;   // the same layout and zoom: nothing to hand over
   if (key === padKey) return;
-  padKey = key;
   const fr = frontBnd();
   map.setPadding({ top: t, right: r, bottom: b, left: l });
-  map.setMaxBounds(slack(bnd, cw() / 2, ch() / 2, 512 * 2 ** map.getZoom()));
-  map.setMinZoom(Math.max(0, frontZoom(fr, f.w), latZoom(bnd, ch())));   // never so far out that the panels cut into the front, or the map's own height pins the front to the bottom edge
+  if (routeCamera && routeFocus) return;           // a long-route camera must not be clamped by its own zoomend
+  padKey = key;
+  map.setMaxBounds(routeFocus ? null : slack(bnd, cw() / 2, ch() / 2, 512 * 2 ** map.getZoom()));
+  map.setMinZoom(routeFocus ? map.getMinZoom() : Math.max(0, frontZoom(fr, f.w), latZoom(bnd, ch())));   // never so far out that the panels cut into the front, or the map's own height pins the front to the bottom edge
 }
 /// Whole front, and the view you land in: fitBounds (not a centre jump) after the panels have handed their
 /// share over, so the front sits in the middle of what they leave free instead of under the right-hand column.
-export function fit() { setPad(); map.fitBounds(frontBnd()); }
+export function fit() { routeFocus = false; padKey = ''; setPad(); map.fitBounds(frontBnd()); }
 export const actionFit = fit;                                       // entering the map shows the campaign, not the sea
 export function center(o) {   // at the target centre + minimal zoom (as before)
   if (!o || !map) return;
+  routeFocus = false; padKey = ''; setPad();
   const [la, lo] = toLL(o.X, o.Z, S.Map);
   map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
 }
-/// The view the frag order asks for while a line is under the pointer: the task part of those routes (or of
-/// the hop to a new tasking's target). The frame is used when it fits; when the routes span more than half
-/// the front the view is centred on them at that half-front zoom instead of jumping to the whole theatre -
-/// a preview that zooms out to a hairline shows nothing the player can judge. Centred in what the panels
-/// leave free, not in the window.
-export function focus(pts) {
+/// The view the frag order asks for while a line is under the pointer. Package previews use the task part
+/// of those routes; a single flight (`whole`) includes takeoff, landing and every waypoint, and its bounds
+/// are never capped: the camera must be able to zoom out until the complete route is visible. Centred in what
+/// the panels leave free, not in the window.
+export function focus(pts, whole = false) {
   if (!map || !W || !pts?.length) return;
   let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
   for (const p of pts) {
@@ -143,18 +151,32 @@ export function focus(pts) {
     w0 = Math.min(w0, lo); s0 = Math.min(s0, la); w1 = Math.max(w1, lo); s1 = Math.max(s1, la); n++;
   }
   if (!n) return;
-  if (w1 - w0 < 0.05) { w0 -= 0.3; w1 += 0.3; }                                               // one point still centres, it does not zoom the map to a street
-  if (s1 - s0 < 0.05) { s0 -= 0.3; s1 += 0.3; }
-  const [[wb, sb], [eb, nb]] = frontBnd();
-  const capW = (eb - wb) * 0.8, capS = (nb - sb) * 0.8;
-  if (w1 - w0 > capW || s1 - s0 > capS) { const cx = (w0 + w1) / 2, cy = (s0 + s1) / 2; w0 = cx - capW / 2; w1 = cx + capW / 2; s0 = cy - capS / 2; s1 = cy + capS / 2; }
+  // A single point needs a neighbourhood; a multi-point route keeps its true bounds so the fit does not zoom out unnecessarily.
+  const minSpan = whole && n > 1 ? .001 : .05, margin = whole && n > 1 ? .05 : .3;
+  if (w1 - w0 < minSpan) { w0 -= margin; w1 += margin; }
+  if (s1 - s0 < minSpan) { s0 -= margin; s1 += margin; }
+  if (!whole) {
+    const [[wb, sb], [eb, nb]] = frontBnd();
+    const capW = (eb - wb) * 0.8, capS = (nb - sb) * 0.8;
+    if (w1 - w0 > capW || s1 - s0 > capS) { const cx = (w0 + w1) / 2, cy = (s0 + s1) / 2; w0 = cx - capW / 2; w1 = cx + capW / 2; s0 = cy - capS / 2; s1 = cy + capS / 2; }
+  }
+  routeFocus = false; padKey = '';
   setPad();
   // fitBounds' padding is added to what setPad already handed to the panels, and MapLibre answers a padding
   // that eats the whole canvas by not moving at all - a hovered package would then do nothing. Keep the
   // breathing room only as large as the free area allows (a wide Frag order over a small window leaves little).
   const q = map.getPadding();
-  const p = Math.max(0, Math.min(70, (cw() - q.left - q.right) / 4, (ch() - q.top - q.bottom) / 4));
-  map.fitBounds([[w0, s0], [w1, s1]], { padding: { top: p, right: p, bottom: p, left: p }, maxZoom: zFit + 1 });
+  const p = Math.max(0, Math.min(70, (cw() - q.left - q.right) / 4, (ch() - q.top - q.bottom) / 4)), bounds = [[w0, s0], [w1, s1]], options = { padding: { top: p, right: p, bottom: p, left: p }, maxZoom: zFit + 1 };
+  // A whole-route preview jumps to its computed camera: an animated fit can be interrupted by the next
+  // render and leave the route at the zoom floor instead of showing the complete sortie.
+  const camera = whole ? map.cameraForBounds(bounds, options) : null;
+  if (camera) {
+    routeFocus = camera.zoom < map.getMinZoom();   // a long sortie may need ground outside the normal front frame
+    routeCamera = true;
+    if (routeFocus) { map.setMinZoom(camera.zoom); map.setMaxBounds(null); }
+    map.jumpTo(camera);
+    routeCamera = false;
+  } else map.fitBounds(bounds, options);
 }
 
 /// Collect the labels and place them at the end by priority; whatever overlaps is dropped (priority >= 9 always).
@@ -333,8 +355,10 @@ export async function initMap() {
   await new Promise((ok, fail) => { const t = setTimeout(() => fail(new Error('basemap did not initialize – F12 → Console')), 10000); map.once('load', () => { clearTimeout(t); ok(); }); });
   basemap();
   fit();                                                       // fit() hands the panels their share first
-  map.on('zoomend', setPad);                                     // the clamp is measured in world pixels of the current zoom
-  addEventListener('resize', setPad);                             // the panels and the window change together
+  map.on('zoomend', setPad);
+  map.on('zoomstart', () => { if (!routeCamera) releaseRouteFocus(); });
+  map.on('dragstart', () => { if (!routeCamera) releaseRouteFocus(); });
+  addEventListener('resize', setPad);                           // the panels and the window change together
   bindMap();
   addEventListener('online', () => { clearTimeout(probe.h); probe.h = setTimeout(probe, 1500); });
   probe();

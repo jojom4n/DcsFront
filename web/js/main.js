@@ -116,7 +116,7 @@ export const ACT = {
   endok: () => run(async () => { await api('end', {}); dlgClose(); openWin('deb'); }),
   dlgclose: dlgClose,
   sel: d => { setSel({ t: d.t, id: +d.id }); form.task = ''; form.sqn = ''; const o = item(sel); if (o && (d.t !== 'f' || up(o))) center(o); render(); },
-  foc: d => { setSel({ t: 'f', id: +d.id }); focus(hovPts('f' + d.id)); render(); },   // a frag-order element: the map shows and frames that route
+  foc: d => { setSel({ t: 'f', id: +d.id }); focus(hovPts('f' + d.id), true); render(); },   // a frag-order element: the map shows and frames that whole route
   pk: d => {                                                                     // a package in the frag order: open it, and keep its routes in view
     const k = 'p' + d.id; open.has(k) ? open.delete(k) : open.add(k);
     setSel({ t: 'p', id: +d.id }); focus(hovPts(k)); render();
