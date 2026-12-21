@@ -83,8 +83,8 @@ export const ACT = {
   pal: () => palOpen(true),
   ruler: () => { ruler.on = !ruler.on; ruler.a = ruler.b = ruler.h = null; if (map) { if (ruler.on) map.dragPan.disable(); else map.dragPan.enable(); }   // measure mode is click-only: a pan-drag must never eat or reset the measurement
     mapEl.classList.toggle('ruler-on', ruler.on); render(); },
-  take: d => run(async () => { await api('take', { Flight: +d.id }); setSel({ t: 'f', id: +d.id }); st.cur = +d.id; st.ftab = 'plan'; openWin('frag'); }),
-  cur: d => { st.cur = +d.id; setSel({ t: 'f', id: +d.id }); index(); st.ftab = 'plan'; openWin('frag'); },
+  take: d => { let id = 0; return run(async () => { await api('take', { Flight: +d.id }); id = +d.id; setSel({ t: 'f', id }); st.cur = id; st.ftab = 'plan'; openWin('frag'); }).then(() => { if (id) focus(hovPts('f' + id), true); }); },
+  cur: d => { st.cur = +d.id; setSel({ t: 'f', id: +d.id }); index(); st.ftab = 'plan'; openWin('frag'); focus(hovPts('f' + d.id), true); },
   drop: d => run(() => api('drop', { Flight: +d.id })),
   takepkg: d => run(() => api('takepkg', { Pkg: +d.id })),
   tacview: () => run(() => api('tacview', {})),
@@ -104,7 +104,7 @@ export const ACT = {
   crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),
   perf: d => run(() => api('perf', { Perf: +d.v })),
-  offer: d => run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: +d.s, Elem: d.e, Core: o.Sqn }); setSel({ t: 'f', id: r.Id }); st.cur = r.Id; st.ftab = 'plan'; openWin('frag'); }),
+  offer: d => { let id = 0; return run(async () => { const o = W.Offers[+d.i], r = await api('offer', { Task: o.Task, Kind: o.Kind, Target: o.Id, Sqn: +d.s, Elem: d.e, Core: o.Sqn }); id = r.Id; setSel({ t: 'f', id }); st.cur = id; st.ftab = 'plan'; openWin('frag'); }).then(() => { if (id) focus(hovPts('f' + id), true); }); },
   kitv: d => run(() => api('kit', { Type: W.pf.Type, [d.k]: d.k === 'Ripple' ? d.v === '1' : +d.v })),
   commx: d => run(() => api('kit', { Type: W.pf.Type, Comm: { [d.c]: null } })),
   kitreset: () => run(() => api('kit', { Type: W.pf.Type, Reset: true })),
@@ -115,7 +115,7 @@ export const ACT = {
   end: () => dlg(`<div class="card-h">End mission?</div><div class="nc-b"><p>${W.MissionLive ? 'Everything DCS has reported so far is applied; the rest is simulated by the campaign again.' : 'The mission has not been started in DCS yet. Your flight will be cancelled.'}</p></div><div class="nc-f"><span class="grow"></span><button data-act="dlgclose">Cancel</button><button class="stop" data-act="endok">End mission</button></div>`),
   endok: () => run(async () => { await api('end', {}); dlgClose(); openWin('deb'); }),
   dlgclose: dlgClose,
-  sel: d => { setSel({ t: d.t, id: +d.id }); form.task = ''; form.sqn = ''; const o = item(sel); if (o && (d.t !== 'f' || up(o))) center(o); render(); },
+  sel: d => { setSel({ t: d.t, id: +d.id }); form.task = ''; form.sqn = ''; const o = item(sel); if (d.t === 'f') focus(hovPts('f' + d.id), true); else if (o) center(o); render(); },
   foc: d => { setSel({ t: 'f', id: +d.id }); focus(hovPts('f' + d.id), true); render(); },   // a frag-order element: the map shows and frames that whole route
   pk: d => {                                                                     // a package in the frag order: open it, and keep its routes in view
     const k = 'p' + d.id; open.has(k) ? open.delete(k) : open.add(k);

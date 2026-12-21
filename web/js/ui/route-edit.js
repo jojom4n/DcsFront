@@ -1,4 +1,5 @@
-import { HB, inv, map, pt, redraw } from './../map/map.js';
+import { HB, inv, focus, map, pt, redraw } from './../map/map.js';
+import { hovPts } from './../map/layers.js';
 import { S, T, W, api, assess, editable, form, iso, item, mapEl, rt, ruler, run, sel, setAssess, setSel, toast } from './../state.js';
 import { render } from './shell.js';
 // ---------- Pointer state on the map (written here, read by put() and the windows) ----------
@@ -104,6 +105,7 @@ export function bindMap() {
     const h = hit(e.point.x, e.point.y);
     if (JSON.stringify(h) !== JSON.stringify(sel)) { form.task = ''; form.sqn = ''; }
     setSel(h);
+    if (h?.t === 'f') focus(hovPts('f' + h.id), true);
     render();
   });
   map.on('contextmenu', e => {   // right click on your own waypoint = delete (context menu blocked)
