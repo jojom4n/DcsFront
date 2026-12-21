@@ -526,13 +526,15 @@ addEventListener('mouseover', e => {
 });
 /// The lists are rebuilt on every poll, so the row under a still pointer is not the row it was a second ago:
 /// packages arrive, a TOT reorder moves them, a landed flight drops out. Re-resolve the row under the cursor
-/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. The camera
-/// is not moved here - only a real pointer move frames a new route, so the player's own panning is never fought.
+/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. When the
+/// resolved key changes, frame it just like a real pointer move; an unchanged key never moves the camera, so
+/// the player's own panning is never fought.
 export const rehover = () => {
   if (!mx) return;
   const h = hovKey(document.elementFromPoint(mx, my)?.closest?.(HOVS));
   if (h === hov) return;
   hov = h;
+  focus(hovPts(h), h?.[0] === 'f');
   redraw();
 };
 
