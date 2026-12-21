@@ -3,12 +3,12 @@ import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, inv,
 import { hovPts, resetTerritory } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
-import { crew, invite, ofClear, ofSet } from './ui/frag.js';
+import { crew, invite, noteToggle, ofAdvToggle, ofClear, ofSet, ofToggle } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
 // ---------- Interface state (written by the actions here) ----------
-export let evKind = '', tplus = 0, spdOpen = false, atoPlay = false, repOpen = false;
+export let evKind = '', tplus = 0, spdOpen = false, atoPlay = true, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
 
 /// A fatal error stays visible (a black screen with no message would be worse): uncaught exceptions + rejections
@@ -93,6 +93,9 @@ export const ACT = {
   dcur: d => { st.dtab = d.id; saveSt(); render(); },
   ftab: d => { st.ftab = d.v; openWin('frag'); },
   oclear: ofClear,
+  offam: d => ofToggle('fam', d.v),
+  ofadv: ofAdvToggle,
+  fnote: noteToggle,
   crew: d => run(() => { const f = W.pf, c = [...crew(f)]; c[+d.i] = c[+d.i] === 'P' ? 'K' : 'P'; return api('flight', { Flight: f.Id, Crew: c.join('') }); }),
   crewn: d => run(() => api('flight', { Flight: W.pf.Id, N: W.pf.N + +d.v })),
   mp: d => run(() => api('mp', { Mp: d.v === '1', Flight: W.pf?.Id })),

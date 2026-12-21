@@ -65,6 +65,25 @@ await shot('map');                                                       // clea
 await clickSel('[data-act="win"][data-id="frag"]');
 await clickSel('[data-act="ftab"][data-v="list"]');                       // the dock opens on the Plan step when a flight is already yours; the list is the first tab
 for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('[data-pkg]')`)); i++) await sleep(500);   // the dock renders on the 1 s poll: wait for the rows, don't race them
+const b4 = await evaluate(`(() => { const q = s => document.querySelector(s), first = q('[data-pkg]'), tools = q('.ftools'); return { play: q('.fplay input')?.checked, chips: document.querySelectorAll('.fchip').length, adv: q('[data-act="ofadv"]')?.textContent, legend: !!q('.flegend'), gap: first && tools ? Math.round(first.getBoundingClientRect().top - tools.getBoundingClientRect().bottom) : -1, clamp: !!q('.fnote .clamp'), note: !!q('[data-act="fnote"]') }; })()`);
+if (!b4.play) throw new Error('Frag does not default to playable squadrons');
+if (!b4.chips) throw new Error('Frag has no mission-family chips');
+if (!/Filtri avanzati \(0\)/.test(b4.adv || '')) throw new Error('advanced filters do not start at (0): ' + b4.adv);
+if (!b4.legend) throw new Error('the difficulty/route-risk legend is not visible');
+if (b4.gap < 0 || b4.gap > 120) throw new Error('the first package is not within 120px of the filter header: ' + b4.gap);
+if (!b4.clamp || !b4.note) throw new Error('the long note is not clamped with a ? button');
+await clickSel('.fchip'); await sleep(300);
+if (!await evaluate(`document.querySelector('.fchip')?.classList.contains('on')`)) throw new Error('the family chip did not activate');
+await clickSel('[data-act="oclear"]'); await sleep(300);
+await clickSel('[data-act="ofadv"]'); await sleep(300);
+if (!await evaluate(`!!document.querySelector('.fadb')`)) throw new Error('the advanced filters did not open');
+await evaluate(`(() => { const s = document.querySelector('.fadb [data-k="dif"]'); if (!s) return false; s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(300);
+if (!/Filtri avanzati \(1\)/.test(await evaluate(`document.querySelector('[data-act="ofadv"]').textContent`))) throw new Error('the active advanced filter count did not become (1)');
+await clickSel('[data-act="oclear"]'); await sleep(300);
+await clickSel('[data-act="ofadv"]'); await sleep(300);
+await clickSel('[data-act="fnote"]'); await sleep(300);
+if (await evaluate(`!!document.querySelector('.fnote .clamp')`)) throw new Error('the ? button did not expand the note');
+await clickSel('[data-act="fnote"]'); await sleep(300);
 if (await evaluate(`!!document.querySelector('[data-pkg]')`)) {
   await hoverRow('[data-pkg]'); await sleep(900);
   await shot('frag');                                                     // hover: the routes preview
@@ -75,6 +94,7 @@ if (await evaluate(`!!document.querySelector('[data-pkg]')`)) {
   await shot('plan');
 }
 await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // open the ATO drawer
+if (!await evaluate(`document.querySelector('.afilt input')?.checked`)) throw new Error('the ATO playable flag is not shared with Frag');
 await shot('ato');
 await clickSel('[data-act="layt"]'); await sleep(600);                            // open the Layers panel: the theme switcher lives there
 const setTheme = v => evaluate(`(() => { const s = document.querySelector('[data-chg="theme"]'); if (!s) return false; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
