@@ -23,6 +23,7 @@ Our own work on top of Warclock (all on `develop`):
 - The program always starts on the main menu: the last save is no longer loaded by itself, and "Continue" brings back the most recent save on disk (an archived one if it is newer)
 - Starting a new campaign or loading a save right after program start (no campaign in memory) no longer fails, and the situation map no longer crashes with a MapLibre error while no campaign is running
 - "New campaign" opens its assistant again: while no campaign is running the main menu no longer pushes the dialog away every second
+- Plan v2: route-first flight card with a package timeline, NM/ft/kt waypoint data, per-waypoint fuel and a sticky structured CHECK.
 
 ## 0.9.0 – 2026-10-09
 

@@ -3,7 +3,7 @@ import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, inv,
 import { hovPts, resetTerritory } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
-import { crew, invite, noteToggle, ofAdvToggle, ofClear, ofSet, ofToggle } from './ui/frag.js';
+import { altToggle, checkDlg, crew, invite, noteToggle, ofAdvToggle, ofClear, ofSet, optsToggle, ofToggle } from './ui/frag.js';
 import { me } from './ui/kit.js';
 import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
@@ -92,6 +92,9 @@ export const ACT = {
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
   dcur: d => { st.dtab = d.id; saveSt(); render(); },
   ftab: d => { st.ftab = d.v; openWin('frag'); },
+  popts: optsToggle,
+  palt: d => altToggle(d.v),
+  assess: d => dlg(checkDlg(W.pf, +d.i)),
   oclear: ofClear,
   offam: d => ofToggle('fam', d.v),
   ofadv: ofAdvToggle,
@@ -172,7 +175,7 @@ export const CHG = {
     if (!m || +m[1] > 23) { toast(`TOT: use HH:MM in Zulu - now ${hm(W.pf?.Tot)}`); if (t) t.value = hm(W.pf?.Tot); return; }
     run(() => flt({ Tot: totIso(v) }));
   },
-  wpalt: (v, d) => editWp(+d.i, p => p.Alt = +v * FT + (p.Gnd ?? 0)),   // the field is AGL: stored as MSL above the ground under the point
+  wpalt: (v, d) => editWp(+d.i, p => p.Alt = +v * FT + (d.alt === 'msl' ? 0 : p.Gnd ?? 0)),   // the field follows the AGL/MSL toggle; stored as MSL above the ground
   wpspd: (v, d) => editWp(+d.i, p => p.Spd = +v * KT),
   ptask: v => { form.task = v; form.sqn = ''; put($('#info'), '<button class="ib" data-act="unsel" title="Clear selection (Esc)">✕</button>' + INFO[sel.t](item(sel)), true); },
   psqn: v => { form.sqn = v; },

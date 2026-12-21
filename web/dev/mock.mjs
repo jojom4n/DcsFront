@@ -21,13 +21,34 @@ const file = async (res, path) => {
   try { send(res, 200, await readFile(path), MIME[extname(path)] || 'application/octet-stream'); }
   catch { send(res, 404, '{}'); }
 };
-
+const assessment = f => {
+  const wps = (f.Route || []).map((p, i) => ({ i, nm: i * 10, fuelLb: Math.max(0, 8000 - i * 500), minutes: Math.max(0, 120 - i * 5) }));
+  return [
+    { id: 'fuel', status: 'ok', text: '✓ Fuel: 120 NM of approx. 500 NM', data: { needNm: 120, reachNm: 500, fuelLb: 8000, minutes: 120, wps } },
+    { id: 'conflict', status: 'ok', text: '✓ no conflicts with other friendly flights' },
+    { id: 'airdefense', status: 'warn', text: '⚠ Route through known air defenses: Test-SAM' },
+  ];
+};
+const readJson = async req => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; };
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   if (p === '/api/state') return file(res, join(fixtures, fixture, 'state.json'));
   if (p === '/api/static') return file(res, join(fixtures, fixture, 'static.json'));
   if (p === '/api/saves') return send(res, 200, JSON.stringify(names.map(n => ({ File: n + '.json', Name: n, Setup: 'Caucasus', Day: 1, T: '2026-12-20T00:00:00', Current: n === fixture }))));
+  if (p === '/api/assess') {                       // the Plan check contract, derived from the selected fixture route
+    const state = JSON.parse(await readFile(join(fixtures, fixture, 'state.json'), 'utf8'));
+    const f = state.Flights.find(x => x.Id === Number(url.searchParams.get('id')));
+    if (!f) return send(res, 404, '{}');
+    return send(res, 200, JSON.stringify(assessment(f)));
+  }
+  if (req.method === 'POST' && p === '/api/flight') { // writes are stubbed; return the engine's assessment contract
+    const state = JSON.parse(await readFile(join(fixtures, fixture, 'state.json'), 'utf8')), j = await readJson(req);
+    const f = state.Flights.find(x => x.Id === Number(j.Flight));
+    if (!f) return send(res, 404, '{}');
+    if (j.Tot) f.Tot = j.Tot;
+    return send(res, 200, JSON.stringify(assessment(f)));
+  }
   if (req.method === 'POST') return send(res, 200, '{"ok":true}');            // writes are stubs: the fixture is read-only
   if (p.startsWith('/tiles/')) return send(res, 404, '');                     // no tile pyramid offline: the map falls back to its background
   if (p.startsWith('/api/')) return send(res, 404, '{}');
