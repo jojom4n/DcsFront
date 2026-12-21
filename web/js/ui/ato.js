@@ -6,7 +6,6 @@ import { atoPlay } from './../main.js';
 import { T, TASKC, W, chip, esc, hm, iso, now, own, sel } from './../state.js';
 import { pkName, risk, stars, takeable } from './kit.js';
 
-const LEGEND = ['CAP', 'Escort', 'SEAD', 'DEAD', 'Strike', 'CAS', 'Interdiction', 'OCA'];
 
 export function ato() {
   const t0 = now() - 3600e3, t1 = now() + 8 * 3600e3, span = t1 - t0;
@@ -18,7 +17,7 @@ export function ato() {
   fl.sort((a, b) => ptot[a.Pkg] - ptot[b.Pkg] || a.Pkg - b.Pkg || T(a.Takeoff) - T(b.Takeoff));
 
   let h = `<div class="row afilt"><label><input type="checkbox" data-chg="atoplay" ${atoPlay ? 'checked' : ''}> playable squadrons only</label>`
-    + `<span class="grow"></span>${LEGEND.map(chip).join('')}</div>`;
+    + `<span class="grow"></span>${Object.keys(TASKC).filter(t => fl.some(f => f.Task === t)).map(chip).join('')}</div>`;   // the legend lists only the families this ATO actually flies
   if (!fl.length) return h + '<p class="note">No friendly flights in the next 8 hours. Click a target on the map to have a package built for it.</p>';
 
   h += '<div class="aboard"><div class="arule">';

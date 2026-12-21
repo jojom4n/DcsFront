@@ -26,8 +26,49 @@
   --sea: #04060a;
   --front: #f0c04f;
 
+  /* Mission families (task palette): one hue per family, plus a per-task glyph.
+     Deliberately none of the action/faction tokens above: a task colour is never
+     gold (action), never --fr/--ho (who), never --ok/--warn (state). Chosen so the
+     families keep hue separation under deuteranopia and protanopia. */
+  --tk-air: #476fdd;    /* CAP, Sweep, Escort, TARCAP: the blue of the engagement */
+  --tk-sup: #5c21ca;    /* SEAD, DEAD, Jammer: the violet of suppression */
+  --tk-atk: #f98621;    /* Strike, OCA, BAI, Interdiction: the orange of attack */
+  --tk-cas: #9ee47d;    /* CAS: green, the troops' own colour */
+  --tk-ship: #73d6c7;   /* Antiship: the teal of the sea */
+  --tk-spt: #687d81;    /* AWACS, Tanker, Recon, CSAR, Transport: neutral support */
+  --sym: #05070c;       /* map ink: the halo and stroke every symbol shares */
+  --vig: rgba(0, 0, 0, .42);   /* edge vignette: black at night, a soft cool shade by day */
+
   --f: 'Bahnschrift SemiCondensed', Bahnschrift, 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
   --mf: Consolas, 'Cascadia Mono', 'IBM Plex Mono', monospace;
   --r: 2px;
   --shadow: 0 12px 32px rgba(0, 0, 0, .55);
+}
+
+/* Themes: Night is :root above; Day and Red-night override the same tokens.
+   The family hues were tuned with web/dev/colourblind.mjs so every pair stays
+   above ΔE 20 under protanopia and deuteranopia (Machado 2009, severity 1.0). */
+:root[data-theme="day"] {
+  --bg0: #dfe7ee;  --bg: #e8eef3;
+  --panel: rgba(255, 255, 255, .93);  --panel2: #f4f7fa;  --panel3: #e2e9f0;
+  --line: #c3ced8;  --line2: #a9b7c4;
+  --text: #1c2733;  --dim: #4c5b6a;  --faint: #5f6d78;
+  --accent: #7a5200;  --accent-hi: #96690a;  --on-accent: #fff8e6;
+  --ok: #1e7a44;  --warn: #b26a00;  --red: #b3322a;  --blue: #1f5fa8;  --none: #5f6b76;
+  --fr: #1f5fa8;  --ho: #b3322a;  --sea: #b9d2e2;  --front: #7a5200;
+  --tk-air: #47abd0;  --tk-sup: #8740cd;  --tk-atk: #f85608;  --tk-cas: #308950;  --tk-ship: #23b2a6;  --tk-spt: #575e64;
+  --sym: #f2f6fa;  --vig: rgba(30, 45, 60, .18);
+  --shadow: 0 12px 32px rgba(30, 45, 60, .25);
+}
+:root[data-theme="red"] {
+  --bg0: #0a0405;  --bg: #120709;
+  --panel: rgba(24, 10, 12, .93);  --panel2: #1d0d10;  --panel3: #2a1216;
+  --line: #33181d;  --line2: #472229;
+  --text: #f0dfe0;  --dim: #b09a9c;  --faint: #8f7476;
+  --accent: #ff8a5c;  --accent-hi: #ffa07a;  --on-accent: #1a0505;
+  --ok: #d8a24a;  --warn: #e07a3c;  --red: #ff5a4a;  --blue: #e8a0a0;  --none: #9a8284;
+  --fr: #f0b0a0;  --ho: #ff4a3a;  --sea: #1a0d10;  --front: #ff8a5c;
+  --tk-air: #e6c6b2;  --tk-sup: #f2390d;  --tk-atk: #f9b470;  --tk-cas: #950a08;  --tk-ship: #d3679c;  --tk-spt: #534646;
+  --sym: #0a0405;  --vig: rgba(0, 0, 0, .5);
+  --shadow: 0 12px 32px rgba(0, 0, 0, .6);
 }

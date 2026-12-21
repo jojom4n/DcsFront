@@ -188,6 +188,16 @@ export const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World
 export const ATTR = '© Esri, Maxar, Earthstar Geographics';
 export const BMN = { game: 'DCS', sat: 'Satellite', relief: 'Relief' };
 export const esriTile = (lat, lon, z) => TILES.replace('{z}', z).replace('{y}', Math.floor((1 - Math.asinh(Math.sin(lat * D2R)) / Math.PI) / 2 * 2 ** z)).replace('{x}', Math.floor((lon + 180) / 360 * 2 ** z));
+export function applyTheme() {           // a theme switch: label styles and the MapLibre paints that read PAL
+  LSt = null;
+  if (!map) return;
+  const t = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const set = (id, prop, v) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, v); };
+  set('borders', 'line-color', t('--text'));
+  set('borders-case', 'line-color', t('--sym'));
+  set('borders-case', 'line-opacity', .55);
+}
+
 export function basemap() {
   if (!map) return;
   const online = lay.bm === 'sat' && netOn;

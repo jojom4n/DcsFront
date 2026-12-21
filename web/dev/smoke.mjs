@@ -53,10 +53,10 @@ const shot = async name => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(shots, name + '.png'), Buffer.from(r.result.data, 'base64'));
 };
-const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, clickCount: type === 'mousePressed' ? 1 : 0, buttons: type === 'mouseMoved' ? 0 : 1 });
+const hoverRow = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); return true; })()`);   // CDP input does not reach the page reliably here: drive the same listeners with DOM events
+const clickRow = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.click(); return true; })()`);   // pointerdown lights the window frame, click runs the row action
 const clickText = t => evaluate(`(() => { const k = ${JSON.stringify(t.toLowerCase())}; const els = [...document.querySelectorAll('*')].filter(e => e.textContent.trim().toLowerCase() === k); const el = els[els.length - 1]; (el?.closest('button, [data-act], .card') || el)?.click(); return !!el; })()`);
 const clickSel = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);   // rail buttons carry their key digit in the textContent, so their labels never match clickText
-const rectOf = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 
 await shot('home');                                                       // landing: continue, new campaign, load save
 await clickText('Continue');
@@ -65,17 +65,54 @@ await shot('map');                                                       // clea
 await clickSel('[data-act="win"][data-id="frag"]');
 await clickSel('[data-act="ftab"][data-v="list"]');                       // the dock opens on the Plan step when a flight is already yours; the list is the first tab
 for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('[data-pkg]')`)); i++) await sleep(500);   // the dock renders on the 1 s poll: wait for the rows, don't race them
-const pk = await rectOf('[data-pkg]');                                   // a package row in the Frag dock
-if (pk) {
-  await mouse('mouseMoved', pk[0], pk[1]); await sleep(900);
+if (await evaluate(`!!document.querySelector('[data-pkg]')`)) {
+  await hoverRow('[data-pkg]'); await sleep(900);
   await shot('frag');                                                     // hover: the routes preview
-  await mouse('mousePressed', pk[0], pk[1]); await mouse('mouseReleased', pk[0], pk[1]); await sleep(1200);   // ▸ opens the package's elements
+  await clickRow('[data-pkg]'); await sleep(1200);                        // ▸ opens the package's elements
+  if (!await evaluate(`!!document.querySelector('#w-frag.act')`)) throw new Error('the Frag window did not take the gold frame on selection');
   await clickSel('[data-act="ftab"][data-v="plan"]');                     // the Plan step: the Frag order's second tab, enabled because a flight is already yours
   for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('.fhead')`)); i++) await sleep(500);   // the Plan step renders the flight's plan card
   await shot('plan');
 }
 await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // open the ATO drawer
 await shot('ato');
+await clickSel('[data-act="layt"]'); await sleep(600);                            // open the Layers panel: the theme switcher lives there
+const setTheme = v => evaluate(`(() => { const s = document.querySelector('[data-chg="theme"]'); if (!s) return false; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+for (const th of ['day', 'red', 'night']) {                                      // every theme: the canvas palette must follow the tokens
+  if (await setTheme(th)) { await sleep(1500); await shot(th); }
+}
+await clickSel('[data-act="theme"]'); await sleep(400);   // the rail button cycles Night → Day → Red-night → Night, icon and label follow
+const compact = await evaluate(`['hidepanels', 'ruler', 'theme', 'zin', 'zout', 'zfit'].map(a => { const b = document.querySelector('[data-act="' + a + '"]'); return b && b.classList.contains('z'); })`);
+if (compact.some(v => !v)) throw new Error('Hide, Ruler, Theme, +, -, box are not all in the compact zoom group');
+const railOrder = await evaluate(`[...document.querySelectorAll('#rail [data-act]')].map(b => b.dataset.act).join(',')`);
+if (!railOrder.includes('hidepanels,ruler,theme,zin,zout,zfit')) throw new Error('the compact rail group is out of order: ' + railOrder);
+const themeNow = () => evaluate(`document.documentElement.dataset.theme || 'night'`);
+if (await themeNow() !== 'day') throw new Error('the rail theme button did not switch to Day');
+await clickSel('[data-act="theme"]'); await sleep(400);
+if (await themeNow() !== 'red') throw new Error('the rail theme button did not switch to Red-night');
+await clickSel('[data-act="theme"]'); await sleep(400);
+if (await themeNow() !== 'night') throw new Error('the rail theme button did not switch back to Night');
+await shot('rail-theme');
+const key = k => evaluate(`dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true }))`);   // same listener the real keyboard hits
+const middle = () => evaluate(`(() => { const m = document.getElementById('map'), b = m.getBoundingClientRect(), o = { button: 1, bubbles: true, cancelable: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2 }; m.dispatchEvent(new MouseEvent('mousedown', o)); m.dispatchEvent(new MouseEvent('mouseup', o)); return true; })()`);   // a full click: route-edit's capture listener clears down on mouseup, or put() would skip the rail refresh
+const rulerOn = () => evaluate(`document.getElementById('map').classList.contains('ruler-on')`);
+await key('r'); await sleep(300);
+if (!await rulerOn()) throw new Error('the R hotkey did not switch the ruler on');
+await shot('ruler');
+await key('r'); await sleep(300);
+if (await rulerOn()) throw new Error('the R hotkey did not switch the ruler off');
+await middle(); await sleep(300);                         // middle click opens the ruler and starts it from the clicked point
+if (!await rulerOn()) throw new Error('the middle click did not open the ruler');
+await middle(); await sleep(300);                         // middle click again closes it
+if (await rulerOn()) throw new Error('the middle click did not close the ruler');
+await clickSel('[data-act="hidepanels"]'); await sleep(400);   // H: panels are hidden, not closed
+if (await evaluate(`document.getElementById('wins').style.display`) !== 'none') throw new Error('Hide all panels did not hide the windows');
+const hideState = await evaluate(`(() => { const b = document.querySelector('[data-act="hidepanels"]'); return b ? b.title + '|' + b.className : 'MISSING'; })()`);
+if (!hideState.includes('Show all panels') || !hideState.includes('on')) throw new Error('the rail button does not show the hidden state: ' + hideState);
+await shot('panels-hidden');
+await key('h'); await sleep(400);                         // H brings them back, every open window keeps its state
+if (await evaluate(`document.getElementById('wins').style.display`) === 'none') throw new Error('the H hotkey did not bring the panels back');
+if (!await evaluate(`!!document.querySelector('#w-frag')`)) throw new Error('hiding the panels closed a window instead of hiding it');
 ws.close();
 try { execSync(`taskkill /pid ${browser.pid} /t /f`, { stdio: 'ignore' }); } catch { browser.kill(); }
 rmSync(profile, { recursive: true, force: true });

@@ -16,6 +16,7 @@ export const seaAt = (x, z) => {
 export const isSea = (x, z) => seaAt(x, z) ?? true;                            // outside the grid: no territory
 
 export const TERR_C = { 1: 'Red', 2: 'Blue' };   // Side enum: 1 = Red, 2 = Blue - keys into PAL, read at draw time (the import graph is cyclic)
+export function resetTerritory() { terr = null; terrKey = ''; }   // a theme switch: the fill colours are baked into the GeoJSON features
 /// Territory: every cell belongs to the owner of the nearest town; the front is the zero line of
 /// (distance to the nearest blue town − distance to the nearest red town). Recomputed only when ownership changes.
 /// The grid runs in DCS metres (true ground distances); the fill leaves as GeoJSON whose edges are sampled
@@ -569,12 +570,13 @@ export function routes(g) {
     const nowT = now(), live = up(f) ? posAt(f, nowT) : null;
     const r = live ? [{ ...live, Kind: 'pos', num: -1 }, ...r0.filter(p => T(p.T) > nowT).map(p => ({ ...p, num: r0.indexOf(p) }))]
       : r0.map((p, i) => ({ ...p, num: i }));
-    g.globalAlpha = lvl === 2 ? 0.95 : 0.5; g.strokeStyle = TASKC[f.Task] || PAL.dim; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
+    const c = f.Player ? PAL.accent : TASKC[f.Task] || PAL.dim;   // your own flight: always the action gold; the others wear their family tint
+    g.globalAlpha = lvl === 2 || f.Player ? 0.95 : 0.5; g.strokeStyle = c; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
     g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
     if (lvl === 2) {
       // the dash runs toward the target: which way the flight goes
       g.setLineDash([3, 9]); g.lineDashOffset = -(performance.now() / 45) % 12; g.strokeStyle = PAL.text; g.globalAlpha = 0.75; g.lineWidth = 1.4;
-      g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = TASKC[f.Task] || PAL.dim;
+      g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = c;
       const placed = [];
       const fo = g.font; g.font = '600 10px ' + MONO;
       r.forEach(p => {

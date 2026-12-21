@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DcsFront</title>
+<script>try { const t = JSON.parse(localStorage.getItem('dcsfront.theme')); if (t === 'day' || t === 'red') document.documentElement.dataset.theme = t; } catch { }</script>   <!-- before the stylesheets: no flash of the wrong theme -->
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="css/tokens.css">

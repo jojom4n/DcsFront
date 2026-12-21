@@ -9,11 +9,21 @@ import { render, wins } from './ui/shell.js';
 export function $(s) { return document.querySelector(s); }
 export function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 export const FT = 0.3048, KT = 0.514444, NM = 1852;
-// The map palette: the same ink, gold and faction colours the chrome uses, so a symbol on the
-// picture and its tag in a window read as one thing. Blue/Red/None are keyed by the Side enum.
-export const PAL = { sym: '#05070c', text: '#e2e9f0', dim: '#8fa0af', faint: '#738290', accent: '#f0c04f', front: '#f0c04f', ok: '#52c07a', warn: '#e6b44a', red: '#ef6a55', bg: '#070a10', Blue: '#6fb7ff', Red: '#ef6a55', None: '#9aa6b0' };
+// The palette is read off the CSS tokens at boot and again on every theme switch:
+// the canvas and the chrome cannot drift apart (B3).
+export const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Blue/Red/None are keyed by the Side enum.
+export const PAL = {};
 export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
-export const TASKC = { CAP: '#6fb7ff', Sweep: '#6fb7ff', Escort: '#8fc9ff', TARCAP: '#8fc9ff', SEAD: '#c98cff', DEAD: '#f0c04f', Strike: '#f0a13f', OCA: '#ef6a55', CAS: '#7fd48c', BAI: '#a3d97a', Interdiction: '#e6b44a', AWACS: '#9aa6b0', Tanker: '#9aa6b0', Recon: '#5fd0d8', Jammer: '#d98ce0', Antiship: '#4fd0b8' };
+// The mission families: one hue per family (--tk-* in tokens.css) and one glyph per task.
+export const FAM = { CAP: 'air', Sweep: 'air', Escort: 'air', TARCAP: 'air', SEAD: 'sup', DEAD: 'sup', Jammer: 'sup', Strike: 'atk', OCA: 'atk', BAI: 'atk', Interdiction: 'atk', CAS: 'cas', Antiship: 'ship', AWACS: 'spt', Tanker: 'spt', Recon: 'spt', CSAR: 'spt', Transport: 'spt' };   // CSAR and Transport are in tasks.txt: rescue and airlift fly as neutral support
+export const TASKC = {};
+export const TASKG = { CAP: '○', Sweep: '◇', Escort: '△', TARCAP: '◎', SEAD: '⊗', DEAD: '⊘', Jammer: '⊞', Strike: '■', OCA: '▣', BAI: '▽', Interdiction: '▬', CAS: '▲', Antiship: '◆', AWACS: '⊚', Tanker: '⊟', Recon: '◉', CSAR: '⊕', Transport: '↔' };
+export function refreshPalette() {           // mutates in place: every importer holds the same objects
+  Object.assign(PAL, { sym: tok('--sym'), text: tok('--text'), dim: tok('--dim'), faint: tok('--faint'), accent: tok('--accent'), front: tok('--front'), ok: tok('--ok'), warn: tok('--warn'), red: tok('--red'), bg: tok('--bg'), Blue: tok('--fr'), Red: tok('--ho'), None: tok('--none') });
+  for (const [task, fam] of Object.entries(FAM)) TASKC[task] = tok('--tk-' + fam);
+}
+refreshPalette();
 export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
 export const UKIND = { Armor: 'Armor', Mech: 'Mech. infantry', Motor: 'Mot. infantry', Art: 'Artillery', Shorad: 'SHORAD' };
 export const WPK = { start: 'Takeoff', nav: 'Waypoint', push: 'Push', ip: 'IP', target: 'Target', egress: 'Egress', orbit: 'Station', orbit2: 'Station end', land: 'Landing' };
@@ -43,7 +53,7 @@ export function dtg(s) { const d = new Date(T(s)); return `${pad(d.getUTCDate())
 export function ago(s) { const m = Math.max(0, Math.round((now() - T(s)) / 60000)); return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; }
 export function pct(v) { return v < 0 ? '?' : Math.round(v * 100) + ' %'; }
 export function bar(v, w) { return v < 0 ? '<span class="dim">?</span>' : `<span class="bar" title="${pct(v)}"${w ? ` style="width:${w}px"` : ''}><i style="width:${Math.max(0, Math.min(100, v * 100))}%;background:${v < 0.35 ? 'var(--red)' : v < 0.7 ? 'var(--warn)' : 'var(--ok)'}"></i></span>`; }
-export function chip(t) { return `<span class="chip"><i style="background:${TASKC[t] || '#ccc'}"></i>${esc(t)}</span>`; }
+export function chip(t) { return `<span class="chip"><i style="color:${TASKC[t] || 'var(--dim)'}">${TASKG[t] || '□'}</i>${esc(t)}</span>`; }
 export function kv(rows) { return `<div class="kv">${rows.filter(Boolean).map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>`; }
 export function typ(t) { return TYP[t] || t; }
 export function deckable(t, ship) { return ((S.Types.find(x => x.Type === t)?.Decks || {})[ship] === true); }   // can this type fly from the chosen carrier's deck
