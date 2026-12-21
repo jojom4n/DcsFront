@@ -241,14 +241,28 @@ addEventListener('keydown', e => {
   if (e.key === 'h' || e.key === 'H') ACT.hidepanels();
 });
 
-mapEl.addEventListener('mousedown', e => {   // middle click: open/close the ruler; opening starts it from the clicked point, left click fixes the points
+mapEl.addEventListener('mousedown', e => {   // middle click: open/start, fix the end, close once the measurement is complete
   if (e.button !== 1) return;
   e.preventDefault();
-  ACT.ruler();                               // toggle: middle click again closes it, R / the rail icon do the same
-  if (!ruler.on) return;
-  const b = mapEl.getBoundingClientRect();
-  ruler.a = inv(e.clientX - b.left, e.clientY - b.top); ruler.b = null; ruler.h = ruler.a;   // the ruler starts from this point
-  render();
+  if (!map) return;
+  const b = mapEl.getBoundingClientRect(), p = inv(e.clientX - b.left, e.clientY - b.top);
+  if (!ruler.on) {                              // open and start from this point
+    ACT.ruler();
+    ruler.a = p; ruler.b = null; ruler.h = p;
+    render();
+    return;
+  }
+  if (!ruler.a) {                               // opened with R: the first middle click starts the line
+    ruler.a = p; ruler.b = null; ruler.h = p;
+    render();
+    return;
+  }
+  if (!ruler.b) {                               // second middle click fixes the end; the measurement stays visible
+    ruler.b = p; ruler.h = p;
+    redraw();
+    return;
+  }
+  ACT.ruler();                                  // a further middle click closes a complete measurement
 });
 
 // ---------- Boot ----------

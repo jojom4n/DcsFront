@@ -123,8 +123,10 @@ await key('r'); await sleep(300);
 if (await rulerOn()) throw new Error('the R hotkey did not switch the ruler off');
 await middle(); await sleep(300);                         // middle click opens the ruler and starts it from the clicked point
 if (!await rulerOn()) throw new Error('the middle click did not open the ruler');
-await middle(); await sleep(300);                         // middle click again closes it
-if (await rulerOn()) throw new Error('the middle click did not close the ruler');
+await middle(); await sleep(300);                         // middle click also fixes the end; the measurement stays visible
+if (!await rulerOn()) throw new Error('the middle click did not fix the end of the ruler');
+await middle(); await sleep(300);                         // a further middle click closes the complete measurement
+if (await rulerOn()) throw new Error('the middle click did not close the completed ruler');
 await clickSel('[data-act="hidepanels"]'); await sleep(400);   // H: panels are hidden, not closed
 if (await evaluate(`document.getElementById('wins').style.display`) !== 'none') throw new Error('Hide all panels did not hide the windows');
 const hideState = await evaluate(`(() => { const b = document.querySelector('[data-act="hidepanels"]'); return b ? b.title + '|' + b.className : 'MISSING'; })()`);
