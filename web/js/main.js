@@ -91,6 +91,7 @@ export const ACT = {
   invite: () => run(() => api('invite', {})),
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
   dcur: d => { st.dtab = d.id; saveSt(); render(); },
+  atozoom: d => { st.atoZoom = Math.max(.5, Math.min(4, (st.atoZoom || 1) + (+d.v || 0) * .25)); saveSt(); render(); },
   ftab: d => { st.ftab = d.v; openWin('frag'); },
   popts: optsToggle,
   palt: d => altToggle(d.v),

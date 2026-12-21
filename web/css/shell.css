@@ -125,7 +125,10 @@
 .dtab .ib { width: 18px; height: 18px; font-size: 12px; }
 .dtabs .sub { color: var(--dim); font: 11px var(--mf); margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .dtabs .dhint { color: var(--faint); font: 500 10.5px var(--mf); letter-spacing: .06em; padding-right: 6px; }
-.dbody { height: var(--h, 320px); overflow-y: auto; overflow-x: hidden; padding: 12px 16px 16px; }
+.dbody { height: var(--h, auto); max-height: var(--max-h, 60vh); overflow-y: auto; overflow-x: hidden; padding: 12px 16px 16px; }
+.dresize { height: 7px; cursor: ns-resize; user-select: none; background: var(--panel); }
+.dresize::after { content: ""; display: block; width: 28px; height: 1px; margin: 3px auto; background: var(--line2); }
+.dresize:hover { background: var(--panel2); }
 
 #wins:has(#dock-L .win) ~ #info { left: calc(80px + min(440px, 28vw)); }
 /* the info card rides above the drawer while it is open */
