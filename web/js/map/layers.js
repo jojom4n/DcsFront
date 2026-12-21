@@ -477,18 +477,6 @@ export function flights(g) {
     const [x, y] = pt(p.X, p.Z);
     if (!vis(x, y)) continue;
     HB.push(['f', f.Id, x, y]);
-    if (!tplus && !f.Src && up(f)) {                                       // trail: where the flight has come from
-      let px = x, py = y;
-      g.lineCap = 'round';
-      for (const [m, a] of [[150, .3], [90, .5], [45, .75]]) {
-        const q = posAt(f, t - m * 60e3); if (!q) continue;
-        const [qx, qy] = pt(q.X, q.Z);
-        g.globalAlpha = a; g.strokeStyle = f.Player ? PAL.accent : PAL[f.Side]; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke();
-        px = qx; py = qy;
-      }
-      g.lineCap = 'butt'; g.globalAlpha = 1;
-    }
     if (f.Player) { g.globalAlpha = .5; g.strokeStyle = PAL.accent; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, 13, 0, 7); g.stroke(); g.globalAlpha = 1; }
     g.save(); g.translate(x, y); g.rotate(hd); g.globalAlpha = tplus ? 0.55 : 1;
     g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 7); g.lineTo(0, 3.5); g.lineTo(-7, 7); g.closePath();

@@ -55,21 +55,26 @@ const shot = async name => {
 };
 const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, clickCount: type === 'mousePressed' ? 1 : 0, buttons: type === 'mouseMoved' ? 0 : 1 });
 const clickText = t => evaluate(`(() => { const k = ${JSON.stringify(t.toLowerCase())}; const els = [...document.querySelectorAll('*')].filter(e => e.textContent.trim().toLowerCase() === k); const el = els[els.length - 1]; (el?.closest('button, [data-act], .card') || el)?.click(); return !!el; })()`);
+const clickSel = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);   // rail buttons carry their key digit in the textContent, so their labels never match clickText
 const rectOf = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return null; const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 
 await shot('home');                                                       // landing: continue, new campaign, load save
 await clickText('Continue');
 for (let i = 0; i < 60 && !(await evaluate(`!!document.getElementById('map')?.offsetParent`)); i++) await sleep(500);   // the map builds asynchronously: wait for the canvas to be on screen
 await shot('map');                                                       // clean board: entering the campaign leaves every panel closed
-await clickText('Frag'); await sleep(900);                               // open the Frag dock from the rail
+await clickSel('[data-act="win"][data-id="frag"]');
+await clickSel('[data-act="ftab"][data-v="list"]');                       // the dock opens on the Plan step when a flight is already yours; the list is the first tab
+for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('[data-pkg]')`)); i++) await sleep(500);   // the dock renders on the 1 s poll: wait for the rows, don't race them
 const pk = await rectOf('[data-pkg]');                                   // a package row in the Frag dock
 if (pk) {
   await mouse('mouseMoved', pk[0], pk[1]); await sleep(900);
   await shot('frag');                                                     // hover: the routes preview
-  await mouse('mousePressed', pk[0], pk[1]); await mouse('mouseReleased', pk[0], pk[1]); await sleep(1200);
-  await shot('plan');                                                     // select: the plan card
+  await mouse('mousePressed', pk[0], pk[1]); await mouse('mouseReleased', pk[0], pk[1]); await sleep(1200);   // ▸ opens the package's elements
+  await clickSel('[data-act="ftab"][data-v="plan"]');                     // the Plan step: the Frag order's second tab, enabled because a flight is already yours
+  for (let i = 0; i < 20 && !(await evaluate(`!!document.querySelector('.fhead')`)); i++) await sleep(500);   // the Plan step renders the flight's plan card
+  await shot('plan');
 }
-await clickText('ATO'); await sleep(900);                                // open the ATO drawer
+await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // open the ATO drawer
 await shot('ato');
 ws.close();
 try { execSync(`taskkill /pid ${browser.pid} /t /f`, { stdio: 'ignore' }); } catch { browser.kill(); }
