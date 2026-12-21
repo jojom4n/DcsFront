@@ -17,9 +17,9 @@ export const tok = n => cssTok.getPropertyValue(n).trim();
 export const PAL = { sym: tok('--sym'), text: tok('--text'), dim: tok('--dim'), faint: tok('--faint'), accent: tok('--accent'), front: tok('--front'), ok: tok('--ok'), warn: tok('--warn'), red: tok('--red'), bg: tok('--bg'), Blue: tok('--fr'), Red: tok('--ho'), None: tok('--none') };
 export const FONT = '"IBM Plex Sans Condensed", "Bahnschrift SemiCondensed", Bahnschrift, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", Consolas, monospace';
 // The mission families: one hue per family (--tk-* in tokens.css) and one glyph per task.
-export const FAM = { CAP: 'air', Sweep: 'air', Escort: 'air', TARCAP: 'air', SEAD: 'sup', DEAD: 'sup', Jammer: 'sup', Strike: 'atk', OCA: 'atk', BAI: 'atk', Interdiction: 'atk', CAS: 'cas', Antiship: 'ship', AWACS: 'spt', Tanker: 'spt', Recon: 'spt' };
+export const FAM = { CAP: 'air', Sweep: 'air', Escort: 'air', TARCAP: 'air', SEAD: 'sup', DEAD: 'sup', Jammer: 'sup', Strike: 'atk', OCA: 'atk', BAI: 'atk', Interdiction: 'atk', CAS: 'cas', Antiship: 'ship', AWACS: 'spt', Tanker: 'spt', Recon: 'spt', CSAR: 'spt', Transport: 'spt' };   // CSAR and Transport are in tasks.txt: rescue and airlift fly as neutral support
 export const TASKC = Object.fromEntries(Object.entries(FAM).map(([t, f]) => [t, tok('--tk-' + f)]));
-export const TASKG = { CAP: '○', Sweep: '◇', Escort: '△', TARCAP: '◎', SEAD: '⊗', DEAD: '⊘', Jammer: '⊞', Strike: '■', OCA: '▣', BAI: '▽', Interdiction: '▬', CAS: '▲', Antiship: '◆', AWACS: '⊚', Tanker: '⊟', Recon: '◉' };
+export const TASKG = { CAP: '○', Sweep: '◇', Escort: '△', TARCAP: '◎', SEAD: '⊗', DEAD: '⊘', Jammer: '⊞', Strike: '■', OCA: '▣', BAI: '▽', Interdiction: '▬', CAS: '▲', Antiship: '◆', AWACS: '⊚', Tanker: '⊟', Recon: '◉', CSAR: '⊕', Transport: '↔' };
 export const KIND = { Airbase: 'Airbase', Depot: 'Depot', Factory: 'Factory', Port: 'Port', Bridge: 'Bridge', Ewr: 'EW radar', Sam: 'SAM site', Cp: 'Command post', Tel: 'Missile launcher' };
 export const UKIND = { Armor: 'Armor', Mech: 'Mech. infantry', Motor: 'Mot. infantry', Art: 'Artillery', Shorad: 'SHORAD' };
 export const WPK = { start: 'Takeoff', nav: 'Waypoint', push: 'Push', ip: 'IP', target: 'Target', egress: 'Egress', orbit: 'Station', orbit2: 'Station end', land: 'Landing' };

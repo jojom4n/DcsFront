@@ -13,7 +13,15 @@ import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 // Layout: situation wall left, tasking console right, the support windows in a
-// tabbed drawer along the bottom edge - the map keeps the middle of the picture.
+
+let actWin = null;                                                   // the window the player last worked in: its corner frame turns gold like :focus-within
+document.addEventListener('pointerdown', e => {                      // a clicked table row is not focusable, so selection alone would never light the frame
+  const w = e.target.closest?.('.win');
+  if (!w || w.dataset.win === actWin) return;
+  actWin = w.dataset.win;
+  for (const x of document.querySelectorAll('.win.act')) x.classList.remove('act');
+  w.classList.add('act');
+});
 
 export function render() {
   if (!W) return;
@@ -134,7 +142,8 @@ export function wins() {
       el.innerHTML = `<header class="win-h"><b class="ttl">${t}</b><span class="sub"></span><span class="grow"></span><button class="ib" data-act="wmin" data-id="${id}" title="Collapse">–</button><button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${key})">×</button></header><div class="win-b"></div>`;
       $('#dock-' + (DOCK[id] || 'L')).append(el);
     }
-    el.classList.toggle('min', !!w.min);
+  el.classList.toggle('min', !!w.min);
+  el.classList.toggle('act', actWin === id);
     put(el.querySelector('.sub'), SUB[id]());
     if (!w.min) put(el.querySelector('.win-b'), RENDER[id]());
   }
