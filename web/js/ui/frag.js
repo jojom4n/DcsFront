@@ -1,8 +1,9 @@
 // DcsFront - the fragmentary order: the packages the staff has ordered and would offer,
 // one line each, their elements under them, and the planning of the flight you take
 // the seat in: route, loadout, cartridge, start.
-import { FT, KT, S, T, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
+import { FAM, FT, KT, S, T, TASKC, TASKG, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
 import { fstat, kitOf, mixTxt, myFlight, pkName, pl, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
+import { atoPlay } from './../main.js';
 import { render } from './shell.js';
 
 export function frag() {
@@ -16,7 +17,6 @@ export function frag() {
 }
 
 export const FTABS = [['list', 'Frag order'], ['plan', 'Plan'], ['wpn', 'Weapons'], ['kit', 'Cartridge'], ['go', 'Start']];
-export const ART = { 'Air-to-air': ['CAP', 'Escort', 'Sweep'], 'Air-to-ground': ['Strike', 'OCA', 'CAS', 'BAI', 'Interdiction', 'Antiship'], 'SEAD/DEAD': ['SEAD', 'DEAD', 'Jammer'] };
 export const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, n]) => `<button data-act="${act}" data-v="${v}" class="${v === cur ? 'on' : ''}">${n}</button>`).join('')}</span>`;
 /// Step state, from what the engine actually says: the assessment lines (fuel, air defences, timing).
 /// Only the two steps carrying the check show an icon - a green tick no computation stands behind is noise.
@@ -50,9 +50,13 @@ export function fragRow(x, txt) {
 
 /// Filter of the tasking list; the search text is matched per row
 // session only: every app start shows the whole list again
-export const of = { typ: '', art: '', src: '', base: '', t: '', dif: '', sort: '', q: '' };
+export const of = { typ: '', src: '', base: '', t: '', dif: '', sort: '', fam: '', q: '' };
 export const ofSet = (k, v) => { of[k] = v; render(); };
 export const ofClear = () => { for (const k in of) of[k] = ''; render(); };
+export const ofToggle = (k, v) => { of[k] = of[k] === v ? '' : v; render(); };
+let advOpen = false, noteOpen = false;                       // session only: the advanced filters and the long note stay where you left them
+export const ofAdvToggle = () => { advOpen = !advOpen; render(); };
+export const noteToggle = () => { noteOpen = !noteOpen; render(); };
 export const qs = r => r.txt ?? '';
 /// Multiplayer: the host invites players (link + code), a player sees who they are in
 export const invite = () => W.You ? `<div class="msg">Joined as <b>${esc(W.You)}</b> – claim a flight below ("Claim" = slot opened by the host), plan it, the host generates the mission.</div>`
@@ -101,21 +105,38 @@ export const FTAB = {
     });
     const all = [...pk, ...off];
     const has = (r, k, v) => (r.p || r.q ? r[k].some(x => x === v) : r[k] === v);
-    const l = all.filter(r => (!of.typ || has(r, 'types', of.typ)) && (!of.art || (ART[of.art] ? r.tasks.some(t => ART[of.art].includes(t)) : has(r, 'tasks', of.art)))
+    const els = r => r.p ? r.fl : r.q.El;                 // the flights/elements a package offers a seat in
+    const l = all.filter(r => (!atoPlay || els(r).some(playable)) && (!of.typ || has(r, 'types', of.typ))
+        && (!of.fam || r.tasks.some(t => FAM[t] === of.fam))
         && (!of.src || (of.src === 'new') === !!r.q) && (!of.base || has(r, 'bases', of.base)) && (!of.t || r.tot - now() <= of.t * 6e4)
         && (!of.dif || r.stars === +of.dif) && (!of.q || qs(r).includes(of.q.toLowerCase())))
       .sort(of.sort === 'near' ? (a, b) => a.nm - b.nm : of.sort === 'typ' ? (a, b) => typ(a.types[0]).localeCompare(typ(b.types[0]))
         : of.sort === 'dif' ? (a, b) => a.stars - b.stars : of.sort === 'difa' ? (a, b) => b.stars - a.stars : (a, b) => a.tot - b.tot);
     const opt = (k, list) => `<select data-chg="of" data-k="${k}">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === String(of[k]) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-    h += '<div class="ftools">' + opt('typ', [['', 'all aircraft'], ...[...new Set(all.flatMap(r => r.types))].map(t => [t, typ(t)])])
+    const fams = [...new Set(all.flatMap(r => r.tasks).map(t => FAM[t]).filter(Boolean))];
+    const famChip = fam => { const rep = all.flatMap(r => r.tasks).find(t => FAM[t] === fam);
+      return `<button data-act="offam" data-v="${fam}" class="fchip${of.fam === fam ? ' on' : ''}" title="Mission family ${fam} – click to filter"><i style="color:${TASKC[rep] || 'var(--dim)'}">${TASKG[rep] || '□'}</i>${fam}</button>`; };
+    const adv = ['typ', 'src', 'base', 't', 'dif', 'sort'].filter(k => of[k]).length;
+    h += '<div class="ftools"><div class="frow">'
+      + `<label class="fplay" title="Same flag as the ATO: only packages with an element your squadron can fly"><input type="checkbox" data-chg="atoplay" ${atoPlay ? 'checked' : ''}> playable</label>`
+      + fams.map(famChip).join('')
+      + '<span class="grow"></span>'
+      + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '')
+      + `<span class="dim">${l.length}/${all.length}</span>`
+      + '</div><div class="frow">'
+      + `<button data-act="ofadv" style="flex:0 0 auto" title="Aircraft, source, base, start time, difficulty and sort">${advOpen ? '▾' : '▸'} Filtri avanzati (${adv})</button>`
+      + `<input type="search" data-chg="of" data-k="q" placeholder="search: code, target, callsign, base" value="${esc(of.q)}" style="flex:1 1 120px;min-width:120px">`
+      + '</div>';
+    if (advOpen) h += '<div class="fadb">'
+      + opt('typ', [['', 'all aircraft'], ...[...new Set(all.flatMap(r => r.types))].map(t => [t, typ(t)])])
       + opt('src', [['', 'packages + offered'], ['planned', 'ordered packages'], ['new', 'offered packages']])
-      + opt('art', [['', 'all tasks'], ...Object.keys(ART).map(a => [a, a]), ...[...new Set(all.flatMap(r => r.tasks))].map(t => [t, t])])
       + opt('base', [['', 'all bases'], ...[...new Set(all.flatMap(r => r.bases))].filter(Boolean).sort().map(b => [b, b])])
       + opt('t', [['', 'any start time'], ['30', 'start ≤ 30 min'], ['60', 'start ≤ 1 h'], ['120', 'start ≤ 2 h']])
       + opt('dif', [['', 'any difficulty'], ...[1, 2, 3, 4].map(n => [String(n), `${'★'.repeat(n)} ${n}`])])
       + opt('sort', [['', 'sort by TOT'], ['near', 'sort by distance'], ['typ', 'sort by aircraft'], ['dif', 'sort by difficulty ↑'], ['difa', 'sort by difficulty ↓']])
-      + `<input type="search" data-chg="of" data-k="q" placeholder="search: code, target, callsign, base" value="${esc(of.q)}" style="flex:1;min-width:140px">`
-      + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '') + `<span class="dim">${l.length}/${all.length}</span></div>`;
+      + '</div>';
+    h += '</div>';
+    h += '<div class="flegend"><span class="stars">★★☆☆</span> difficulty = SAM coverage · <span class="risk r2">⚔ 2</span> route risk</div>';
     if (!l.length) h += '<p class="note">Nothing matches right now: squadrons without free aircraft, fuel or ammo, no Su-25T at night – or change the filters.</p>';
     else {
       let rows = '';
@@ -141,7 +162,8 @@ export const FTAB = {
       }
       h += `<table class="ftbl"><tr><th>TOT</th><th>No. · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
-    return h + `<p class="note">One line per package – ▸ opens its elements, and the package under the pointer is the package on the map: its routes are drawn. "Select" commits an offered package as the staff would fly it – SEAD, jammer, escort and cover included – with you in the element you pick; "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge: the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, ✕ hands one back to the AI.' : 'You can switch flights at any time; the AI flies the old one.'}</p>`;
+    const note = `One line per package – ▸ opens its elements, and the package under the pointer is the package on the map: its routes are drawn. "Select" commits an offered package as the staff would fly it – SEAD, jammer, escort and cover included – with you in the element you pick; "Jump in" takes over an airborne flight. Then Next through Plan, Weapons and Cartridge: the defaults are fine. ${W.Mp ? 'Multiplayer: "+ add" puts more flights into the same mission, ✕ hands one back to the AI.' : 'You can switch flights at any time; the AI flies the old one.'}`;
+    return h + `<div class="fnote"><p class="note${noteOpen ? '' : ' clamp'}">${esc(note)}</p><button class="ib" data-act="fnote" title="${noteOpen ? 'Collapse note' : 'Read the full note'}">?</button></div>`;
   },
 
   plan: f => card(f),
