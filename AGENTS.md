@@ -40,7 +40,8 @@ writes saves into a junk `.\1\` folder next to the current directory). It also s
 browser from opening. The self-test prints `OK …` / `ERROR …` lines; the exit code is
 the number of `ERROR` lines. Baseline on `develop`: **248 OK / 0 ERRORS**, and the build
 must be warning-free.
-Always run the Release build when a work task is finished, even for UI-only changes, so the user can inspect the result with their own eyes.
+Always prepare a clean Release build when a work task is finished, even for UI-only changes, for the maintainer to launch; never open your own server or ask the maintainer to try it.
+When work is split across multiple branches, a clean Release build must include all changes made in every branch of that work, not only the currently checked-out branch. Do not report the combined work as verified until that complete clean build passes.
 
 Feature suites inside the same entry point (append the keyword to `--test`):
 `war plan ew mix heli navy auto syria carrier bda gulf supply`. Run them when you
@@ -102,6 +103,8 @@ branch is cut from `develop`, upstream is no longer the base of our work.
 **Never work directly on `develop`.** Every feature or fix starts as a new branch cut
 from `develop` (`fix-*`, `feat-*`) before the first edit; commit there as you go.
 Squashing a branch into one commit is done **only on request** - the maintainer decides.
+**Maintainer authorization:** never commit, merge or push on `develop` without the
+maintainer's explicit authorization for that operation.
 
 **Inside a branch: one commit per substantial feature.** A branch that delivers three
 things makes three commits (package codes, the ATO grouped by package, the map zoom
