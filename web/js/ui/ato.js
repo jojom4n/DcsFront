@@ -38,7 +38,7 @@ export function ato() {
   for (const f of fl) {
     if (f.Pkg !== pk) {
       pk = f.Pkg; const p = W.pk.get(pk);
-      h += `<div class="apkgh" title="${esc(p?.Why)}"><b class="code">${p ? `#${p.Code}` : pk}</b><b class="nm">${esc(p?.Name ?? '')}</b>`
+      h += `<div class="apkgh" data-pkg="${pk}" title="${esc(p?.Why)}"><b class="code">${p ? `#${p.Code}` : pk}</b><b class="nm">${esc(p?.Name ?? '')}</b>`
         + `${stars(p?.Stars)}${risk(p)}<span class="tot">${hm(iso(ptot[pk]))}Z</span>`
         + `${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button class="ib" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">players</button>` : ''}</div>`;
     }

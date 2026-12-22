@@ -16,13 +16,14 @@ static partial class Web
         if (you != null)                                                // players: take and plan only their own flights, the host does everything else
         {
             Online[you] = DateTime.UtcNow;
-            if (p is not ("static" or "state" or "assess" or "take" or "offer" or "flight" or "drop")) throw new ArgumentException("Only the host can do that");
+            if (p is not ("static" or "state" or "assess" or "preview" or "take" or "offer" or "flight" or "drop")) throw new ArgumentException("Only the host can do that");
             if (p is "take" or "offer" && !W.Mp) throw new ArgumentException("The host has not switched to multiplayer yet");
         }
         switch (p)
         {
             case "static": return CampaignView.Static(W);
             case "state": return CampaignView.View(W, you, W == null ? 0 : Rate(W), acc, Lan);   // no campaign: the menu picture needs no clock
+            case "preview": return MissionBoard.RoutePreview(W, (int)j["Off"]!, (int)j["Code"]!, (int)j["Element"]!);
             case "speed": W.Speed = Speeds.Contains((int)j["Speed"]!) ? (int)j["Speed"]! : 0; return null;
             case "advance":
                 if (W.Mission != "") throw new InvalidOperationException("A DCS mission is running");

@@ -51,10 +51,12 @@ export function render() {
   mapChip.innerHTML = mapChip.hidden ? '' : `<span>ALT ${Math.round(lay.alt / 1000)}k AGL</span><button data-act="altlensoff" title="Hide altitude lens chip">×</button>`;
   const profile = $('#route-profile');
   if (onMap) {
-    const [, pr, pb, pl] = padBox();
+    const [, pr, , pl] = padBox();
     profile.style.left = `${64 + pl + 12}px`;
     profile.style.right = `${pr + 12}px`;
-    profile.style.bottom = `${Math.max(28, pb + 28)}px`;
+    const mapBox = $('#map').getBoundingClientRect(), drawer = $('#dock-B'), drawerBox = drawer.getBoundingClientRect();
+    const drawerGap = !drawer.hidden && drawerBox.height >= 40 ? mapBox.bottom - drawerBox.top : 0;
+    profile.style.bottom = `${Math.max(8, drawerGap + 8)}px`;
     renderProfile();
   } else profile.hidden = true;
   setPad();                                                 // the map is centred in what the panels leave free: they change with every render
