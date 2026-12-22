@@ -247,3 +247,20 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 
 .wxl { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--dim); }
 .wxl b { color: var(--text); font-weight: 500; font-family: var(--mf); font-size: 12px; }
+
+/* ---------- Debrief replay: mission timeline, war-effect line ---------- */
+.tlbox { margin: 8px 0 10px; }
+.tl-bar { position: relative; height: 36px; border: 1px solid var(--line2); background: var(--panel2); border-radius: var(--r); cursor: pointer; touch-action: none; user-select: none; overflow: hidden; }
+.tl-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.tl-tick em { position: absolute; top: 2px; left: 3px; font: 500 9px var(--mf); font-style: normal; color: var(--faint); }
+.tl-ev { position: absolute; top: 20px; transform: translate(-50%, -50%); font: 700 12px/1 var(--mf); padding: 2px; cursor: pointer; }
+.tl-ev.ok { color: var(--ok); } .tl-ev.ho { color: var(--red); } .tl-ev.dim { color: var(--none); }
+.tl-ev.sel { color: var(--accent); text-shadow: 0 0 6px var(--accent); }
+.tl-ph { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--accent); pointer-events: none; }
+.tl-ph em { position: absolute; bottom: 2px; left: 4px; font-size: 10px; font-style: normal; color: var(--accent); white-space: nowrap; }
+.tl-ph.end em { left: auto; right: 4px; }
+.tl-ctl { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.tl-n { font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.tl-sel { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.weff { margin: 0 0 10px; padding: 7px 10px; border: 1px solid var(--line); border-left: 3px solid var(--front); background: var(--panel2); font-size: 11.5px; color: var(--dim); text-wrap: pretty; }
+.weff b { color: var(--text); font-weight: 600; }

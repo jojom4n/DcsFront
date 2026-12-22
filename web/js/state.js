@@ -84,6 +84,7 @@ export let sel = null;                                               // selected
 export let assess = { id: 0, key: '', lines: [], busy: false };       // flight assessment in the Plan tab
 export let saveSel = 0, kprof = '';                                  // marked row of the save list, loadout profile of the Weapons tab
 export let ruler = { on: false, a: null, b: null, h: null };           // ruler: two clicks mark the measured line ends, h = live hover end
+export const replay = { on: false, t0: 0, t1: 0, t: 0, sel: -1 };         // debrief replay: while the Debrief timeline scrubs, the map shows the sortie events up to t only
 export let mapEntered = false;                                       // map was entered this page load: entry centers on the action, once
 // the selection and the assessment are written from the map clicks and from the window actions alike
 export function setSel(v) { sel = v; }

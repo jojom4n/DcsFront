@@ -2,7 +2,7 @@ import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
 import { HB, bnd, cw, ch, focus, kk, label, loadImg, map, mpp, padBox, pt, redraw, vis } from './map.js';
 import { edFlight, mapHover } from './../ui/route-edit.js';
-import { FT, MONO, NM, PAL, S, T, TASKC, W, assess, api, baseOf, item, join, lay, now, own, riskColor, rt, sel, toast, up } from './../state.js';
+import { FT, MONO, NM, PAL, S, T, TASKC, W, assess, api, baseOf, item, join, lay, now, own, replay, riskColor, rt, sel, st, toast, up } from './../state.js';
 // ---------- Layer state (written here) ----------
 export let sea = null, terr = null, terrKey = '';                // water mask, the territory GeoJSON source, its cache key
 export let CNAT = null;                                          // web/countries.geojson: name anchor per country (centroid of its largest ring)
@@ -770,15 +770,20 @@ export function scale(g) {
   label(`${nm} NM`, x + w / 2 - 14, y - 7, 'scale');
 }
 
-/// Debrief map: kills, losses, impacts from the last mission
+/// Debrief map: kills, losses and impacts from the last mission. While the Debrief timeline scrubs
+/// (replay.on with the tab on screen), only the events up to the scrub time are drawn and the
+/// selected one wears an accent ring - the map replays the mission. Closing the tab lifts the filter.
 export function sortieEvents(g) {
   if (!W.MapEvents || !W.MapEvents.length) return;
   const k = kk();
   if (k < 1.2) return;   // too zoomed out: skip
-  for (const e of W.MapEvents) {
+  const live = replay.on && st.dtab === 'deb' && st.wins.deb?.open;
+  for (let i = 0; i < W.MapEvents.length; i++) {
+    const e = W.MapEvents[i];
+    if (live && T(e.T) > replay.t) continue;
     const [x, y] = pt(e.X, e.Z);
     if (!vis(x, y)) continue;
-    HB.push(['e', W.MapEvents.indexOf(e), x, y]);
+    HB.push(['e', i, x, y]);
     const col = e.Side === W.Player ? PAL.ok : e.Side === 'None' ? PAL.dim : PAL.red;
     g.fillStyle = col; g.strokeStyle = PAL.sym; g.lineWidth = 1.2;
     switch (e.Kind) {
@@ -800,6 +805,7 @@ export function sortieEvents(g) {
         g.closePath(); g.fill(); g.stroke();
         break;
     }
+    if (live && i === replay.sel) { g.strokeStyle = PAL.accent; g.lineWidth = 1.6; g.beginPath(); g.arc(x, y, 10, 0, 7); g.stroke(); }
     if (k > 2.0) label(e.Text.split(' ')[0], x + 10, y + 4, 'dim');   // short label: first word
   }
 }
