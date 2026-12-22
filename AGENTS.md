@@ -103,8 +103,12 @@ branch is cut from `develop`, upstream is no longer the base of our work.
 **Never work directly on `develop`.** Every feature or fix starts as a new branch cut
 from `develop` (`fix-*`, `feat-*`) before the first edit; commit there as you go.
 Squashing a branch into one commit is done **only on request** - the maintainer decides.
-**Maintainer authorization:** never commit, merge or push on `develop` without the
-maintainer's explicit authorization for that operation.
+**Maintainer authorization - absolute:** never merge into `develop`, never push to it and
+never commit on it without the maintainer's explicit authorization **for that operation, in
+that session**. A standing instruction from an earlier session ("commit, merge and push when
+you are done") never carries over, and neither does a memory recall of it: ask again, every
+time, even when the work looks finished and every check is green. Finishing a feature branch
+ends at the branch: the merge into `develop` is the maintainer's operation, not the assistant's.
 
 **Inside a branch: one commit per substantial feature.** A branch that delivers three
 things makes three commits (package codes, the ATO grouped by package, the map zoom
