@@ -494,15 +494,14 @@ export function flights(g) {
 export let hov = null;
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
-/// The points the line under the pointer belongs to, and the box the map is framed on: the *task* part of
-/// every route of that package or flight - not its takeoff and landing ends. A strike that lifts from 200 km
-/// away is judged by its push, IP, target and egress; framing the whole out-and-back would zoom the map out
-/// until the route is a hairline, which is the one thing a preview must not be. An offered package frames
-/// only its target, for the same reason: the hops run in from bases that are by definition far away.
+/// The points the line under the pointer belongs to, and the box the map is framed on. A single flight
+/// includes its complete route, start and landing included: the hover preview must show the whole sortie.
+/// Package previews keep the task part, because their takeoff and landing ends can be hundreds of kilometres
+/// away and would make the target preview a hairline. An offered package frames only its target.
 export const hovPts = h => {
-  const p = [];
+  const p = [], full = h?.[0] === 'f';
   for (const id of hovFlights(h)) {
-    const r = W.fl.get(id)?.Route ?? [], t = r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
+    const r = W.fl.get(id)?.Route ?? [], t = full ? r : r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
     p.push(...(t.length ? t : r));                                                  // an aborted flight with no task left still frames what it has
   }
   const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
@@ -522,18 +521,20 @@ addEventListener('mouseover', e => {
   const h = hovKey(e.target.closest?.(HOVS));
   if (h === hov) return;
   hov = h;
-  focus(hovPts(h));                                                  // the view moves onto what the player pointed at
+  focus(hovPts(h), h?.[0] === 'f');                                    // a flight fits its entire route; a package keeps its task preview
   redraw();
 });
 /// The lists are rebuilt on every poll, so the row under a still pointer is not the row it was a second ago:
 /// packages arrive, a TOT reorder moves them, a landed flight drops out. Re-resolve the row under the cursor
-/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. The camera
-/// is not moved here - only a real pointer move frames a new route, so the player's own panning is never fought.
+/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. When the
+/// resolved key changes, frame it just like a real pointer move; an unchanged key never moves the camera, so
+/// the player's own panning is never fought.
 export const rehover = () => {
   if (!mx) return;
   const h = hovKey(document.elementFromPoint(mx, my)?.closest?.(HOVS));
   if (h === hov) return;
   hov = h;
+  focus(hovPts(h), h?.[0] === 'f');
   redraw();
 };
 

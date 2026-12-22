@@ -134,7 +134,6 @@ export function layers() {
 export const DOCK = { sit: 'L', ev: 'L', frag: 'R' };
 export const RENDER = { sit, ev, ato, log, sqn, frag, deb, pilot };
 export const BTM = ['ato', 'log', 'sqn', 'deb', 'pilot'];                 // the tabbed drawer along the bottom edge
-export const HGT = { ato: 300, log: 340, sqn: 340, deb: 360, pilot: 320 };
 export const winState = id => st.wins[id] || (st.wins[id] = { open: false });
 export function openWin(id, on = true) {
   const w = winState(id); w.open = on; if (on) w.min = false;
@@ -142,9 +141,43 @@ export function openWin(id, on = true) {
   saveSt(); render();
 }
 
+let drawerResize = null;
+const drawerMax = () => Math.max(160, Math.min(520, innerHeight * .6));
+function syncDrawerDb() {
+  const b = $('#dock-B');
+  if (b && !b.hidden) document.documentElement.style.setProperty('--db', (b.getBoundingClientRect().height + 8) + 'px');
+}
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('.dresize');
+  if (!h) return;
+  const b = $('#dock-B'), body = b?.querySelector('.dbody');
+  if (!b || b.hidden || !body) return;
+  e.preventDefault(); e.stopPropagation();
+  drawerResize = { id: st.dtab, y: e.clientY, height: body.getBoundingClientRect().height };
+  h.setPointerCapture?.(e.pointerId);
+});
+addEventListener('pointermove', e => {
+  if (!drawerResize) return;
+  const b = $('#dock-B'), body = b?.querySelector('.dbody');
+  if (!b || b.hidden || !body || st.dtab !== drawerResize.id) { drawerResize = null; return; }
+  const max = drawerMax(), height = Math.max(80, Math.min(max, drawerResize.height + drawerResize.y - e.clientY));
+  drawerResize.height = height;
+  body.style.setProperty('--h', height + 'px');
+  body.style.setProperty('--max-h', max + 'px');
+  syncDrawerDb(); setPad();
+});
+function endDrawerResize() {
+  if (!drawerResize) return;
+  const { id, height } = drawerResize; drawerResize = null;
+  winState(id).h = Math.round(height);
+  saveSt(); render();
+}
+addEventListener('pointerup', endDrawerResize);
+addEventListener('pointercancel', endDrawerResize);
+
 export function wins() {
   const box = $('#wins');
-  if (!box.children.length) box.innerHTML = '<div class="dock" id="dock-L"></div><div class="dock" id="dock-R"></div><div id="dock-B" hidden><div class="dtabs"></div><div class="dbody"></div></div>';
+  if (!box.children.length) box.innerHTML = '<div class="dock" id="dock-L"></div><div class="dock" id="dock-R"></div><div id="dock-B" hidden><div class="dtabs"></div><div class="dbody"></div><div class="dresize" role="separator" aria-label="Resize drawer" title="Drag to resize drawer"></div></div>';
   for (const [id, [t, key]] of Object.entries(WINS)) {
     if (BTM.includes(id)) continue;
     const w = winState(id);
@@ -162,16 +195,23 @@ export function wins() {
   }
   // the drawer: tabs for every open support window, one body
   const b = $('#dock-B'), openB = BTM.filter(id => winState(id).open);
-  if (!openB.length) { b.hidden = true; b._h = ''; document.documentElement.style.setProperty('--db', '0px'); return; }
+  if (!openB.length) { b.hidden = true; b._h = ''; drawerResize = null; document.documentElement.style.setProperty('--db', '0px'); return; }
   b.hidden = false;
   if (!openB.includes(st.dtab)) st.dtab = openB[0];
   const cur = st.dtab, [t, key] = WINS[cur];
   put(b.querySelector('.dtabs'), openB.map(id => `<button class="dtab ${id === cur ? 'on' : ''}" data-act="dcur" data-id="${id}"><span class="k">${WINS[id][1]}</span>${WINS[id][2]}<button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${WINS[id][1]})">×</button></button>`).join('')
     + `<span class="sub">${SUB[cur]()}</span><span class="grow"></span><span class="dhint">key ${key} · ${esc(t)}</span>`);
-  const body = b.querySelector('.dbody');
-  body.style.setProperty('--h', (HGT[cur] || 320) + 'px');
-  document.documentElement.style.setProperty('--db', (HGT[cur] || 320) + 46 + 'px');
+  const body = b.querySelector('.dbody'), same = body.dataset.win === cur;
+  const oldRoll = same ? body.querySelector('.asroll') : null, sx = oldRoll?.scrollLeft || 0, sy = same ? body.scrollTop : 0;
+  body.dataset.win = cur;
   put(body, RENDER[cur]());
+  const roll = body.querySelector('.asroll');
+  if (roll && same) roll.scrollLeft = sx;
+  if (same) body.scrollTop = sy;
+  const max = drawerMax(), manual = Number(winState(cur).h) || 0;
+  body.style.setProperty('--h', manual ? Math.max(80, Math.min(max, manual)) + 'px' : 'auto');
+  body.style.setProperty('--max-h', max + 'px');
+  syncDrawerDb();
 }
 
 export const SUB = {

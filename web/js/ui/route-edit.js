@@ -1,4 +1,5 @@
-import { HB, inv, map, pt, redraw } from './../map/map.js';
+import { HB, inv, focus, map, pt, redraw } from './../map/map.js';
+import { hovPts } from './../map/layers.js';
 import { S, T, W, api, assess, editable, form, iso, item, mapEl, rt, ruler, run, sel, setAssess, setSel, toast } from './../state.js';
 import { render } from './shell.js';
 // ---------- Pointer state on the map (written here, read by put() and the windows) ----------
@@ -61,6 +62,7 @@ export function bindMap() {
   const cc = () => map.getCanvasContainer();   // the cursor sits on MapLibre's inner container
   map.on('mousedown', e => {
     if (ruler.on) {                                                            // measure mode takes its points on mousedown: a jittery real click never becomes a micro-drag and loses its point
+      if (ruler.b) return;                                                     // a fixed measurement ignores left click; middle-click owns closing it
       if (e.originalEvent.button === 0) {
         if (!ruler.a || ruler.b) { ruler.a = inv(e.point.x, e.point.y); ruler.b = null; ruler.h = ruler.a; }   // first click = start, third starts a new line
         else ruler.b = inv(e.point.x, e.point.y);                             // second click = end, the line fixes
@@ -103,6 +105,7 @@ export function bindMap() {
     const h = hit(e.point.x, e.point.y);
     if (JSON.stringify(h) !== JSON.stringify(sel)) { form.task = ''; form.sqn = ''; }
     setSel(h);
+    if (h?.t === 'f') focus(hovPts('f' + h.id), true);
     render();
   });
   map.on('contextmenu', e => {   // right click on your own waypoint = delete (context menu blocked)

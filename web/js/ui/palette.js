@@ -40,7 +40,7 @@ const kind = k => ({ Airbase: 'airfield', Sam: 'SAM site', Ewr: 'EW radar', Depo
 /// A named thing: select it, and the map moves onto it - the same path a click on the map takes.
 function pick(t, id) {
   setSel({ t, id });
-  if (t === 'f') focus(hovPts('f' + id)); else if (t === 'p') focus(hovPts('p' + id));
+  if (t === 'f') focus(hovPts('f' + id), true); else if (t === 'p') focus(hovPts('p' + id));
   else { const o = item(sel); if (o) center(o); }
   render();
 }

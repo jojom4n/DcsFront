@@ -64,21 +64,31 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .st.plan { color: var(--ok); } .st.soon { color: var(--warn); } .st.air { color: var(--blue); } .st.ops { color: var(--accent); } .st.back, .st.done { color: var(--dim); } .st.lost { color: var(--red); }
 .rel { color: var(--dim); font-size: 11px; margin-top: 2px; }
 
-/* ---------- ATO board: packages as blocks on a war-time ruler ---------- */
-.aboard { position: relative; margin-top: 12px; }
-.arule { position: relative; height: 17px; margin-left: 132px; border-bottom: 1px solid var(--line); color: var(--faint); font: 10.5px var(--mf); }
-.arule span { position: absolute; transform: translateX(-50%); }
-.apkgh { display: flex; gap: 9px; align-items: baseline; margin: 15px 0 2px; padding-left: 11px; border-left: 2px solid var(--accent); white-space: nowrap; overflow: hidden; }
-.apkgh .code { font: 600 12px var(--mf); color: var(--accent); letter-spacing: .04em; }
-.apkgh .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; }
-.apkgh .tot { margin-left: auto; font: 500 13px var(--mf); color: var(--accent); }
-.aflt { display: grid; grid-template-columns: 132px 1fr; height: 21px; align-items: center; cursor: pointer; }
+/* ---------- ATO board: packages as blocks on an adaptive war-time ruler ---------- */
+.aboard { position: relative; margin-top: 6px; }
+.asroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+.atime { position: relative; min-width: 100%; }
+.arule { position: relative; height: 15px; border-bottom: 1px solid var(--line); color: var(--faint); font: 10.5px var(--mf); }
+.arule span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.arule span.first { transform: none; } .arule span.last { transform: translateX(-100%); }
+.abody { position: relative; }
+.agrid { position: absolute; inset: 0; pointer-events: none; }
+.agrid span { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.apkgh { position: relative; z-index: 1; display: flex; gap: 9px; align-items: baseline; margin: 4px 0 0; padding-left: 7px; border-left: 2px solid var(--line2); white-space: nowrap; overflow: hidden; }
+.apkgh .code { font: 600 11px var(--mf); color: var(--dim); letter-spacing: .04em; }
+.apkgh .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
+.apkgh .tot { margin-left: auto; font: 500 11.5px var(--mf); color: var(--accent); }
+.afilt .ib { width: 20px; height: 20px; font-size: 12px; }
+.aflt { position: relative; z-index: 1; height: 20px; cursor: pointer; }
 .aflt:hover, .aflt.sel { background: var(--panel2); }
-.aflt .cs { font: 11.5px var(--mf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.trak { position: relative; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 9 - 1px), var(--line) calc(100% / 9 - 1px) calc(100% / 9)); }
-.trak i { position: absolute; top: 6px; height: 8px; border-radius: 1px; }
-.trak s { position: absolute; top: 3px; width: 2px; height: 14px; background: var(--accent); }
-.anow { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); opacity: .65; pointer-events: none; }
+.trak { position: relative; display: block; height: 100%; }
+.trak i { position: absolute; top: 3px; height: 14px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap; border-radius: 1px; color: var(--text); font: 600 10.5px var(--mf); }
+.trak .totmark { position: absolute; top: 0; z-index: 2; transform: translateX(-50%); color: var(--accent); font: 700 10.5px var(--mf); pointer-events: none; }
+.totmark span { position: absolute; left: 8px; top: 0; padding: 0 2px; background: var(--panel); white-space: nowrap; }
+.anow { position: absolute; top: 0; bottom: 0; z-index: 3; width: 1px; background: var(--accent); opacity: .65; pointer-events: none; }
+.dbody[data-win="ato"] { padding: 8px 12px 10px; }
+.dbody[data-win="ato"] .afilt { margin: 0 0 5px; }
+.dbody[data-win="ato"] .note { margin-top: 4px; font-size: 10.5px; }
 
 /* ---------- Squadron plates ---------- */
 .plates { display: grid; gap: 5px; }
