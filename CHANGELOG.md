@@ -26,6 +26,7 @@ Our own work on top of Warclock (all on `develop`):
 - Plan v2: route-first flight card with a package timeline, NM/ft/kt waypoint data, per-waypoint fuel and a sticky structured CHECK.
 - ATO axis fits the displayed flights with hourly ticks, horizontal zoom/scroll, compact flight bars and a content-sized, resizable drawer whose height is remembered per tab.
 - Flight hover centres and fits the complete route, including takeoff and landing; a fixed ruler ignores left-click until middle-click closes it.
+- Flight info cards no longer repeat squadron, times, package and radio already shown in the Plan; unit and object cards are unchanged.
 
 ## 0.9.0 – 2026-10-09
 

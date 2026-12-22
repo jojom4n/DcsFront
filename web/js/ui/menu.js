@@ -61,10 +61,21 @@ export const INFO = {
   },
   f(f) {
     if (f.Src) return `<h3 class="${f.Side}">Air contact</h3>` + kv([['Count', `${f.N} aircraft`], ['Altitude MSL', `approx. ${Math.round(f.Alt / FT / 1000)}k ft`], ['Reported', `${esc(f.Src)}${f.Takeoff ? ' · ' + ago(f.Takeoff) : ''}`]]);
-    const pk = W.pk.get(f.Pkg), q = W.sq.get(f.Sqn);
+    const inPlan = !!W.Plans?.[f.Id] || (f.Id === W.pf?.Id && !/landed|lost|cancelled/.test(f.Status));
+    const pk = inPlan ? null : W.pk.get(f.Pkg), q = inPlan ? null : W.sq.get(f.Sqn);
     let h = `<h3 class="${f.Side}"><span class="mono">${esc(f.Callsign)}</span>${f.Player ? ` <span class="tag">${W.Mp ? esc(f.Owner || 'open slot') : 'your flight'}</span>` : ''}</h3><div>${typ(f.Type)} ×${f.Alive}/${f.N} · ${chip(f.Task)} · <b>${esc(f.Status)}</b></div>`
-      + kv([['Squadron', esc(q?.Name ?? '')], ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}`], ['Package', pk ? `<b class="mono">#${pk.Code}</b> ${esc(pk.Task)}${pk.Name ? ' · ' + esc(pk.Name) : ''}` : '–'], ['Loadout', esc(f.Load) || '–'],
-        ['Radio', `<span class="mono">${f.Freq.toFixed(2)} MHz${f.Tacan ? ` · TACAN ${f.Tacan}X` : ''}`], f.Result && ['Result', esc(f.Result)]]);
+      + kv([
+        ...(!inPlan ? [
+          ['Squadron', esc(q?.Name ?? '')],
+          ['Times', `<span class="mono">Takeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}</span>`],
+          ['Package', pk ? `<b class="mono">#${pk.Code}</b> ${esc(pk.Task)}${pk.Name ? ' · ' + esc(pk.Name) : ''}` : '–']
+        ] : []),
+        ['Loadout', esc(f.Load) || '–'],
+        ...(!inPlan ? [
+          ['Radio', `<span class="mono">${f.Freq.toFixed(2)} MHz${f.Tacan ? ` · TACAN ${f.Tacan}X` : ''}</span>`]
+        ] : []),
+        f.Result && ['Result', esc(f.Result)]
+      ]);
     if (f.Why) h += `<p class="why">${esc(f.Why)}</p>`;
     if (takeable(f)) h += `<div class="btnrow"><button class="go" data-act="take" data-id="${f.Id}">${f.Player ? 'Claim this flight' : f.Status === 'planned' ? 'Take this flight' : 'Take over (air start)'}</button></div>`;
     if (editable(f)) h += '<p class="note">Route: drag waypoints · Alt+click on the line = insert · right-click = delete</p>';
