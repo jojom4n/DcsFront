@@ -66,13 +66,20 @@ export function padBox() {
   }
   const dB = document.getElementById('dock-B');                               // the drawer spans the bottom edge: it hands over its own height
   if (dB && !dB.hidden) { const q = dB.getBoundingClientRect(); b = Math.max(b, m.bottom - q.top); }
+  // The altitude profile is a bottom strip too: keep the camera and the scale bar above it.
+  const profile = document.getElementById('route-profile');
+  if (profile && !profile.hidden) {
+    const q = profile.getBoundingClientRect();
+    if (q.width >= 40 && q.height >= 40) b = Math.max(b, m.bottom - q.top);
+  }
   // Past a share of the window the panels stop handing their ground to the camera and simply overlap the map:
   // with the Frag order, the layer box and a target card open on a 1365x768 screen they took 1259 of 1365 px,
   // and a camera with no room left neither frames the front nor answers fitBounds at all (MapLibre moves
   // nothing when the padding eats the canvas) - a hovered package stopped showing up on the map.
   const limW = Math.max(0, m.width * 0.66 - 72), limH = Math.max(0, m.height * 0.66 - 60);
   if (l + r > limW) { const k = limW / (l + r); l *= k; r *= k; }
-  if (t + b > limH) { const k = limH / (t + b); t *= k; b *= k; }
+  // Keep the drawer and route profile clear; when space is tight the top yields to the command bar instead.
+  if (t + b > limH) t = Math.max(80, limH - b);
   return [Math.max(80, t), Math.max(8, r), Math.max(8, b), Math.max(64, l)];   // the command bar, the ticker and the rail are always there
 }
 export function free() { const [t, r, b, l] = padBox(); return { w: Math.max(200, cw() - l - r), h: Math.max(200, ch() - t - b) }; }
