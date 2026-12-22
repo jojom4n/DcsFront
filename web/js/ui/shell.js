@@ -1,5 +1,5 @@
 import { rehover } from './../map/layers.js';
-import { actionFit, BMN, map, redraw, setPad } from './../map/map.js';
+import { actionFit, BMN, map, padBox, redraw, setPad } from './../map/map.js';
 import { spdOpen, tplus } from './../main.js';
 import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
@@ -9,6 +9,7 @@ import { sqn } from './sqn.js';
 import { deb } from './deb.js';
 import { ev } from './ev.js';
 import { frag } from './frag.js';
+import { renderProfile } from './profile.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
@@ -45,6 +46,17 @@ export function render() {
   if (onMap) { $('#info').style.display = ''; if (panelsHidden) { $('#wins').style.display = 'none'; $('#layers').hidden = true; $('#info').style.display = 'none'; } }   // H: hidden, not closed
   $('#over').hidden = !(W.Over || W.Truce) || !onMap;
   $('#over').innerHTML = W.Over ? esc(W.Over) : W.Truce ? `${esc(W.Truce)} <button data-act="truce" data-v="1">Accept</button> <button data-act="truce" data-v="">Reject</button>` : '';
+  const mapChip = $('#map-chip');
+  mapChip.hidden = !(onMap && lay.altLens);
+  mapChip.innerHTML = mapChip.hidden ? '' : `<span>ALT ${Math.round(lay.alt / 1000)}k AGL</span><button data-act="altlensoff" title="Hide altitude lens chip">×</button>`;
+  const profile = $('#route-profile');
+  if (onMap) {
+    const [, pr, pb, pl] = padBox();
+    profile.style.left = `${64 + pl + 12}px`;
+    profile.style.right = `${pr + 12}px`;
+    profile.style.bottom = `${Math.max(28, pb + 28)}px`;
+    renderProfile();
+  } else profile.hidden = true;
   setPad();                                                 // the map is centred in what the panels leave free: they change with every render
   rehover();                                                // and the row under the pointer was rebuilt with them
   redraw();

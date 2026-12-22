@@ -4,6 +4,7 @@ import { S, T, W, api, assess, editable, form, iso, item, mapEl, rt, ruler, run,
 import { render } from './shell.js';
 // ---------- Pointer state on the map (written here, read by put() and the windows) ----------
 export let down = false, drag = null, pending = null, panning = false, clickGuard = false;
+export let mapHover = null;                                       // object under the pointer; threat rings use it for hover emphasis
 
 // ---------- Clicks on the map ----------
 
@@ -118,14 +119,16 @@ export function bindMap() {
     r.splice(i, 1);
     sendRoute(f, r);
   });
-  map.on('mousemove', e => {   // Hover: Zeiger + Name
+  map.on('mousemove', e => {   // Hover: pointer, name, and the object used by the threat lens
     if (drag || panning || !W) return;
-    if (ruler.on) { ruler.h = inv(e.point.x, e.point.y); redraw(); return; }
+    if (ruler.on) { mapHover = null; ruler.h = inv(e.point.x, e.point.y); redraw(); return; }
     const h = hit(e.point.x, e.point.y), o = item(h);
+    const key = h ? h.t + h.id : '', old = mapHover ? mapHover.t + mapHover.id : '';
+    if (key !== old) { mapHover = h; redraw(); }
     cc().style.cursor = o ? 'pointer' : '';
     mapEl.title = !o ? '' : h.t === 'f' ? (o.Src ? 'Contact' : `${o.Callsign} · ${o.Task}`) : h.t === 'c' ? (o.Navy ? o.What : o.Ship ? 'Freighter' : o.Rail ? 'Freight train' : 'Convoy') : o.Name;
   });
-  map.on('dragstart', () => panning = true);
+  map.on('dragstart', () => { panning = true; mapHover = null; redraw(); });
   map.on('dragend', () => panning = false);   // MapLibre takes ONE event name per on(): a space-separated pair never fires and panning stays stuck true, killing ruler hover and tooltips
   map.on('dragcancel', () => panning = false);
   map.on('move', redraw);   // pan/zoom (also animation): the overlay follows frame by frame (map.project is live)

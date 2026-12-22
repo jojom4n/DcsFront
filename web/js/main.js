@@ -95,6 +95,12 @@ export const ACT = {
   ftab: d => { st.ftab = d.v; openWin('frag'); },
   popts: optsToggle,
   palt: d => altToggle(d.v),
+  altlens: () => {
+    const f = sel?.t === 'f' ? W.fl.get(sel.id) : W.pf, r = f ? rt(f) : [], p = r.find(p => p.Kind === 'target' || p.Kind === 'orbit') || r[Math.floor(r.length / 2)];
+    if (!p) return;
+    lay.alt = Math.max(0, Math.round((p.Alt - (p.Gnd ?? 0)) / FT / 1000) * 1000); lay.altLens = true; store('lay', lay); render(); redraw();
+  },
+  altlensoff: () => { lay.altLens = false; store('lay', lay); render(); redraw(); },
   assess: d => dlg(checkDlg(W.pf, +d.i)),
   oclear: ofClear,
   offam: d => ofToggle('fam', d.v),
@@ -225,7 +231,7 @@ document.addEventListener('input', e => {
   }
   const r = e.target.dataset.rng;
   if (!r) return;
-  if (r === 'alt') { lay.alt = +e.target.value; store('lay', lay); } else tplus = +e.target.value;
+  if (r === 'alt') { lay.alt = +e.target.value; lay.altLens = false; store('lay', lay); $('#map-chip').hidden = true; } else tplus = +e.target.value;
   const v = e.target.nextElementSibling;
   if (v) v.textContent = r === 'alt' ? Math.round(lay.alt / 1000) + 'k ft' : tplusTxt();
   redraw();

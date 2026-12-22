@@ -1,7 +1,7 @@
 // DcsFront - the fragmentary order: the packages the staff has ordered and would offer,
 // one line each, their elements under them, and the planning of the flight you take
 // the seat in: route, loadout, cartridge, start.
-import { FAM, FT, KT, NM, S, T, TASKC, TASKG, W, api, assess, baseName, chip, editable, esc, fname, hm, hostOnly, iso, kprof, now, open, own, rt, sel, setAssess, setKprof, st, typ, wpk } from './../state.js';
+import { FAM, FT, KT, NM, S, T, TASKC, TASKG, W, assess, baseName, chip, checkFlight, editable, esc, fname, hm, hostOnly, iso, kprof, lay, now, open, own, rt, sel, setKprof, st, typ, wpk } from './../state.js';
 import { fstat, kitOf, mixTxt, myFlight, pkName, pl, playable, risk, stars, takeable, tgt, tgtWp } from './kit.js';
 import { atoPlay } from './../main.js';
 import { render } from './shell.js';
@@ -313,6 +313,7 @@ export function card(f) {
     + `<div class="times"><span>Takeoff</span><span>Push</span><span>TOT</span><span>Landing</span><b>${hm(f.Takeoff)}</b><b>${hm(r.find(p => p.Kind === 'push')?.T)}</b><b class="tot" style="color:var(--accent)">${hm(f.Tot)}<span class="lock" title="TOT stays fixed when the route changes">🔒</span></b><b>${hm(f.Land)}</b></div></div>`;
   h += `<div class="fsub">Radio <span class="mono">${f.Freq.toFixed(2)} MHz</span>${f.Tacan ? ` · TACAN <span class="mono">${f.Tacan}X</span>` : ''} · ${esc(q?.Name ?? '')}${q ? ', ' + esc(baseName(q)) : ''}${f.Result ? ' · ' + esc(f.Result) : ''}</div>`;
   h += packageTimeline(f, pk);
+  h += `<div class="lensbar"><button data-act="altlens" title="Set the threat lens to this route's target/station altitude AGL">Show threats at my altitude</button>${lay.altLens ? `<span class="lens-state">ALT ${Math.round(lay.alt / 1000)}k AGL</span>` : ''}</div>`;
   if (plan) {
     const tg = f.TargetKind === 'obj' && W.ob.get(f.Target), dmpi = tg && !['Recon', 'DEAD', 'SEAD'].includes(f.Task) && S.Parts[tg.Kind];
     h += `<div class="optbar"><span>${esc(f.Start)} · TOT ${hm(f.Tot)} · ${esc(crew(f))}</span><button data-act="popts">${optsOpen ? 'Hide options' : 'Edit options'}</button></div>`;
@@ -345,9 +346,4 @@ export function card(f) {
   return h;
 }
 /// get the check (fuel, air defence, timing) once the route or the situation minute changed
-export function check(f) {
-  const k = f.Id + JSON.stringify(f.Route.map(p => [p.X, p.Z, p.Alt, p.Spd])) + f.Load + W.Time.slice(0, 16);
-  if (assess.key === k || assess.busy) return;
-  assess.busy = true;
-  api('assess?id=' + f.Id).then(l => { setAssess({ id: f.Id, key: k, lines: l, busy: false }); render(); }).catch(() => assess.busy = false);
-}
+export function check(f) { checkFlight(f); }
