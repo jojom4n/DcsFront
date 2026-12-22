@@ -327,7 +327,7 @@ export function threats(g) {
   };
   if (sel?.t === 'f') addFlight(sel.id); else if (W.pf) addFlight(W.pf.Id);
   for (const id of hovFlights(hov)) addFlight(id);
-  if (hov?.[0] === 'q') routePoints.push(...hovPts(hov));       // an offered package has only its target hop
+  if (hov?.[0] === 'q') routePoints.push(...hovPts(hov, true));       // offered package: every base-to-target hop
   for (const id of ids) if (assess.id === id) {
     const data = assess.lines.find(l => l.id === 'airdefense')?.data;
     for (const leg of data?.legs ?? []) for (const s of leg.sites ?? []) exposed.add(s.name);
@@ -562,18 +562,22 @@ export function flights(g) {
 export let hov = null;
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
-/// The points the line under the pointer belongs to, and the box the map is framed on. A single flight
-/// includes its complete route, start and landing included: the hover preview must show the whole sortie.
-/// Package previews keep the task part, because their takeoff and landing ends can be hundreds of kilometres
-/// away and would make the target preview a hairline. An offered package frames only its target.
-export const hovPts = h => {
-  const p = [], full = h?.[0] === 'f';
+/// The points the line under the pointer belongs to, and the box the map is framed on. Hover passes
+/// full=true: a flight includes start and landing, a package includes every element route, and an offered
+/// package includes every base-to-target hop. The default keeps the task-only preview for package selection.
+export const hovPts = (h, full = h?.[0] === 'f') => {
+  const p = [];
   for (const id of hovFlights(h)) {
     const r = W.fl.get(id)?.Route ?? [], t = full ? r : r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
     p.push(...(t.length ? t : r));                                                  // an aborted flight with no task left still frames what it has
   }
-  const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's hop, one target
-  if (q) p.push({ X: q.X, Z: q.Z });
+  const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's base and target
+  if (q) {
+    if (full) for (const e of q.El) {
+      const u = baseOf(W.sq.get(e.Sqn)); if (u) p.push({ X: u.X, Z: u.Z });
+    }
+    p.push({ X: q.X, Z: q.Z });
+  }
   return p;
 };
 /// What a pointer over a list line means: an ordered package, one of its flights, a flight symbol (the ATO
@@ -589,7 +593,7 @@ addEventListener('mouseover', e => {
   const h = hovKey(e.target.closest?.(HOVS));
   if (h === hov) return;
   hov = h;
-  focus(hovPts(h), h?.[0] === 'f');                                    // a flight fits its entire route; a package keeps its task preview
+  focus(hovPts(h, true), true);                                    // every hovered route is framed in full
   redraw();
 });
 /// The lists are rebuilt on every poll, so the row under a still pointer is not the row it was a second ago:
@@ -602,7 +606,7 @@ export const rehover = () => {
   const h = hovKey(document.elementFromPoint(mx, my)?.closest?.(HOVS));
   if (h === hov) return;
   hov = h;
-  focus(hovPts(h), h?.[0] === 'f');
+  focus(hovPts(h, true), true);
   redraw();
 };
 
