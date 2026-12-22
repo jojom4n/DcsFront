@@ -1,7 +1,7 @@
 import { screen } from './ui/menu.js';
 import { front, objs, terr, threats, towns, units } from './map/layers.js';
 import { map } from './map/map.js';
-import { down, pending } from './ui/route-edit.js';
+import { down, pending, segDist } from './ui/route-edit.js';
 import { render, wins } from './ui/shell.js';
 'use strict';
 // DcsFront - interface (design v2): full-screen map on a canvas (DCS coordinates x = north, z = east), windows float above it.
@@ -116,6 +116,51 @@ export async function run(f) { try { await f(); } catch (e) { toast(e.message); 
 
 export function toast(m, ok, sticky) { const t = $('#toast'); t.textContent = m; t.className = ok ? 'ok' : ''; t.hidden = false; clearTimeout(toast.h); if (!sticky) toast.h = setTimeout(() => t.hidden = true, ok ? 3500 : 7000); }
 
+const eventKey = e => JSON.stringify([e.T, e.Side, e.Kind, e.Text, e.X, e.Z]);
+function freshEvents(prev, next) {
+  const old = new Map();
+  for (const e of prev.Events || []) { const k = eventKey(e); old.set(k, (old.get(k) || 0) + 1); }
+  const fresh = [];
+  for (const e of next.Events || []) {
+    const k = eventKey(e), n = old.get(k) || 0;
+    if (n) old.set(k, n - 1); else fresh.push(e);
+  }
+  return fresh;
+}
+function onRoute(f, o) {
+  const r = rt(f), radius = (o.Range || 0) + 10000;
+  if (!r?.length || radius <= 10000) return false;
+  if (r.length === 1) return Math.hypot(r[0].X - o.X, r[0].Z - o.Z) < radius;
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1], b = r[i];
+    if (segDist(o.X, o.Z, a.X, a.Z, b.X, b.Z) < radius) return true;
+  }
+  return false;
+}
+
+function criticalAlerts(prev, next) {
+  if (!prev || prev.Save !== next.Save || prev.Start !== next.Start || next.Nowar || T(next.Time) < T(prev.Time)) return [];
+  const alerts = freshEvents(prev, next)
+    .filter(e => (e.Kind === 'loss' && /loses an aircraft|taken prisoner|KIA/i.test(e.Text)) || /CSAR/i.test(e.Text))
+    .map(e => `${hm(e.T)} ${e.Text}`);
+  const oldFlights = new Map((prev.Flights || []).map(f => [f.Id, f]));
+  for (const f of next.Flights || []) {
+    const old = oldFlights.get(f.Id);
+    if (old && f.Side === next.Player && f.Status === 'lost' && old.Status !== 'lost' && !alerts.some(a => a.includes(f.Callsign)))
+      alerts.push(`${hm(f.Land || next.Time)} ${f.Callsign} lost`);
+  }
+  if (next.Downed > (prev.Downed || 0) && !alerts.some(a => /CSAR/i.test(a)))
+    alerts.push(`CSAR under way: ${next.Downed} pilot(s) missing`);
+  const oldObjects = new Set((prev.Objs || []).map(o => o.Id));
+  const routes = (next.Flights || []).filter(f => f.Side === next.Player && f.Route?.length && !/landed|lost|cancelled/.test(f.Status));
+  for (const o of next.Objs || []) {
+    if (o.Kind !== 'Sam' || o.Side === next.Player || oldObjects.has(o.Id) || o.Health <= 0.3 || o.Range <= 0) continue;
+    const f = routes.find(f => onRoute(f, o));
+    if (f) alerts.push(`New SAM on route: ${o.Name} – ${f.Callsign}`);
+  }
+  return alerts;
+}
+
 export function dlg(h) { const d = $('#dlg'); d.innerHTML = `<div class="card">${h}</div>`; d.hidden = false; }
 export function dlgClose() { $('#dlg').hidden = true; }
 /// Players: name + code of the host (it stands in the invite link)
@@ -136,9 +181,15 @@ export function put(el, h, force) {
 export function load() {
   if (loading) return loading.then(load);                  // already running: fetch fresh afterwards
   loading = (async () => {
+    const previous = W;
     try { W = await api('state'); }
     catch { if (!$('#dlg [data-jn]')) toast('No connection – is DcsFront.exe running?'); return; }
-    try { W.at = performance.now(); if (!W.Nowar) index(); render(); }
+    try {
+      W.at = performance.now(); if (!W.Nowar) index();
+      const alerts = criticalAlerts(previous, W);
+      if (alerts.length) toast(alerts.join(' · '), false);
+      render();
+    }
     catch (e) { console.error(e); toast('Display error: ' + e.message); }    // do not disguise it as "No connection"
   })().finally(() => loading = null);
   return loading;

@@ -67,9 +67,11 @@
 @keyframes statPulse { 50% { box-shadow: 0 0 0 5px color-mix(in oklab, currentColor 12%, transparent); } }
 
 /* ---------- Despatch ticker: the war writes itself under the command bar ---------- */
-#tick { position: absolute; top: 46px; left: 64px; right: 0; height: 26px; z-index: 19; overflow: hidden; background: linear-gradient(180deg, rgba(240, 192, 79, .07), transparent); border-bottom: 1px solid var(--line); pointer-events: none; }
+#tick { position: absolute; top: 46px; left: 64px; right: 0; height: 26px; z-index: 19; overflow: hidden; background: linear-gradient(180deg, rgba(240, 192, 79, .07), transparent); border-bottom: 1px solid var(--line); pointer-events: auto; cursor: pointer; }
 #tick[hidden] { display: none; }
 #tick .mq { display: inline-flex; gap: 56px; white-space: nowrap; padding: 5px 0; font: 11.5px/16px var(--f); letter-spacing: .04em; color: var(--dim); animation: mqrun 46s linear infinite; will-change: transform; }
+/* Hovering the despatch pauses it; clicking anywhere opens Reports (key 6). */
+#tick:hover .mq { animation-play-state: paused; }
 #tick .mq b { color: var(--accent); font: 700 10.5px var(--f); letter-spacing: .18em; text-transform: uppercase; margin-right: 8px; }
 #tick .mq i { font-style: normal; color: var(--ho); }
 #tick .mq u { text-decoration: none; color: var(--fr); }
