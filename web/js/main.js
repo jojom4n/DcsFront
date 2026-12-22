@@ -75,6 +75,7 @@ export const ACT = {
     st.wins = {}; st.screen = 'map'; saveSt(); location.reload();
   }),
   win: d => openWin(d.id, !st.wins[d.id]?.open),
+  reports: () => openWin('ev', true),
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
