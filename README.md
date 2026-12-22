@@ -7,7 +7,7 @@ The war keeps running whether you fly or not. You pick a flight from the ATO, Dc
 <p align="center"><img src="docs/screenshot.png" alt="DcsFront: the Caucasus situation map with the despatch ticker and the readiness bar" width="900"></p>
 
 <p align="center"><i>DcsFront is a fork of <a href="https://github.com/Iceman1991/Warclock">Warclock</a> by Iceman1991, developed independently under a new name.
-The campaign engine, the mission generator and the whole design are theirs; see <a href="#warclock-090-vs-dcsfront">Warclock 0.9.0 vs DcsFront</a>.</i></p>
+The campaign engine, the mission generator and the whole design are theirs; what we added on top is listed in <a href="CHANGELOG.md">CHANGELOG.md</a>.</i></p>
 
 ## What it does
 
@@ -20,24 +20,6 @@ The campaign engine, the mission generator and the whole design are theirs; see 
 - **Multiplayer.** Other players plan their own flights in their browser over the network; the optional server hook locks slots and loads the next mission by itself.
 - **Theaters.** Caucasus (Russia attacks Georgia, NATO supports from the air; also *Counterstrike* and *Liberation*), Persian Gulf (amphibious landing in the Northern Emirates, Iran outside Dubai, Tanker War) and Syria (*Golan Counterstrike*, *Two-Front War*). Any other installed DCS map – Marianas, Nevada, Afghanistan, the Channel – gets a start position generated from its own airfields, towns and beacons.
 - **Campaigns you write yourself.** A modder's `campaigns/*.json` (order of battle, fronts, objectives, start) starts a war like a built-in scenario; `DcsFront.exe --data` checks every file and names every rule it breaks.
-
-## Warclock 0.9.0 vs DcsFront
-
-Upstream stopped at 0.9.0 (2026-10-09). `develop` here is **189 commits ahead** and 0 behind: the upstream war model, mission generator and design are kept, and everything around flying them is rebuilt or fixed. The fixes marked ↗ are open pull requests against upstream.
-
-| | Warclock 0.9.0 (upstream) | DcsFront `develop` |
-|---|---|---|
-| Scenarios | built into the program | data: `campaigns/*.json` anyone can write or edit, checked by a validation CLI (`--data`) |
-| Theaters | Caucasus + 3 Persian Gulf scenarios | + Syria (*Golan Counterstrike*, *Two-Front War*) + a generated start on any installed DCS map |
-| Route planning | one fixed global threat box | A* per leg around each site's real engagement band, above ground, with radar horizon over the crest between site and waypoint ↗ |
-| Loadouts | incomplete pylon table | the standard DCS pylon table bundled, weapon names completed, stations filled the way the editor does ↗ |
-| Mission file | `.miz` to `Missions\Kampagne`, entries the editor would write are missing | `.miz` completed to editor-on-save parity ↗; `Missions\Campaign`; native DTC for F-16C, F-14B(U), AH-64D and FA-18C built from scratch |
-| Mission difficulty | guesswork | 1–4 stars from real SAM coverage, no fog of war |
-| Interface | five-step flight dialog on a plain map | MapLibre situation map on the game's own basemap, frag order console, route-first Plan card, ATO timeline with hourly axis and zoom, despatch ticker, debrief with a scrubbable mission timeline |
-| Multiplayer | slot handling bugs, F10 test-slot command | slot and host/client planning fixed, F10 command removed ↗ |
-| Quality of life | auto-loads the last save, needs DCS-ATC | starts on the main menu, DCS-ATC dropped, saves deletable from the menu, console stays quiet when no war runs |
-| Language | German comments and UI | English throughout: code, console, browser UI, kneeboard, mission script |
-
 
 ## Screenshots
 
