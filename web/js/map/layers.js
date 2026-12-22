@@ -1,8 +1,8 @@
 import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
 import { HB, bnd, cw, ch, focus, kk, label, loadImg, map, mpp, padBox, pt, redraw, vis } from './map.js';
-import { edFlight } from './../ui/route-edit.js';
-import { FT, MONO, NM, PAL, S, T, TASKC, W, baseOf, item, join, lay, now, own, rt, sel, up } from './../state.js';
+import { edFlight, mapHover } from './../ui/route-edit.js';
+import { FT, MONO, NM, PAL, S, T, TASKC, W, assess, baseOf, item, join, lay, now, own, riskColor, rt, sel, up } from './../state.js';
 // ---------- Layer state (written here) ----------
 export let sea = null, terr = null, terrKey = '';                // water mask, the territory GeoJSON source, its cache key
 export let CNAT = null;                                          // web/countries.geojson: name anchor per country (centroid of its largest ring)
@@ -180,11 +180,12 @@ const inRing = ([k, r], ring) => {
 };
 
 export function front(g) {
-  const s = terr.seg;
+  const s = terr.seg, k = kk();
   g.beginPath();
   for (let i = 0; i < s.length; i += 4) { g.moveTo(...pt(s[i], s[i + 1])); g.lineTo(...pt(s[i + 2], s[i + 3])); }
   g.lineCap = g.lineJoin = 'round'; g.globalAlpha = 0.7; g.strokeStyle = PAL.sym; g.lineWidth = 5; g.stroke();
-  g.globalAlpha = 1; g.strokeStyle = PAL.front; g.lineWidth = 1.8; g.stroke();
+  g.globalAlpha = 1; g.strokeStyle = PAL.front; g.lineWidth = k < .8 ? 1.4 : 1.8; g.stroke();
+  if (k < .8) { g.lineCap = 'butt'; return; }                 // low zoom: the front is a polyline, not a field of ticks
   // hachures: short ticks on the defender's side, every 26 px - the front reads as a line with an owner
   g.lineWidth = 1.2; g.globalAlpha = 0.55; g.beginPath();
   for (let i = 0, d = 13; i < s.length - 4; i += 4) {
@@ -291,30 +292,82 @@ export function fronts(g) {
   });
 }
 
+let threatBuf = null;
+const tintCache = new Map();
+function threatTint(color, alpha) {
+  const key = color + alpha;
+  if (tintCache.has(key)) return tintCache.get(key);
+  const m = /^#([\da-f]{6})$/i.exec(color);
+  if (!m) return color;
+  const n = parseInt(m[1], 16), k = 1 - alpha;
+  const c = `rgb(${Math.round((n >> 16) * k + 255 * alpha)},${Math.round(((n >> 8) & 255) * k + 255 * alpha)},${Math.round((n & 255) * k + 255 * alpha)})`;
+  tintCache.set(key, c); return c;
+}
+function threatGradients(g, rings) {
+  if (!rings.length) return;
+  const w = cw(), h = ch(), r = devicePixelRatio || 1;
+  threatBuf ??= document.createElement('canvas');
+  const b = threatBuf, x = b.getContext('2d');
+  if (b.width !== Math.round(w * r) || b.height !== Math.round(h * r)) { b.width = Math.round(w * r); b.height = Math.round(h * r); }
+  x.setTransform(r, 0, 0, r, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, w, h);   // transparent outside rings: multiply must not paint the basemap white
+  x.globalCompositeOperation = 'darken';
+  for (const q of rings) {
+    const gr = x.createRadialGradient(q.x, q.y, q.r * .45, q.x, q.y, q.r);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(1, threatTint(q.color, .42));
+    x.beginPath(); x.arc(q.x, q.y, q.r, 0, 7); x.fillStyle = gr; x.fill();
+  }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1; g.drawImage(b, 0, 0); g.restore();
+}
 export function threats(g) {
-  const layerAgl = lay.alt * FT;      // the layer slider reads above ground: same reference surface as the missile envelopes below
-  const ring = (x, z, r, enemy, name) => {
+  const layerAgl = lay.alt * FT, gradients = [], draws = [], exposed = new Set(), ids = new Set(), routeLines = [], routePoints = [];
+  const addFlight = id => {
+    if (!id || !W.fl.has(id)) return;
+    const f = W.fl.get(id); ids.add(id);
+    const r = rt(f); if (r?.length) routeLines.push(r);       // never join two different sorties into one polyline
+  };
+  if (sel?.t === 'f') addFlight(sel.id); else if (W.pf) addFlight(W.pf.Id);
+  for (const id of hovFlights(hov)) addFlight(id);
+  if (hov?.[0] === 'q') routePoints.push(...hovPts(hov));       // an offered package has only its target hop
+  for (const id of ids) if (assess.id === id) {
+    const data = assess.lines.find(l => l.id === 'airdefense')?.data;
+    for (const leg of data?.legs ?? []) for (const s of leg.sites ?? []) exposed.add(s.name);
+  }
+  const nearRoute = (x, z, R) => {
+    for (const p of routePoints) if (Math.hypot(p.X - x, p.Z - z) < R) return true;
+    for (const r of routeLines) {
+      if (r.length === 1 && Math.hypot(r[0].X - x, r[0].Z - z) < R) return true;
+      for (let i = 1; i < r.length; i++) {
+        const a = r[i - 1], b = r[i], dx = b.X - a.X, dz = b.Z - a.Z, l2 = dx * dx + dz * dz;
+        const t = l2 ? Math.max(0, Math.min(1, ((x - a.X) * dx + (z - a.Z) * dz) / l2)) : 0;
+        if (Math.hypot(x - (a.X + t * dx), z - (a.Z + t * dz)) < R) return true;
+      }
+    }
+    return false;
+  };
+  const keys = new Set();
+  for (const s of [sel, mapHover]) if (s && ['o', 'u', 'c'].includes(s.t)) keys.add(s.t + s.id);
+  const ring = (x, z, r, enemy, name, key) => {
     const [X, Y] = pt(x, z), R = r / mpp();
     if (!vis(X, Y, R + 20)) return;
-    if (enemy) {
-      // the envelope darkens outward: where you can be killed, not just where a missile can reach
-      const gr = g.createRadialGradient(X, Y, R * 0.45, X, Y, R);
-      gr.addColorStop(0, 'rgba(239,106,85,0)'); gr.addColorStop(1, 'rgba(239,106,85,.17)');
-      g.beginPath(); g.arc(X, Y, R, 0, 7); g.fillStyle = gr; g.fill();
-      g.setLineDash([5, 4]); g.strokeStyle = PAL.Red;
-    }
-    else { g.setLineDash([1, 4]); g.strokeStyle = PAL.Blue; g.globalAlpha = 0.5; }
-    g.beginPath(); g.arc(X, Y, R, 0, 7); g.lineWidth = 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
-    if (enemy && name && R > 34) label(name, X - 14, Y - R + 13, 'thr');
+    const hot = enemy && (keys.has(key) || (!!name && exposed.has(name)) || nearRoute(x, z, r));
+    if (hot) gradients.push({ x: X, y: Y, r: R, color: PAL.Red });
+    draws.push({ X, Y, R, enemy, name, hot });
   };
   for (const o of W.Objs)
     if (o.Kind === 'Sam' && o.Health > 0.3 && o.Missiles !== 0) {
-      // Combat range at layer height: flat band MinAlt..MaxAlt above ground at the site (missile envelope H_min/H_max), same model as the DCS AI and the route planner
       const R = (layerAgl > o.MaxAlt || layerAgl < o.MinAlt) ? 0 : o.Range;
-      if (R > 0) ring(o.X, o.Z, R, !own(o), o.Sys);
+      if (R > 0) ring(o.X, o.Z, R, !own(o), o.Sys, 'o' + o.Id);
     }
-  if (layerAgl < 3800) for (const u of W.Units) if (u.Kind === 'Shorad' && !own(u)) ring(u.X, u.Z, 9000, true, '');
-  for (const c of W.Convoys) if (c.Navy && c.Range) ring(c.X, c.Z, c.Range, !own(c), c.What);
+  if (layerAgl < 3800) for (const u of W.Units) if (u.Kind === 'Shorad' && !own(u)) ring(u.X, u.Z, 9000, true, '', 'u' + u.Id);
+  for (const c of W.Convoys) if (c.Navy && c.Range) ring(c.X, c.Z, c.Range, !own(c), c.What, 'c' + c.Id);
+  threatGradients(g, gradients);
+  g.globalAlpha = 1;
+  for (const q of draws) {
+    if (q.enemy) { g.setLineDash(q.hot ? [2, 3] : [5, 4]); g.strokeStyle = PAL.Red; }
+    else { g.setLineDash([1, 4]); g.strokeStyle = PAL.Blue; g.globalAlpha = 0.5; }
+    g.beginPath(); g.arc(q.X, q.Y, q.R, 0, 7); g.lineWidth = q.hot ? 1.8 : 1; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    if (q.enemy && q.name && q.R > 34) label(q.name, q.X - 14, q.Y - q.R + 13, 'thr');
+  }
 }
 
 /// Early-warning radars: range up to the radar horizon 4120·(sqrt(30) + sqrt(altitude)) m like Sim.Radar.
@@ -404,12 +457,27 @@ export function convoys(g) {
 /// Formations: own a rectangle, enemy a diamond, echelon (II battalion, III regiment, X brigade) above it, strength below
 export function units(g) {
   const occ = {}, sp = S.Nodes, k = kk();
-  for (const p of W.Line || []) {                                          // security line: a platoon at every road across the front
-    const [x, y] = pt(p.X, p.Z);
-    if (!vis(x, y)) continue;
+  const security = (p, x, y) => {
     g.beginPath();
     if (own(p)) g.rect(x - 5, y - 3.5, 10, 7); else { g.moveTo(x, y - 5.5); g.lineTo(x + 6, y); g.lineTo(x, y + 5.5); g.lineTo(x - 6, y); g.closePath(); }
     g.fillStyle = PAL[p.Side]; g.fill(); g.strokeStyle = PAL.sym; g.lineWidth = 1; g.stroke();
+  };
+  if (k < 1.4) {                                               // low zoom: numbered platoon clusters, stable in world space
+    const cells = new Map(), cell = 34 * mpp();
+    for (const p of W.Line || []) {
+      const [x, y] = pt(p.X, p.Z); if (!vis(x, y)) continue;
+      const key = `${p.Side}|${Math.floor(p.X / cell)},${Math.floor(p.Z / cell)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push({ p, x, y });
+    }
+    for (const group of cells.values()) {
+      if (group.length === 1) { const { p, x, y } = group[0]; security(p, x, y); continue; }
+      const x = group.reduce((n, q) => n + q.x, 0) / group.length, y = group.reduce((n, q) => n + q.y, 0) / group.length, p = group[0].p;
+      g.save(); g.beginPath(); g.arc(x, y, 10, 0, 7); g.fillStyle = 'rgba(5,7,12,.88)'; g.fill(); g.strokeStyle = PAL[p.Side]; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = PAL.text; g.font = `700 10px ${MONO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(group.length), x, y + .5); g.restore();
+    }
+  } else for (const p of W.Line || []) {                         // high zoom: every road platoon is visible
+    const [x, y] = pt(p.X, p.Z); if (vis(x, y)) security(p, x, y);
   }
   for (const u of W.Units) {
     const [ux, uy] = pt(u.X, u.Z);
@@ -566,23 +634,46 @@ export function routes(g) {
   const ed = edFlight();
   for (const [id, lvl] of [...show].sort((a, b) => a[1] - b[1])) {
     const f = W.fl.get(id), r0 = rt(f);
-    if (!r0.length) continue;
+    if (!r0?.length) continue;
     // airborne flight: the line starts at the symbol and runs ahead, not back to the field it left
     const nowT = now(), live = up(f) ? posAt(f, nowT) : null;
     const r = live ? [{ ...live, Kind: 'pos', num: -1 }, ...r0.filter(p => T(p.T) > nowT).map(p => ({ ...p, num: r0.indexOf(p) }))]
       : r0.map((p, i) => ({ ...p, num: i }));
+    const xy = r.map(p => pt(p.X, p.Z));
     const c = f.Player ? PAL.accent : TASKC[f.Task] || PAL.dim;   // your own flight: always the action gold; the others wear their family tint
-    g.globalAlpha = lvl === 2 || f.Player ? 0.95 : 0.5; g.strokeStyle = c; g.lineWidth = lvl === 2 ? 2.2 : 1.3; g.lineJoin = 'round';
-    g.beginPath(); r.forEach((p, i) => i ? g.lineTo(...pt(p.X, p.Z)) : g.moveTo(...pt(p.X, p.Z))); g.stroke();
+    const data = assess.id === f.Id ? assess.lines.find(l => l.id === 'airdefense')?.data : null;
+    const exposure = data?.legs?.length === r0.length - 1 ? data.legs : null;
+    const baseAlpha = lvl === 2 || f.Player ? 0.95 : 0.5, width = lvl === 2 ? 2.2 : 1.3;
+    g.save(); g.lineJoin = g.lineCap = 'round';
+    for (let i = 1; i < r.length; i++) {
+      const a = r[i - 1], b = r[i], legIndex = b.num, leg = legIndex > 0 ? exposure?.[legIndex - 1] : null;
+      const egress = a.Kind === 'egress' || b.Kind === 'egress';
+      g.globalAlpha = baseAlpha * (egress ? .45 : 1);
+      g.strokeStyle = leg && (lvl === 2 || f.Player) ? riskColor(leg.risk || 0) : c;
+      g.lineWidth = egress ? Math.max(1, width - .7) : width;
+      g.setLineDash(egress ? [2, 5] : []);
+      g.beginPath(); g.moveTo(...xy[i - 1]); g.lineTo(...xy[i]); g.stroke();
+      if (lvl === 2 && kk() > 1.35 && !egress && Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]) > 55) {
+        const dx = b.X - a.X, dz = b.Z - a.Z, hdg = (Math.atan2(dz, dx) * 180 / Math.PI + 360) % 360;
+        const dst = Math.hypot(dx, dz) / NM, oa = r0[legIndex - 1], ob = r0[legIndex];
+        const minutes = leg?.minutes ?? (oa && ob ? Math.max(0, (T(ob.T) - T(oa.T)) / 60000) : 0);
+        label(`${Math.round(hdg) % 360}° · ${dst.toFixed(0)} NM · ${Math.round(minutes)} min`, (xy[i][0] + xy[i - 1][0]) / 2, (xy[i][1] + xy[i - 1][1]) / 2 - 5, 'leg');
+      }
+    }
+    g.setLineDash([]); g.lineDashOffset = 0;
     if (lvl === 2) {
-      // the dash runs toward the target: which way the flight goes
+      // the dash runs toward the target: which way the flight goes; egress keeps its reduced style
       g.setLineDash([3, 9]); g.lineDashOffset = -(performance.now() / 45) % 12; g.strokeStyle = PAL.text; g.globalAlpha = 0.75; g.lineWidth = 1.4;
-      g.stroke(); g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = c;
+      for (let i = 1; i < r.length; i++) {
+        if (r[i - 1].Kind === 'egress' || r[i].Kind === 'egress') continue;
+        g.beginPath(); g.moveTo(...xy[i - 1]); g.lineTo(...xy[i]); g.stroke();
+      }
+      g.setLineDash([]); g.lineDashOffset = 0; g.globalAlpha = 0.95; g.strokeStyle = c;
       const placed = [];
       const fo = g.font; g.font = '600 10px ' + MONO;
-      r.forEach(p => {
+      r.forEach((p, i) => {
         if (p.Kind === 'pos') return;                                          // the live position is the symbol itself
-        const [x, y] = pt(p.X, p.Z), mid = p.num > 0 && p.num < r0.length - 1, big = f === ed && mid;
+        const [x, y] = xy[i], mid = p.num > 0 && p.num < r0.length - 1, big = f === ed && mid;
         g.beginPath();
         if (p.Kind === 'target') g.rect(x - 6, y - 6, 12, 12);
         else if (p.Kind === 'ip') { g.moveTo(x, y - 7); g.lineTo(x + 6.5, y + 5); g.lineTo(x - 6.5, y + 5); g.closePath(); }
@@ -599,7 +690,7 @@ export function routes(g) {
       });
       g.font = fo;
     }
-    g.globalAlpha = 1;
+    g.restore();
   }
 }
 

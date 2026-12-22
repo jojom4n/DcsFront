@@ -181,10 +181,10 @@ export function focus(pts, whole = false) {
 
 /// Collect the labels and place them at the end by priority; whatever overlaps is dropped (priority >= 9 always).
 export let LQ = [];
-export const LP = { scale: 10, wp: 9, fr: 8, ab: 6, cnat: 5, key: 5, '': 4, thr: 3, dim: 1 };   // country names beat unit/threat tags: on a map the country name always reads
+export const LP = { scale: 10, wp: 9, fr: 8, leg: 7, ab: 6, cnat: 5, key: 5, '': 4, thr: 3, dim: 1 };   // country names beat unit/threat tags: on a map the country name always reads
 let LSt = null;                                                   // label styles, built on the first draw: the fonts and colours live in state.js, and the import graph is cyclic so state.js may not be evaluated yet when this module runs
 function LS() { return LSt ??= { '': ['500 10.5px', PAL.dim, FONT, .07], key: ['600 11px', PAL.text, FONT, .07], ab: ['600 10.5px', PAL.text, FONT, .07], dim: ['500 10.5px', PAL.faint, FONT, .07],
-  cnat: ['700 13px', PAL.text, FONT, .14], fr: ['700 11px', PAL.front, FONT, .12], thr: ['500 10.5px', PAL.Red, MONO, 0], wp: ['600 10.5px', PAL.text, MONO, 0], scale: ['10.5px', PAL.dim, MONO, 0] }; }
+  cnat: ['700 13px', PAL.text, FONT, .14], fr: ['700 11px', PAL.front, FONT, .12], thr: ['500 10.5px', PAL.Red, MONO, 0], wp: ['600 10.5px', PAL.text, MONO, 0], leg: ['500 9px', PAL.dim, MONO, 0], scale: ['10.5px', PAL.dim, MONO, 0] }; }
 export const label = (t, x, y, c = '', fs) => LQ.push({ t: String(t).toUpperCase(), x, y, c, p: LP[c], fs });
 export function labels(g) {
   const done = [];

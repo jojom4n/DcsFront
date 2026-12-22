@@ -8,6 +8,9 @@ static class Routing
     public sealed record AssessLine(string id, string status, string text, object? data = null);
     public sealed record WpFuel(int i, double nm, double fuelLb, double minutes);
     public sealed record FuelData(double needNm, double reachNm, double fuelLb, double minutes, List<WpFuel> wps);
+    public sealed record RouteSite(string name, double x, double z, double r, double leth);
+    public sealed record RouteLeg(int i, string from, string to, double risk, double alt, double agl, double nm, double minutes, List<RouteSite> sites);
+    public sealed record RouteExposure(List<RouteLeg> legs);
     public static (double X, double Z, double Alt) PosAt(Flight f, DateTime t)
     {
         var r = f.Route;
@@ -66,16 +69,47 @@ static class Routing
         if (f.Status == "planned" && w.Sqns.FirstOrDefault(q => q.Id == f.Sqn) is { } fq && Stations.BaseOf(w, fq) is var fb && Loadout.Short(w, fb, f.Load, f.N) is { Length: > 0 } sh) l.Add(new AssessLine("weapons", "warn", $"⚠ Not enough weapons at {fb.Name}: {sh} – choose another loadout"));
         l.Add(new AssessLine("conflict", clash.Count == 0 ? "ok" : "warn", clash.Count == 0 ? "✓ no conflicts with other friendly flights" : $"⚠ Conflict (< 1.6 NM, < 1000 ft): " + string.Join(", ", clash.Select(c => $"{c.Key} {c.Value:HH:mm}"))));
         var hits = new Dictionary<string, double>();
+        var legs = new List<RouteLeg>();
+        (double lo, double hi) CircleSpan(P a, P b, P c, double r)
+        {
+            double dx = b.X - a.X, dz = b.Z - a.Z, fx = a.X - c.X, fz = a.Z - c.Z;
+            double aa = dx * dx + dz * dz, bb = 2 * (fx * dx + fz * dz), cc = fx * fx + fz * fz - r * r;
+            if (aa < 0.0001) return cc <= 0 ? (0.0, 1.0) : (1.0, 0.0);
+            double disc = bb * bb - 4 * aa * cc;
+            if (disc < 0) return (1.0, 0.0);
+            double root = Math.Sqrt(disc), lo = Math.Max(0, (-bb - root) / (2 * aa)), hi = Math.Min(1, (-bb + root) / (2 * aa));
+            return lo <= hi ? (lo, hi) : (1.0, 0.0);
+        }
         for (int i = 1; i < f.Route.Count; i++)
         {
             var a = f.Route[i - 1]; var b = f.Route[i];
-            foreach (var t in ThreatModel.Threats(w, f.Side, Math.Min(a.Alt, b.Alt)))
+            var pa = new P(a.X, a.Z); var pb = new P(b.X, b.Z);
+            double alt = Math.Min(a.Alt, b.Alt), legLen = Geo.Dist(pa, pb), risk = 0;
+            var sites = new List<RouteSite>();
+            foreach (var t in ThreatModel.Threats(w, f.Side, alt))
             {
-                double dd = Geo.SegDist(new P(t.X, t.Z), new P(a.X, a.Z), new P(b.X, b.Z));
-                if (dd >= t.MinR && dd < t.R) hits[t.Name] = Math.Max(hits.GetValueOrDefault(t.Name), t.Leth);   // below the minimum range the missile cannot launch
+                double dd = Geo.SegDist(new P(t.X, t.Z), pa, pb);
+                if (dd >= t.R) continue;
+                // Keep the original checklist semantics: a closest approach inside the minimum
+                // launch range does not add a named hit. Exposure below still measures the annulus.
+                if (dd >= t.MinR) hits[t.Name] = Math.Max(hits.GetValueOrDefault(t.Name), t.Leth);
+                var outer = CircleSpan(pa, pb, new P(t.X, t.Z), t.R);
+                double exposed = Math.Max(0, outer.hi - outer.lo) * legLen;
+                if (t.MinR > 0 && t.MinR < t.R)
+                {
+                    var inner = CircleSpan(pa, pb, new P(t.X, t.Z), t.MinR);
+                    double overlap = Math.Max(0, Math.Min(outer.hi, inner.hi) - Math.Max(outer.lo, inner.lo));
+                    exposed = Math.Max(0, exposed - overlap * legLen);
+                }
+                if (exposed <= 0) continue;
+                risk += t.Leth * exposed / 1000;   // lethality-km: distance in the engagement annulus
+                sites.Add(new RouteSite(t.Name, t.X, t.Z, t.R, t.Leth));
             }
+            double midX = (a.X + b.X) / 2, midZ = (a.Z + b.Z) / 2;
+            legs.Add(new RouteLeg(i, string.IsNullOrEmpty(a.Name) ? a.Kind : a.Name, string.IsNullOrEmpty(b.Name) ? b.Kind : b.Name,
+                risk, alt, Math.Max(0, alt - w.Th.Height(midX, midZ)), legLen / 1852, Math.Max(0, (b.T - a.T).TotalSeconds / 60), sites));
         }
-        l.Add(new AssessLine("airdefense", hits.Count == 0 ? "ok" : "warn", hits.Count == 0 ? "✓ no known air defenses on the route" : "⚠ Route through known air defenses: " + string.Join(", ", hits.OrderByDescending(h => h.Value).Select(h => h.Key))));
+        l.Add(new AssessLine("airdefense", hits.Count == 0 ? "ok" : "warn", hits.Count == 0 ? "✓ no known air defenses on the route" : "⚠ Route through known air defenses: " + string.Join(", ", hits.OrderByDescending(h => h.Value).Select(h => h.Key)), new RouteExposure(legs)));
         for (int i = 1; i < f.Route.Count; i++)
         {
             var a = f.Route[i - 1]; var b = f.Route[i];

@@ -100,7 +100,7 @@ export async function getStatic() {
 }
 export const open = new Set(), form = { task: '', sqn: '' };
 export const st = Object.assign({ screen: 'menu', layOpen: false, run: 16, wins: {} }, recall('st') || {});
-export const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000 }, recall('lay') || {});
+export const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000, altLens: false }, recall('lay') || {});
 export function saveSt() { store('st', st); }
 
 export function who() { return recall('who') || {}; }
@@ -158,4 +158,29 @@ export function index() {
 export function item(s) {
   if (!s || !W) return null;
   return s.t === 'f' ? W.fl.get(s.id) : s.t === 'u' ? W.un.get(s.id) : s.t === 'o' ? W.ob.get(s.id) : s.t === 'c' ? W.Convoys.find(c => c.Id === s.id) : s.t === 'n' ? S.Nodes[s.id] : null;
+}
+
+// Green -> amber -> red for lethality-km route exposure. The palette is refreshed in place on theme changes.
+const rgb = c => {
+  const m = /^#([\da-f]{6})$/i.exec(c);
+  return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16)] : null;
+};
+export function riskColor(v) {
+  const t = Math.max(0, Math.min(1, v / 20)), a = rgb(PAL.ok), b = rgb(PAL.warn), c = rgb(PAL.red);
+  if (!a || !b || !c) return t < .5 ? PAL.ok : PAL.red;
+  const [x, y, k] = t < .5 ? [a, b, t * 2] : [b, c, (t - .5) * 2];
+  return `rgb(${x.map((n, i) => Math.round(n + (y[i] - n) * k)).join(',')})`;
+}
+
+// One in-flight assessment request at a time. The Plan tab and the map/profile both use this entry point,
+// so selecting an AI flight gets the same route exposure as the editable player flight.
+export function checkFlight(f) {
+  if (!f || !W) return;
+  const k = f.Id + JSON.stringify(f.Route.map(p => [p.X, p.Z, p.Alt, p.Spd])) + f.Load + W.Time.slice(0, 16);
+  if (assess.key === k || assess.busy) return;
+  assess.busy = true;
+  api('assess?id=' + f.Id).then(l => {
+    setAssess({ id: f.Id, key: k, lines: l, busy: false });
+    render();
+  }).catch(() => { assess.busy = false; });
 }
