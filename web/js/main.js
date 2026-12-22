@@ -5,6 +5,7 @@ import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
 import { altToggle, checkDlg, crew, invite, noteToggle, ofAdvToggle, ofClear, ofSet, optsToggle, ofToggle } from './ui/frag.js';
 import { me } from './ui/kit.js';
+import { debAct } from './ui/deb.js';
 import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
 // ---------- Interface state (written by the actions here) ----------
@@ -93,6 +94,8 @@ export const ACT = {
   joinok: () => { store('who', { name: $('[data-jn]').value.trim(), code: $('[data-jc]').value.trim() }); location.reload(); },
   dcur: d => { st.dtab = d.id; saveSt(); render(); },
   atozoom: d => { st.atoZoom = Math.max(.5, Math.min(4, (st.atoZoom || 1) + (+d.v || 0) * .25)); saveSt(); render(); },
+  tlplay: () => debAct('tlplay'),
+  tlall: () => debAct('tlall'),
   ftab: d => { st.ftab = d.v; openWin('frag'); },
   popts: optsToggle,
   palt: d => altToggle(d.v),
