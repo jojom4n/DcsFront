@@ -20,6 +20,17 @@ The campaign engine, the mission generator and the whole design are theirs; what
 - **Multiplayer.** Other players plan their own flights in their browser over the network; the optional server hook locks slots and loads the next mission by itself.
 - **Theaters.** Caucasus (Russia attacks Georgia, NATO supports from the air; also *Counterstrike* and *Liberation*), Persian Gulf (amphibious landing in the Northern Emirates, Iran outside Dubai, Tanker War) and Syria (*Golan Counterstrike*, *Two-Front War*). Any other installed DCS map – Marianas, Nevada, Afghanistan, the Channel – gets a start position generated from its own airfields, towns and beacons.
 - **Campaigns you write yourself.** A modder's `campaigns/*.json` (order of battle, fronts, objectives, start) starts a war like a built-in scenario; `DcsFront.exe --data` checks every file and names every rule it breaks.
+- **No external dependencies.** No ATC add-on, no tile service: the situation map runs on MapLibre with the game's own basemap – real borders, country names and relief, correct on every installed theatre.
+- **Saves you control.** The program always starts on the main menu; saves are deletable from it, and deleting the running campaign really wipes it.
+
+## Under the hood
+
+- **Routes fly around real air defence.** Routing runs A* per leg around each SAM site's engagement band, above ground, with the radar horizon computed over the crest strictly between site and waypoint – per theatre, not one fixed global box.
+- **Loadouts the way the editor fills them.** The standard DCS pylon table is bundled and the weapon names completed, so every station gets a real store.
+- **Native DTC cartridges** for F-16C, F-14B(U) and AH-64D; the FA-18C cartridge is built from scratch.
+- **The `.miz` matches what the mission editor writes on save** (`theatre`, `options`, structure), which multiplayer and some modules depend on.
+- **Every mission rated 1–4 stars by real SAM coverage**, no fog of war – difficulty you can trust.
+- **Self-tested.** The same exe runs the whole suite headless – 311 checks across war, plan, ew, mix, heli, navy, auto, syria, carrier, bda, gulf, supply, data and mp – and its exit code is the error count.
 
 ## Screenshots
 
@@ -72,7 +83,7 @@ Needs the .NET 8 SDK and Inno Setup 6.
 installer\build.cmd
 ```
 
-This publishes a self-contained single-file exe, runs the self-test (`DcsFront.exe --test`, the suite of every subsystem: war, plan, ew, mix, heli, navy, auto, syria, carrier, bda, gulf, supply) and writes `dist\DcsFront-Setup.exe`.
+This publishes a self-contained single-file exe, runs the headless self-test (`DcsFront.exe --test`) and writes `dist\DcsFront-Setup.exe`.
 
 ## Branches
 
