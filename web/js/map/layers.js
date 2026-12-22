@@ -2,7 +2,7 @@ import { bboxArea, clipToFrame, polylabel, toLL } from './geo.js';
 import { tplus } from './../main.js';
 import { HB, bnd, cw, ch, focus, kk, label, loadImg, map, mpp, padBox, pt, redraw, vis } from './map.js';
 import { edFlight, mapHover } from './../ui/route-edit.js';
-import { FT, MONO, NM, PAL, S, T, TASKC, W, assess, baseOf, item, join, lay, now, own, riskColor, rt, sel, up } from './../state.js';
+import { FT, MONO, NM, PAL, S, T, TASKC, W, assess, api, baseOf, item, join, lay, now, own, riskColor, rt, sel, toast, up } from './../state.js';
 // ---------- Layer state (written here) ----------
 export let sea = null, terr = null, terrKey = '';                // water mask, the territory GeoJSON source, its cache key
 export let CNAT = null;                                          // web/countries.geojson: name anchor per country (centroid of its largest ring)
@@ -560,54 +560,97 @@ export function flights(g) {
 /// show them: the frag order and the map are read together, and a package whose routes are never in view is
 /// not a package the player can judge.
 export let hov = null;
+
+// Offered proposals have no Flight records until they are ordered. Fetch their engine-built routes only
+// for the hovered proposal/elements; the key changes when the proposal or one of its elements changes.
+const previewRoutes = new Map(), previewLoads = new Map();
+const proposal = h => {
+  const m = /^q(\d+)(?:e(\d+))?$/.exec(h ?? '');
+  if (!m) return null;
+  const q = (W.Proposals ?? [])[+m[1]], element = m[2] === undefined ? null : +m[2];
+  return q && (element === null || q.El[element]) ? { q, element } : null;
+};
+const previewKey = (q, i) => {
+  const e = q.El[i];
+  return `${W.Save}|${q.Code}|${i}|${e.Sqn}|${e.Task}|${e.Tot}|${q.X}|${q.Z}`;
+};
+const previewRoute = (q, i) => previewRoutes.get(previewKey(q, i));
+function loadPreview(q, i) {
+  const key = previewKey(q, i);
+  if (previewRoutes.has(key)) return Promise.resolve(previewRoutes.get(key));
+  if (previewLoads.has(key)) return previewLoads.get(key);
+  const p = api('preview', { Off: q.Off, Code: q.Code, Element: i })
+    .then(r => { previewRoutes.set(key, r); return r; })
+    .catch(e => { toast(e.message); return null; })
+    .finally(() => previewLoads.delete(key));
+  previewLoads.set(key, p);
+  return p;
+}
+function loadPreviews(h, x) {
+  if (!x) return;
+  const { q, element } = x, indices = element === null ? q.El.map((_, i) => i) : [element];
+  const center = map?.getCenter(), zoom = map?.getZoom();
+  Promise.all(indices.map(i => loadPreview(q, i))).then(() => {
+    if (hov !== h) return;                                           // a newer hover owns the map now
+    const c = map?.getCenter();
+    // Do not fight a pan or zoom made while the engine route was in flight.
+    if (map && center && c && c.lng === center.lng && c.lat === center.lat && map.getZoom() === zoom) focus(hovPts(h, true), true);
+    redraw();
+  });
+}
 export const hovFlights = h => !h ? [] : h[0] === 'p' ? W.Flights.filter(f => f.Pkg === +h.slice(1)).map(f => f.Id)
   : h[0] === 'f' ? [+h.slice(1)] : [];
 /// The points the line under the pointer belongs to, and the box the map is framed on. Hover passes
 /// full=true: a flight includes start and landing, a package includes every element route, and an offered
-/// package includes every base-to-target hop. The default keeps the task-only preview for package selection.
+/// package includes every engine route. Until it arrives, the cheap base-to-target hop is only a loading preview.
 export const hovPts = (h, full = h?.[0] === 'f') => {
   const p = [];
   for (const id of hovFlights(h)) {
     const r = W.fl.get(id)?.Route ?? [], t = full ? r : r.filter(q => q.Kind !== 'start' && q.Kind !== 'land');
     p.push(...(t.length ? t : r));                                                  // an aborted flight with no task left still frames what it has
   }
-  const q = h?.[0] === 'q' ? (W.Proposals ?? [])[+h.slice(1)] : null;                 // offered package: every element's base and target
-  if (q) {
-    if (full) for (const e of q.El) {
-      const u = baseOf(W.sq.get(e.Sqn)); if (u) p.push({ X: u.X, Z: u.Z });
+  const x = proposal(h);
+  if (x) {
+    const { q, element } = x, indices = element === null ? q.El.map((_, i) => i) : [element];
+    let hop = false;
+    for (const i of indices) {
+      const r = full ? previewRoute(q, i) : null;
+      if (r?.length) p.push(...r);
+      else {
+        const e = q.El[i], u = baseOf(W.sq.get(e.Sqn));
+        if (u) p.push({ X: u.X, Z: u.Z });
+        hop = true;
+      }
     }
-    p.push({ X: q.X, Z: q.Z });
+    if (hop) p.push({ X: q.X, Z: q.Z });
   }
   return p;
 };
 /// What a pointer over a list line means: an ordered package, one of its flights, a flight symbol (the ATO
-/// timeline and the map use data-t="f"), a single new tasking, or an offered package (data-prop - the
-/// package the staff would send, not yet ordered). Every line the frag order shows is hoverable: a line
-/// without this is a tasking the player can order but never see on the map.
+/// timeline and the map use data-t="f"), a single new tasking, or an offered package/element (data-prop).
 const HOVS = '[data-fl], [data-t="f"][data-id], [data-prop], [data-pkg]';
 const hovKey = el => !el ? null : el.dataset.fl ? 'f' + el.dataset.fl
   : el.dataset.prop ?? (el.dataset.pkg ? 'p' + el.dataset.pkg : 'f' + el.dataset.id);
 let mx = 0, my = 0;                                                  // where the pointer is, for the re-resolve below
 addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
-addEventListener('mouseover', e => {
-  const h = hovKey(e.target.closest?.(HOVS));
-  if (h === hov) return;
+function frameHover(h) {
   hov = h;
   focus(hovPts(h, true), true);                                    // every hovered route is framed in full
   redraw();
+  loadPreviews(h, proposal(h));
+}
+addEventListener('mouseover', e => {
+  const h = hovKey(e.target.closest?.(HOVS));
+  if (h === hov) return;
+  frameHover(h);
 });
-/// The lists are rebuilt on every poll, so the row under a still pointer is not the row it was a second ago:
-/// packages arrive, a TOT reorder moves them, a landed flight drops out. Re-resolve the row under the cursor
-/// after every render so the route keeps being drawn instead of vanishing under a motionless mouse. When the
-/// resolved key changes, frame it just like a real pointer move; an unchanged key never moves the camera, so
-/// the player's own panning is never fought.
+/// The lists are rebuilt on every poll, so the row under the cursor is re-resolved after every render.
+/// An unchanged key never moves the camera, so polling does not fight the player's own panning.
 export const rehover = () => {
   if (!mx) return;
   const h = hovKey(document.elementFromPoint(mx, my)?.closest?.(HOVS));
   if (h === hov) return;
-  hov = h;
-  focus(hovPts(h, true), true);
-  redraw();
+  frameHover(h);
 };
 
 /// Routes: own flight, selected flight (+ its package), flight under the pointer. Waypoints of the editable
@@ -621,16 +664,27 @@ export function routes(g) {
   if (sf) { for (const f of W.Flights) if (f.Pkg === sf.Pkg && !show.has(f.Id)) show.set(f.Id, 1); show.set(sf.Id, 2); }
   if (sel?.t === 'p') for (const f of W.Flights) if (f.Pkg === sel.id) show.set(f.Id, 2);   // a chosen package: every element, none dimmed
   for (const id of hovFlights(hov)) if (W.fl.has(id)) show.set(id, 2);
-  const pp = hov?.[0] === 'q' && (W.Proposals ?? [])[+hov.slice(1)];
-  if (pp) {                                               // offered package: the hop of every element, each in its task colour
-    const [tx, ty] = pt(pp.X, pp.Z);
-    for (const e of pp.El) {
-      const u = baseOf(W.sq.get(e.Sqn)); if (!u) continue;
-      const [bx, by] = pt(u.X, u.Z), c = TASKC[e.Task] || PAL.dim;
+  const x = proposal(hov);
+  if (x) {                                                // offered package/element: engine route, or a hop while it loads
+    const { q, element } = x, indices = element === null ? q.El.map((_, i) => i) : [element];
+    const [tx, ty] = pt(q.X, q.Z);
+    for (const i of indices) {
+      const e = q.El[i], r = previewRoute(q, i), u = baseOf(W.sq.get(e.Sqn));
+      if (!r?.length && !u) continue;
+      const c = TASKC[e.Task] || PAL.dim;
       g.strokeStyle = c; g.globalAlpha = e.Core ? 0.95 : 0.55; g.lineWidth = e.Core ? 2.2 : 1.4; g.setLineDash([6, 4]);
-      g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
-      g.globalAlpha = e.Core ? 0.95 : 0.6; g.fillStyle = c;                        // where the element lifts off
-      g.beginPath(); g.arc(bx, by, 2.6, 0, 7); g.fill();
+      if (r?.length) {
+        const xy = r.map(p => pt(p.X, p.Z));
+        g.beginPath(); g.moveTo(...xy[0]);
+        for (let j = 1; j < xy.length; j++) g.lineTo(...xy[j]);
+        g.stroke();
+      } else {
+        const [bx, by] = pt(u.X, u.Z);
+        g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
+        g.globalAlpha = e.Core ? 0.95 : 0.6; g.fillStyle = c;          // where the element lifts off
+        g.beginPath(); g.arc(bx, by, 2.6, 0, 7); g.fill();
+      }
+      g.setLineDash([]);
     }
     g.globalAlpha = 1; g.strokeStyle = PAL.text; g.lineWidth = 1.6;
     g.beginPath(); g.rect(tx - 6, ty - 6, 12, 12); g.stroke();

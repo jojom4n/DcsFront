@@ -50,8 +50,13 @@ class MissionBoard
     public record Proposal(string Task, string Kind, int Id, int Code, string Name, string Why, DateTime Tot, int Nm, double Risk, double Arisk,
                            double X, double Z, int Off, int Ac, List<PElem> El);
 
+    internal record PreviewRequest(Sqn Q, Packages.Elem Elem, ThreatGrid? Grid, DateTime Tot, string TargetKind, int TargetId);
+    static World? previewWorld;
+    static readonly Dictionary<(int Off, int Code), List<PreviewRequest>> previewRequests = [];
+
     public static List<Proposal> Proposals(World w, IReadOnlyList<Offer> offers)
     {
+        previewWorld = w; previewRequests.Clear();                         // the endpoint uses the exact plan grid from the last state poll
         var s = w.Player;
         var res = new List<Proposal>();
         foreach (var (o, off) in offers.Select((o, i) => (o, i)).GroupBy(x => (x.o.Kind, x.o.Id))
@@ -61,10 +66,14 @@ class MissionBoard
             var q = w.Sqns.FirstOrDefault(x => x.Id == o.Sqn);
             if (q is null) continue;
             List<Packages.Elem> el; P tgt; DateTime tot = o.Tot; double risk = o.Risk, arisk = 0;
+            ThreatGrid? planGrid = null;
+            string targetKind = o.Kind;
+            int targetId = o.Id;
             if (o.Kind == "station")
             {
                 var st = Stations.CapStations(w, s).ElementAtOrDefault(o.Id); if (st is null) continue;
                 tgt = st.Pos; el = [new("CAP", q.Id, 2, 0, st.Alt, Tasks.All["CAP"].Hold, st.Pos, o.Why, true)];
+                targetKind = "station:" + st.Name; targetId = -1;
             }
             else
             {
@@ -73,18 +82,34 @@ class MissionBoard
                 var pl = Packages.TryPlan(w, s, o.Task, o.Kind, o.Id, x.Pos, o.Why, q.Id);
                 if (pl is null) continue;                                                             // not feasible with this unit
                 tgt = pl.Tgt; tot = pl.Tot; risk = pl.Risk; arisk = pl.Arisk; el = pl.El;
+                planGrid = pl.Grid;
             }
             string forName = $"{o.Task} {o.Name}";
             var els = new List<PElem>();
+            var previews = new List<PreviewRequest>();
             foreach (var e in el)
             {
                 var u = w.Sqns.First(x => x.Id == e.Sqn);
+                ThreatGrid? grid = o.Kind != "station" && e.Task != "Sweep" ? planGrid : null;         // station and sweep grids are built only on hover
+                previews.Add(new(u, e, grid, tot.AddMinutes(e.Sep), targetKind, targetId));
                 els.Add(new(e.Task, u.Id, u.Type, u.Name, Stations.BaseOf(w, u).Name, e.N, tot.AddMinutes(e.Sep), e.Why.Replace("{pkg}", forName), e.Core));
             }
             int code = w.PropCode($"{o.Kind}:{o.Id}");                                            // the number the offer is shown by: drawn once, stable while the offer is up
+            previewRequests[(off, code)] = previews;
             res.Add(new(o.Task, o.Kind, o.Id, code, o.Name, els[0].Why.Replace("{pkg}", forName), tot, o.Nm, risk, arisk, tgt.X, tgt.Z, off, els.Sum(e => e.N), els));
         }
         return res;
+    }
+
+    internal static List<Wp> RoutePreview(World w, int off, int code, int element)
+    {
+        if (!ReferenceEquals(previewWorld, w) || !previewRequests.TryGetValue((off, code), out var requests)
+            || element < 0 || element >= requests.Count)
+            throw new ArgumentException("Proposal is no longer available");
+        var r = requests[element]; var q = r.Q; var b = Stations.BaseOf(w, q);
+        var grid = r.Grid ?? new ThreatGrid(new(b.X, b.Z), r.Elem.Pos, ThreatModel.Threats(w, q.Side), Routing.Plans(w, b, r.Elem.Pos, r.Elem.Alt, q.Type), w.Th);
+        var f = new Flight { Id = -1, Pkg = -1, Side = q.Side, Sqn = q.Id, Type = q.Type, Task = r.Elem.Task, Target = r.TargetId, TargetKind = r.TargetKind, Tot = r.Tot };
+        return Routing.BuildRoute(w, f, b, r.Elem.Pos, r.Tot, r.Elem.Alt, r.Elem.Hold, grid);
     }
 
     /// Create a task from the list (package like the AI, with SEAD/escort) and return the flight of the seat

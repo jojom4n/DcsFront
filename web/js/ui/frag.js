@@ -30,9 +30,9 @@ export function stepState(j, f) {
 /// Element line of an offered package: which unit would fly it, from which airfield, how many aircraft, when it
 /// is over the target. Any element a player unit flies can be selected - selecting it builds the package as
 /// shown and the player takes the seat in that element; "with it" marks the elements an AI unit flies.
-export function propRow(r, e) {
+export function propRow(r, e, i) {
   const d = Math.round((T(e.Tot) - r.tot) / 6e4);
-  return `<tr data-q="${esc(qs(r))}" data-prop="q${r.i}" class="fe${e.Core ? ' me' : ''}" title="${esc(e.Why)}">`
+  return `<tr data-q="${esc(qs(r))}" data-prop="q${r.i}e${i}" class="fe${e.Core ? ' me' : ''}" title="${esc(e.Why)}">`
     + `<td class="mono">${hm(e.Tot)}<div class="rel">${d ? `${d > 0 ? '+' : ''}${d} min` : 'package TOT'}</div></td>`
     + `<td>${typ(e.Type)} ×${e.N}<div class="rel mono">${esc(e.Name)}</div></td>`
     + `<td>${chip(e.Task)}<div class="rel">${esc(e.Base)}${e.Core ? ' · lead element' : ''}</div></td>`
@@ -158,7 +158,7 @@ export const FTAB = {
           + `<td><b class="mono">#${r.q.Code}</b><div class="rel mono">${r.q.Nm} NM</div></td>`
           + `<td><b>${esc(r.q.Task)} ${esc(r.q.Name)}</b>${stars(r.Stars)}${risk(r.q)}<div class="rel">${esc(mixTxt(r.mix))}</div></td>`
           + `<td class="n"><span class="chev">${op ? '▾' : '▸'}</span></td></tr>`;
-        if (op) rows += r.q.El.map(e => propRow(r, e)).join('');
+        if (op) rows += r.q.El.map((e, i) => propRow(r, e, i)).join('');
       }
       h += `<table class="ftbl"><tr><th>TOT</th><th>No. · range</th><th>Package · elements</th><th></th></tr>${rows}</table>`;
     }
