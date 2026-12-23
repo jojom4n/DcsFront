@@ -8,7 +8,7 @@ import { render } from './shell.js';
 
 export function frag() {
     const f = myFlight(), t = f ? (FTABS.some(x => x[0] === st.ftab) ? st.ftab : 'plan') : 'list', i = FTABS.findIndex(x => x[0] === t);
-    let h = `<div class="tabs steps">${FTABS.map(([k, n], j) => `<button data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${f || !j ? '' : 'disabled'}><i>${j + 1}</i><span class="st-t">${n}</span>${stepState(j, f)}</button>`).join('')}</div>`;
+    let h = `<div class="tabs steps" role="tablist" aria-label="Flight planning steps">${FTABS.map(([k, n], j) => { const lock = !f && j, warn = stepState(j, f).includes('warn'); return `<button type="button" role="tab" data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${lock ? 'disabled' : ''} aria-selected="${k === t}" ${k === t ? 'aria-current="step"' : ''} aria-label="Step ${j + 1} of ${FTABS.length}: ${n}${lock ? ', select a flight first' : ''}${warn ? ', the check has warnings' : ''}" title="${n}${lock ? ' – select a flight first' : ''}${warn ? ' – the check has warnings' : ''}"><i>${j + 1}</i><span class="st-t">${n}</span>${stepState(j, f)}</button>`; }).join('')}</div>`;
     if (W.Mission) h += `<div class="msg ${W.MissionLive ? '' : 'warn'}">${W.MissionLive ? 'DCS mission running – the war clock follows DCS time.' : `Mission ready: in DCS Mission → folder Campaign → ${esc(fname(W.MissionFile))}`} <button class="stop" data-act="end" style="margin-left:8px">End mission</button></div>`;
     h += FTAB[t](f);
     if (f) h += `<div class="wnav">${t === 'plan' ? checkBar(f) : ''}<div class="wnav-nav">${i > 0 ? `<button data-act="ftab" data-v="${FTABS[i - 1][0]}">‹ ${FTABS[i - 1][1]}</button>` : '<span></span>'}`
@@ -339,7 +339,7 @@ export function card(f) {
     h += `<tr><td>${i}</td><td>${esc(p.Name || kind)}${p.Name && p.Kind !== 'nav' && kind !== p.Name ? ` <span class="dim">${kind}</span>` : ''}</td><td class="mono">${hm(p.T)}</td><td class="mono">${prev ? `${Math.round(hdg)}° · ${dst.toFixed(0)}` : '–'}</td>`
       + (plan && mid ? `<td><input type="number" step="500" data-chg="wpalt" data-i="${i}" data-alt="${altMsl ? 'msl' : 'agl'}" value="${alt}"></td><td><input type="number" step="10" data-chg="wpspd" data-i="${i}" value="${Math.round(p.Spd / KT)}"></td>`
         : `<td class="mono">${alt}</td><td class="mono">${Math.round(p.Spd / KT)}</td>`)
-      + `<td class="fuel mono" title="${esc(fuelTitle)}">${fuelText}</td><td>${del}${add}</td></tr>`;
+      + `<td class="fuel mono" title="${esc(fuelTitle)}">${fuelText}</td><td><span class="wpt-act">${del}${add}</span></td></tr>`;
   });
   h += '</table>';
   if (plan) { h += '<p class="note">Map: drag waypoints · Alt+click inserts · right-click deletes. TOT stays fixed.</p>'; check(f); }

@@ -94,7 +94,7 @@ static class Tiles
         return (lat, lon);
     }
 
-    static byte[] Png(Bitmap b)
+    internal static byte[] Png(Bitmap b)
     {
         using var ms = new MemoryStream();
         b.Save(ms, ImageFormat.Png);

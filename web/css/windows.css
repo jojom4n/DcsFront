@@ -78,13 +78,15 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .apkgh .code { font: 600 11px var(--mf); color: var(--dim); letter-spacing: .04em; }
 .apkgh .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
 .apkgh .tot { margin-left: auto; font: 500 11.5px var(--mf); color: var(--accent); }
+.apkgh .takepkg { flex: none; height: 18px; padding: 0 6px; border: 1px solid var(--line2); border-radius: var(--r); background: none; color: var(--dim); font: 600 10.5px var(--mf); cursor: pointer; }
+.apkgh .takepkg:hover { color: var(--text); border-color: var(--accent); }
 .afilt .ib { width: 20px; height: 20px; font-size: 12px; }
-.aflt { position: relative; z-index: 1; height: 20px; cursor: pointer; }
+.aflt { position: relative; z-index: 1; height: 24px; cursor: pointer; }
 .aflt:hover, .aflt.sel { background: var(--panel2); }
 .trak { position: relative; display: block; height: 100%; }
-.trak i { position: absolute; top: 3px; height: 14px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap; border-radius: 1px; color: var(--text); font: 600 10.5px var(--mf); }
-.trak .totmark { position: absolute; top: 0; z-index: 2; transform: translateX(-50%); color: var(--accent); font: 700 10.5px var(--mf); pointer-events: none; }
-.totmark span { position: absolute; left: 8px; top: 0; padding: 0 2px; background: var(--panel); white-space: nowrap; }
+.trak i { position: absolute; top: 8px; height: 14px; display: flex; align-items: center; gap: 4px; padding: 0 5px; overflow: hidden; white-space: nowrap; border-radius: 1px; color: var(--text); font: 600 10.5px var(--mf); }
+.trak i.done { filter: saturate(.35) brightness(.9); color: var(--dim); }
+.trak .totmark { position: absolute; top: 0; z-index: 2; transform: translateX(-50%); color: var(--accent); font: 700 10.5px/1 var(--mf); pointer-events: none; }
 .anow { position: absolute; top: 0; bottom: 0; z-index: 3; width: 1px; background: var(--accent); opacity: .65; pointer-events: none; }
 .dbody[data-win="ato"] { padding: 8px 12px 10px; }
 .dbody[data-win="ato"] .afilt { margin: 0 0 5px; }
@@ -160,6 +162,7 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .steps button:disabled { opacity: .35; }
 /* the step text belongs to the active step only: five tracked uppercase labels wrapped to a second line */
 .tabs button:not(.on) .st-t { display: none; }
+.tabs button:not(.on):hover .st-t, .tabs button:not(.on):focus-visible .st-t { display: inline; }
 .steps .st-s { margin-left: 6px; font-size: 10.5px; }
 .steps .st-s.warn { color: var(--warn); } .steps .st-s.ok { color: var(--ok); }
 .wnav { position: sticky; bottom: -14px; display: flex; justify-content: space-between; gap: 8px; margin: 16px -16px -14px; padding: 10px 16px; background: var(--panel2); border-top: 1px solid var(--line); z-index: 2; }
@@ -216,7 +219,9 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .wpt th:nth-child(4), .wpt td:nth-child(4) { width: 76px; }
 .wpt th:nth-child(5), .wpt td:nth-child(5), .wpt th:nth-child(6), .wpt td:nth-child(6) { width: 48px; }
 .wpt th:nth-child(7), .wpt td:nth-child(7) { width: 48px; }
-.wpt th:nth-child(8), .wpt td:nth-child(8) { width: 48px; white-space: nowrap; }
+.wpt th:nth-child(8), .wpt td:nth-child(8) { width: 58px; white-space: nowrap; }
+.wpt-act { display: flex; gap: 2px; justify-content: flex-end; align-items: center; }
+.wpt .ib { width: 24px; height: 22px; font-size: 14px; line-height: 1; }
 .wpt input { width: 100%; min-width: 0; padding: 1px 2px; font-size: 11px; appearance: textfield; -moz-appearance: textfield; }
 .wpt input::-webkit-inner-spin-button, .wpt input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .wpt .fuel { text-align: right; }

@@ -162,8 +162,24 @@ function criticalAlerts(prev, next) {
   return alerts;
 }
 
-export function dlg(h) { const d = $('#dlg'); d.innerHTML = `<div class="card">${h}</div>`; d.hidden = false; }
-export function dlgClose() { $('#dlg').hidden = true; }
+let dlgReturn = null;
+export function dlg(h) {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="card">${h}</div>`;
+  d.hidden = false;
+  dlgReturn ??= document.activeElement;
+  const f = d.querySelector('input, button, select, textarea, [tabindex]:not([tabindex="-1"])');
+  (f ?? d).focus?.();
+}
+export function dlgClose() { $('#dlg').hidden = true; dlgReturn?.focus?.(); dlgReturn = null; }
+$('#dlg').addEventListener('keydown', e => {                       // the dialog is modal: Tab stays inside it
+  if (e.key !== 'Tab') return;
+  const f = [...$('#dlg').querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+  else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+});
 /// Players: name + code of the host (it stands in the invite link)
 export function join() {
   if ($('#dlg [data-jn]')) return;

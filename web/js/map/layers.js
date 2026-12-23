@@ -293,30 +293,28 @@ export function fronts(g) {
 }
 
 let threatBuf = null;
-const tintCache = new Map();
-function threatTint(color, alpha) {
-  const key = color + alpha;
-  if (tintCache.has(key)) return tintCache.get(key);
-  const m = /^#([\da-f]{6})$/i.exec(color);
-  if (!m) return color;
-  const n = parseInt(m[1], 16), k = 1 - alpha;
-  const c = `rgb(${Math.round((n >> 16) * k + 255 * alpha)},${Math.round(((n >> 8) & 255) * k + 255 * alpha)},${Math.round((n & 255) * k + 255 * alpha)})`;
-  tintCache.set(key, c); return c;
-}
+const rgba = (hex, a) => {
+  const m = /^#([\da-f]{6})$/i.exec(hex);
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+};
+/// A hot ring is a tinted disc, never a white core: the overlay is a transparent canvas over MapLibre,
+/// so an opaque centre would cover the site, its label and the terrain below. The buffer unions the rings,
+/// then one source-over pass tints them at most 25 % over the basemap.
 function threatGradients(g, rings) {
   if (!rings.length) return;
   const w = cw(), h = ch(), r = devicePixelRatio || 1;
   threatBuf ??= document.createElement('canvas');
   const b = threatBuf, x = b.getContext('2d');
   if (b.width !== Math.round(w * r) || b.height !== Math.round(h * r)) { b.width = Math.round(w * r); b.height = Math.round(h * r); }
-  x.setTransform(r, 0, 0, r, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, w, h);   // transparent outside rings: multiply must not paint the basemap white
-  x.globalCompositeOperation = 'darken';
+  x.setTransform(r, 0, 0, r, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, w, h);
   for (const q of rings) {
     const gr = x.createRadialGradient(q.x, q.y, q.r * .45, q.x, q.y, q.r);
-    gr.addColorStop(0, '#fff'); gr.addColorStop(1, threatTint(q.color, .42));
+    gr.addColorStop(0, rgba(q.color, 0)); gr.addColorStop(.62, rgba(q.color, .07)); gr.addColorStop(1, rgba(q.color, .25));
     x.beginPath(); x.arc(q.x, q.y, q.r, 0, 7); x.fillStyle = gr; x.fill();
   }
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1; g.drawImage(b, 0, 0); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(b, 0, 0); g.restore();
 }
 export function threats(g) {
   const layerAgl = lay.alt * FT, gradients = [], draws = [], exposed = new Set(), ids = new Set(), routeLines = [], routePoints = [];
