@@ -191,7 +191,7 @@ addEventListener('pointercancel', endDrawerResize);
 
 export function wins() {
   const box = $('#wins');
-  if (!box.children.length) box.innerHTML = '<div class="dock" id="dock-L"></div><div class="dock" id="dock-R"></div><div id="dock-B" hidden><div class="dtabs"></div><div class="dbody"></div><div class="dresize" role="separator" aria-label="Resize drawer" title="Drag to resize drawer"></div></div>';
+  if (!box.children.length) box.innerHTML = '<div class="dock" id="dock-L" role="complementary" aria-label="Situation and reports"></div><div class="dock" id="dock-R" role="complementary" aria-label="Tasking console"></div><div id="dock-B" role="region" aria-label="Support windows" hidden><div class="dtabs" role="tablist" aria-label="Support windows"></div><div class="dbody" role="tabpanel"></div><div class="dresize" role="separator" aria-label="Resize drawer" title="Drag to resize drawer"></div></div>';
   for (const [id, [t, key]] of Object.entries(WINS)) {
     if (BTM.includes(id)) continue;
     const w = winState(id);
@@ -199,7 +199,8 @@ export function wins() {
     if (!w.open) { el?.remove(); continue; }
     if (!el) {
       el = document.createElement('section'); el.id = 'w-' + id; el.className = 'win'; el.dataset.win = id;
-      el.innerHTML = `<header class="win-h"><b class="ttl">${t}</b><span class="sub"></span><span class="grow"></span><button class="ib" data-act="wmin" data-id="${id}" title="Collapse">–</button><button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${key})">×</button></header><div class="win-b"></div>`;
+      el.setAttribute('role', 'region'); el.setAttribute('aria-label', t);
+      el.innerHTML = `<header class="win-h"><b class="ttl">${t}</b><span class="sub"></span><span class="grow"></span><button type="button" class="ib" data-act="wmin" data-id="${id}" title="Collapse" aria-label="Collapse ${t}">–</button><button type="button" class="ib" data-act="wclose" data-id="${id}" title="Close (key ${key})" aria-label="Close ${t}">×</button></header><div class="win-b"></div>`;
       $('#dock-' + (DOCK[id] || 'L')).append(el);
     }
   el.classList.toggle('min', !!w.min);
@@ -213,9 +214,11 @@ export function wins() {
   b.hidden = false;
   if (!openB.includes(st.dtab)) st.dtab = openB[0];
   const cur = st.dtab, [t, key] = WINS[cur];
-  put(b.querySelector('.dtabs'), openB.map(id => `<button class="dtab ${id === cur ? 'on' : ''}" data-act="dcur" data-id="${id}"><span class="k">${WINS[id][1]}</span>${WINS[id][2]}<button class="ib" data-act="wclose" data-id="${id}" title="Close (key ${WINS[id][1]})">×</button></button>`).join('')
+  put(b.querySelector('.dtabs'), openB.map(id => `<span class="dtabg"><button type="button" role="tab" class="dtab ${id === cur ? 'on' : ''}" data-act="dcur" data-id="${id}" id="dtab-${id}" aria-selected="${id === cur}" aria-controls="drawer-body"><span class="k">${WINS[id][1]}</span>${WINS[id][2]}</button><button type="button" class="ib" data-act="wclose" data-id="${id}" title="Close (key ${WINS[id][1]})" aria-label="Close ${WINS[id][0]}">×</button></span>`).join('')
     + `<span class="sub">${SUB[cur]()}</span><span class="grow"></span><span class="dhint">key ${key} · ${esc(t)}</span>`);
   const body = b.querySelector('.dbody'), same = body.dataset.win === cur;
+  body.id = 'drawer-body';
+  body.setAttribute('aria-labelledby', 'dtab-' + cur);
   const oldRoll = same ? body.querySelector('.asroll') : null, sx = oldRoll?.scrollLeft || 0, sy = same ? body.scrollTop : 0;
   body.dataset.win = cur;
   put(body, RENDER[cur]());

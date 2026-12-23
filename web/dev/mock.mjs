@@ -1,7 +1,8 @@
 // Offline mock of the DcsFront server: serves web/ plus two captured endpoints from a fixture,
 // stubs every POST, so the browser UI runs without DCS, without Windows and without a war.
 //   node web/dev/mock.mjs [fixtureName]        (port: MOCK_PORT env, default 8645)
-// Fixtures live in web/dev/fixtures/<name>/{state.json,static.json}, captured from /api/state and /api/static.
+// Fixtures live in web/dev/fixtures/<name>/{state.json,fixture.json}; the static catalogue is shared per
+// scenario in web/dev/fixtures/_static/<scenario>.json (it is scenario-bound: playable types and loadouts differ).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
@@ -30,11 +31,15 @@ const assessment = f => {
   ];
 };
 const readJson = async req => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {}; };
+const staticOf = async name => {
+  try { const m = JSON.parse(await readFile(join(fixtures, name, 'fixture.json'), 'utf8')); if (m.static) return join(fixtures, '_static', m.static + '.json'); } catch { }
+  return join(fixtures, name, 'static.json');
+};
 export const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   if (p === '/api/state') return file(res, join(fixtures, fixture, 'state.json'));
-  if (p === '/api/static') return file(res, join(fixtures, fixture, 'static.json'));
+  if (p === '/api/static') return file(res, await staticOf(fixture));
   if (p === '/api/saves') return send(res, 200, JSON.stringify(names.map(n => ({ File: n + '.json', Name: n, Setup: 'Caucasus', Day: 1, T: '2026-12-20T00:00:00', Current: n === fixture }))));
   if (p === '/api/assess') {                       // the Plan check contract, derived from the selected fixture route
     const state = JSON.parse(await readFile(join(fixtures, fixture, 'state.json'), 'utf8'));

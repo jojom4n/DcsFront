@@ -40,13 +40,13 @@ export function ato() {
       pk = f.Pkg; const p = W.pk.get(pk);
       h += `<div class="apkgh" data-pkg="${pk}" title="${esc(p?.Why)}"><b class="code">${p ? `#${p.Code}` : pk}</b><b class="nm">${esc(p?.Name ?? '')}</b>`
         + `${stars(p?.Stars)}${risk(p)}<span class="tot">${hm(iso(ptot[pk]))}Z</span>`
-        + `${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button class="ib" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">players</button>` : ''}</div>`;
+        + `${!W.You && W.Flights.some(x => x.Pkg === pk && takeable(x)) ? `<button type="button" class="takepkg" data-act="takepkg" data-id="${pk}" title="Multiplayer: every aircraft of this package becomes a client slot – players claim the flights">players</button>` : ''}</div>`;
     }
     const l = pos(f.Takeoff), w = Math.max(0, Math.min(100 - l, Math.max(.6, pos(f.Land) - l))), done = /landed|lost/.test(f.Status), seld = sel?.t === 'f' && sel.id === f.Id, c = TASKC[f.Task] || 'var(--none)';
     const label = `${f.Player ? '★' : ''}${TASKG[f.Task] || '□'} ${esc(f.Callsign)}${f.Status === 'lost' ? ' ✝' : ''}`;
     h += `<div class="aflt${seld ? ' sel' : ''}" data-act="sel" data-t="f" data-id="${f.Id}" title="${esc(`${f.Callsign} · ${f.Type} ×${f.Alive}/${f.N} · ${f.Task} · ${f.Status}\nTakeoff ${hm(f.Takeoff)} · TOT ${hm(f.Tot)} · Landing ${hm(f.Land)}`)}">`
-      + `<span class="trak"><i style="left:${l}%;width:${w}%;background:color-mix(in oklab, ${c} 38%, transparent);border:1px solid ${c};${done ? 'opacity:.28' : ''}${f.Player ? ';outline:1px solid var(--accent);outline-offset:2px' : ''}">${label}</i>`
-      + (f.Tot ? `<b class="totmark" style="left:${pos(f.Tot)}%" title="TOT ${hm(f.Tot)}Z">◆<span>${hm(f.Tot)}Z</span></b>` : '') + '</span></div>';
+      + `<span class="trak"><i class="${done ? 'done' : ''}" style="left:${l}%;width:${w}%;background:color-mix(in oklab, ${c} ${done ? 16 : 38}%, transparent);border:1px solid color-mix(in oklab, ${c} ${done ? 45 : 100}%, var(--line2));${f.Player ? ';outline:1px solid var(--accent);outline-offset:2px' : ''}">${label}</i>`
+      + (f.Tot ? `<b class="totmark" style="left:${pos(f.Tot)}%" title="TOT ${hm(f.Tot)}Z" aria-hidden="true">◆</b>` : '') + '</span></div>';
   }
   h += `<div class="anow" style="left:${pos(n)}%"></div></div></div></div>`;
   return h;

@@ -72,3 +72,9 @@
   --sym: #0a0405;  --vig: rgba(0, 0, 0, .5);
   --shadow: 0 12px 32px rgba(0, 0, 0, .6);
 }
+
+@media (prefers-contrast: more) {
+  :root { --line: #2c3b4a; --line2: #3d4f60; --dim: #a8b7c5; --faint: #94a3b1; }
+  :root[data-theme="day"] { --line: #aebbc7; --line2: #8d9caa; --dim: #3c4a58; --faint: #4c5a66; }
+  :root[data-theme="red"] { --line: #5a2a2a; --line2: #7a3a3a; --dim: #d9bfbf; --faint: #c5a9a9; }
+}

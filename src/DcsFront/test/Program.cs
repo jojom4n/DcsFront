@@ -23,6 +23,15 @@ static class Program
             Console.WriteLine("helos=" + w.Sqns.Count(q => Airframe.Helo(q.Type)) + " transports=" + string.Join(",", w.Sqns.Where(q => q.Roles.Contains("Transport")).Select(q => q.Type)));
             return 0; }
         if (args.Contains("--balance")) { var set = Scenario.All.FirstOrDefault(s => args.Contains(s.Id)) ?? Scenario.All.First(); Balance.Run(Theater.Get(set.Map), args.Select(a => int.TryParse(a, out var n) ? n : 0).FirstOrDefault(n => n > 0, 7), [1, 2, 3, 4], set.Id); return 0; }
+        if (args.Contains("--thumbs")) {
+            var dir = args.SkipWhile(a => a != "--thumbs").Skip(1).FirstOrDefault(a => !a.StartsWith("-")) ?? Path.Combine(AppContext.BaseDirectory, "web", "img", "thumbs");
+            Directory.CreateDirectory(dir);
+            int bad = 0;
+            foreach (var s in Scenario.All)
+                if (Web.ThumbPng(s.Id) is { } png) { File.WriteAllBytes(Path.Combine(dir, s.Id + ".png"), png); Console.WriteLine($"thumb {s.Id}"); }
+                else { bad++; Console.WriteLine($"ERROR thumb {s.Id}: the map is not installed or the scenario cannot be read"); }
+            return bad;
+        }
         return Web.Serve(Dev == null ? 8642 : 8643);     // 8787 is taken here by the Foundry companion; developer run next to the installed version
     }
 }

@@ -56,4 +56,5 @@
 .theater.sel { background: var(--panel2); border-left-color: var(--fr); }
 .theater:disabled { opacity: .45; }
 .theater + .sides { margin-top: 16px; }
-.theater .ph { width: 110px; height: 60px; flex: none; border: 1px solid var(--line2); background: repeating-linear-gradient(135deg, var(--panel2) 0 6px, transparent 6px 12px); display: flex; align-items: center; justify-content: center; font: 10.5px var(--mf); color: var(--faint); text-transform: uppercase; }
+.theater .ph { width: 110px; height: 60px; flex: none; border: 1px solid var(--line2); background: var(--sea); overflow: hidden; }
+.theater .ph img { display: block; width: 100%; height: 100%; object-fit: cover; }

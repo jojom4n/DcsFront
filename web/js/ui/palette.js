@@ -9,7 +9,7 @@ import { openWin, render } from './shell.js';
 import { S, W, WINS, esc, item, put, sel, setSel, st, typ } from './../state.js';
 
 const MAX = 14;
-let on = false, q = '', cur = 0;
+let on = false, q = '', cur = 0, ret = null;
 
 const cmd = (t, k, run) => ({ t, k, run });
 
@@ -49,26 +49,32 @@ function draw() {
   const r = find();
   if (cur >= r.length) cur = 0;
   put(el.querySelector('.pal-l'), r.length
-    ? r.map((x, i) => `<div class="pal-r${i === cur ? ' on' : ''}" data-i="${i}"><b>${esc(x.t)}</b><span>${esc(x.k)}</span></div>`).join('')
-    : '<div class="pal-r dim">nothing of this name in the war</div>');
+    ? r.map((x, i) => `<div class="pal-r${i === cur ? ' on' : ''}" id="pal-o${i}" role="option" aria-selected="${i === cur}" data-i="${i}"><b>${esc(x.t)}</b><span>${esc(x.k)}</span></div>`).join('')
+    : '<div class="pal-r dim" id="pal-o0" role="option" aria-selected="true">nothing of this name in the war</div>');
   el._r = r;
+  const i = el.querySelector('.pal-t');
+  if (i) i.setAttribute('aria-activedescendant', r.length ? 'pal-o' + cur : 'pal-o0');
 }
 
 const el = document.createElement('div');
 el.id = 'pal';
 el.hidden = true;
+el.setAttribute('role', 'dialog');
+el.setAttribute('aria-label', 'Command palette');
 document.body.append(el);
 
 export function palOpen(v) {
   on = v; el.hidden = !v;
-  if (!v) { q = ''; cur = 0; return; }
-  el.innerHTML = `<input class="pal-t" placeholder="find: window, town, airfield, SAM, flight, package, speed …" maxlength="40" autocomplete="off"><div class="pal-l"></div>`;
+  if (!v) { if (ret) { ret.focus?.(); ret = null; } q = ''; cur = 0; return; }
+  ret ??= document.activeElement;
+  el.innerHTML = `<input class="pal-t" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Find a window, place, ship, flight or package" placeholder="find: window, town, airfield, SAM, flight, package, speed …" maxlength="40" autocomplete="off"><div class="pal-l" id="pal-list" role="listbox" aria-label="Matches"></div>`;
   const i = el.querySelector('.pal-t');
   i.value = q;
   i.oninput = () => { q = i.value; cur = 0; draw(); };
   i.onkeydown = e => {
     const r = el._r || [];
-    if (e.key === 'ArrowDown') { cur = Math.min(r.length - 1, cur + 1); draw(); }
+    if (e.key === 'Tab') { e.preventDefault(); i.focus(); }
+    else if (e.key === 'ArrowDown') { cur = Math.min(r.length - 1, cur + 1); draw(); }
     else if (e.key === 'ArrowUp') { cur = Math.max(0, cur - 1); draw(); }
     else if (e.key === 'Enter') { const x = r[cur]; palClose(); x?.run(); }
     else if (e.key === 'Escape') palClose();
