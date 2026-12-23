@@ -592,7 +592,7 @@ function loadPreviews(h, x) {
     if (hov !== h) return;                                           // a newer hover owns the map now
     const c = map?.getCenter();
     // Do not fight a pan or zoom made while the engine route was in flight.
-    if (map && center && c && c.lng === center.lng && c.lat === center.lat && map.getZoom() === zoom) focus(hovPts(h, true), true);
+    if (lay.hoverFrames && map && center && c && c.lng === center.lng && c.lat === center.lat && map.getZoom() === zoom) focus(hovPts(h, true), true);
     redraw();
   });
 }
@@ -633,7 +633,7 @@ let mx = 0, my = 0;                                                  // where th
 addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; });
 function frameHover(h) {
   hov = h;
-  focus(hovPts(h, true), true);                                    // every hovered route is framed in full
+  if (lay.hoverFrames) focus(hovPts(h, true), true);                           // opt-in: a hovered route is framed in full; off, hover only highlights it
   redraw();
   loadPreviews(h, proposal(h));
 }
