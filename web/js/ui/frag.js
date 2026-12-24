@@ -79,6 +79,20 @@ function preflight() {
   return `<section class="preflight">${files}${previews}${link}${action}</section>`;
 }
 
+function pylonView(f, cur, sta, ed, wn) {
+  const nums = Object.keys(sta).map(Number).sort((a, b) => a - b);
+  if (!nums.length) return '<p class="note">No DCS pylon table for this aircraft; use the loadout list above.</p>';
+  const cut = Math.ceil(nums.length / 2), left = nums.slice(0, cut), right = nums.slice(cut);
+  const h = Math.max(220, Math.max(left.length, right.length) * 42 + 50);
+  const node = (n, side, i, count) => {
+    const ids = ['', ...sta[n]];
+    if (cur[n] && !ids.includes(cur[n])) ids.push(cur[n]);
+    const y = count === 1 ? h / 2 : 30 + i * (h - 60) / (count - 1), x = side === 'left' ? 72 : 268;
+    return `<div class="pylon-node ${cur[n] ? 'loaded' : 'empty'}" style="left:${x}px;top:${y}px"><span class="pylon-num">${n}</span><select data-chg="pyl" data-n="${n}" aria-label="Station ${n} weapon" ${ed ? '' : 'disabled'}>${ids.map(id => `<option value="${esc(id)}" ${id === (cur[n] || '') ? 'selected' : ''}>${esc(wn(id))}</option>`).join('')}</select></div>`;
+  };
+  return `<div class="pylon-scroll"><div class="pylon-view" style="height:${h}px" aria-label="Schematic front pylon view for ${esc(f.Callsign)}"><svg viewBox="0 0 340 ${h}" aria-hidden="true"><g transform="translate(0 ${(h - 220) / 2})"><path class="pylon-shape" d="M170 10 L181 45 L183 85 L310 125 L310 140 L183 125 L181 180 L195 195 L195 205 L170 195 L145 205 L145 195 L159 180 L157 125 L30 140 L30 125 L157 85 L159 45 Z"/><path class="pylon-spine" d="M170 25V185"/></g></svg>${left.map((n, i) => node(n, 'left', i, left.length)).join('')}${right.map((n, i) => node(n, 'right', i, right.length)).join('')}</div></div><p class="note">Schematic front view: station numbers follow the DCS table; the drawing is not a geometrical pylon plan. Choose a weapon at each station. The whole flight carries the same loadout.</p>`;
+}
+
 export const FTAB = {
   list(f) {
     let h = '';
@@ -191,13 +205,7 @@ export const FTAB = {
     const wn = id => { const w = S.Wpn[id]; return !id ? '— empty —' : w ? (w[1] > 1 ? `${w[1]}× ${w[0]}` : w[0]) : id; };
     let h = `<h2>Loadout</h2><select data-chg="load" ${ed ? '' : 'disabled'} style="width:100%">${f.Pyl ? '<option selected>— custom loadout —</option>' : ''}${pre.map(p => `<option ${!f.Pyl && p.Name === f.Load ? 'selected' : ''}>${esc(p.Name)}</option>`).join('')}</select>`
       + (f.Pyl ? `<p class="why">${esc(f.Load) || '–'}</p>` : '');
-    const nums = Object.keys(sta).map(Number).sort((a, b) => a - b);
-    if (nums.length) h += '<h2>Stations</h2><table class="stn">' + nums.map(n => {
-      const ids = ['', ...sta[n]];
-      if (cur[n] && !ids.includes(cur[n])) ids.push(cur[n]);
-      return `<tr><td>Stn ${n}</td><td><select data-chg="pyl" data-n="${n}" ${ed ? '' : 'disabled'}>${ids.map(id => `<option value="${esc(id)}" ${id === (cur[n] || '') ? 'selected' : ''}>${esc(wn(id))}</option>`).join('')}</select></td></tr>`;
-    }).join('') + '</table>';
-    return h + `<p class="note">Each station lists everything a DCS loadout of this aircraft carries there; custom loadouts from the DCS mission editor (Saved Games\\DCS\\MissionEditor\\UnitPayloads) are added after restarting the campaign. The whole flight carries the same loadout.${ed ? '' : ' <b>Flight is under way – can no longer be changed.</b>'}</p>`;
+    return h + pylonView(f, cur, sta, ed, wn) + `<p class="note">Each station lists everything a DCS loadout of this aircraft carries there; custom loadouts from the DCS mission editor (Saved Games\\DCS\\MissionEditor\\UnitPayloads) are added after restarting the campaign.${ed ? '' : ' <b>Flight is under way – can no longer be changed.</b>'}</p>`;
   },
 
   prof(f) {                                                   // profiles: saved loadouts per type, for all campaigns
