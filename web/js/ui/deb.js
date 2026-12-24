@@ -4,6 +4,7 @@
 import { focus, redraw } from './../map/map.js';
 import { T, W, bar, chip, esc, hm, iso, own, pct, replay, typ } from './../state.js';
 import { render } from './shell.js';
+import { sinceLastSortie } from './since.js';
 
 // ---------- The replay timeline ----------
 // The mission window runs from the first event DCS reported to the last one. Scrubbing sets
@@ -105,6 +106,7 @@ export function deb() {
   const t0 = ms > T('1990-01-01T00:00:00') ? ms : sp ? sp.t0 : T(W.Time);
   let h = '<h2>Last DCS mission</h2>';
   if (sp || S_.length) h += (sp ? timeline(sp) : '') + warEffect(t0);   // a mission with ratings but no map events still reports its war effect
+  if (W.LastSeen) h += sinceLastSortie();
   if (S_.length) h += S_.map(s => {
     const tgt = s.Before >= 0 && s.After >= 0 ? `<div class="rel" style="margin:4px 0">Target: ${bar(s.Before, 60)} → ${bar(s.After, 60)}${s.Damage > 0 ? ` <span class="dim">(${pct(s.Damage)} damage)</span>` : ''}</div>` : '';
     const times = s.Up || s.Land ? `<div class="rel mono dim">${s.Up ? 'Up ' + s.Up : ''}${s.Up && s.Land ? ' · ' : ''}${s.Land ? 'Land ' + s.Land : ''}</div>` : '';

@@ -262,7 +262,12 @@ static partial class Web
                 W.Log(W.Player, "ato", "Commander: priorities " + string.Join(", ", Loadout.Attack.Select(a => $"{a} {new[] { "off", "normal", "high" }[c.Prio.GetValueOrDefault(a, 1)]}")) + (c.Focus >= 0 ? $", main effort {W.Axes[c.Focus].Name}" : "") + ".");
                 return null;
             }
-            case "fly": return Mission.Fly(W);
+            case "fly":
+            {
+                var r = Mission.Fly(W);
+                Save();                                                       // persist the pre-sortie snapshot with the generated mission
+                return r;
+            }
             case "end": Bridge.End(W, "Mission ended by you"); Save(); return null;
         }
         throw new ArgumentException("unknown: " + p);

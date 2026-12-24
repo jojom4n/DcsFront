@@ -13,6 +13,7 @@ import { renderProfile } from './profile.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+import { sinceLastSortie } from './since.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 
 let actWin = null;                                                   // the window the player last worked in: its corner frame turns gold like :focus-within
@@ -72,6 +73,10 @@ export function render() {
   const showEntry = onMap && mapEntered && !st.coachDone && !W.Nowar;
   entryEl.hidden = !showEntry;
   entryEl.innerHTML = showEntry ? entryCard() : '';
+  const sinceEl = $('#since');                                          // B2: one summary per saved pre-sortie snapshot
+  const showSince = onMap && !W.Mission && W.LastSeen && st.sinceSeen !== W.LastSeen.Time && !st.wins.deb?.open;
+  sinceEl.hidden = !showSince;
+  sinceEl.innerHTML = showSince ? sinceLastSortie() + '<button class="ib since-x" data-act="sinceclose" title="Dismiss this summary" aria-label="Dismiss since-last-sortie summary">×</button>' : '';
   const profile = $('#route-profile');
   if (onMap) {
     const [, pr, , pl] = padBox();

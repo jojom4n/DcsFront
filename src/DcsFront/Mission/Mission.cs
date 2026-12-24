@@ -77,6 +77,7 @@ static class Mission
         if (w.Mission != "") throw new InvalidOperationException("A DCS mission is already running – end it first");
         var mine = w.Flights.Where(f => f.Player && !f.Done).Take(w.Mp ? 16 : 1).ToList();      // multiplayer: all chosen flights in one mission
         if (mine.Count == 0) throw new ArgumentException("Take over a flight first");
+        w.LastSeen = SeenSnapshot.Take(w);                         // baseline for "since your last sortie"; the next Fly replaces it
         var starts = mine.ToDictionary(f => f, f => f.Status == "planned" ? Fit(f, f.Start, w.Time) : "air start");   // too tight for a cold start: next faster start type
         var late = mine.Where(m => m.Status == "planned" && starts[m] != m.Start)
             .Select(m => $"{m.Callsign}: takeoff {m.Takeoff:HH:mm} – too late for a {m.Start} start, {starts[m]} instead (move the TOT for more time).").ToList();

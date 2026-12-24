@@ -94,7 +94,7 @@ static class CampaignView
         var props = w.Over == "" ? MissionBoard.Proposals(w, offers) : [];          // the package the staff would send: what the frag order lists
         return new
         {
-            w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.MapEvents, w.Name, w.Save, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, You = you ?? "",
+            w.Time, w.Start, w.Speed, Rate = w.MissionLive ? 1 : rate, Acc = Math.Round(acc, 1), Player = me, w.Fog, w.Wx, w.Mission, w.MissionLive, w.MissionFile, w.MissionStart, w.Debrief, w.Sorties, w.MapEvents, w.Name, w.Save, w.Over, w.Esc, w.Truce, w.Mp, w.Perf, w.History, w.LastSeen, You = you ?? "",
             w.DeadlineDays, Goals = w.Goals.Select(g => new { g.Kind, g.Target, Side = g.For.ToString(), g.Hours, Done = GroundWar.Met(w, g) }),
             Online = Web.Online.Where(kv => kv.Value > DateTime.UtcNow.AddSeconds(-10)).Select(kv => kv.Key), Invite = you == null && lan > 0 ? new { Port = lan, Code = Web.Code, Ips = Web.Ips } : null, Cmd = w.CmdOf(me),
             Owners = w.Nodes.Select(n => (int)n.Owner),
