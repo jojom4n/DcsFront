@@ -4,7 +4,7 @@ import { spdOpen, tplus } from './../main.js';
 import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
 import { log } from './log.js';
-import { me, playable } from './kit.js';
+import { fstat, me, playable } from './kit.js';
 import { sqn } from './sqn.js';
 import { deb } from './deb.js';
 import { ev } from './ev.js';
@@ -93,7 +93,10 @@ export function topbar() {
   const d = Math.floor((now() - T(W.Start)) / 864e5) + 1, dn = new Date(now()).getUTCHours(), run = W.Speed || st.run;
   const p = W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null;
   let right = '';
-  if (W.Mission) right = `<div class="stat live ${W.MissionLive ? 'ok' : 'warn'}" title="${esc(W.MissionFile)}"><i></i>${W.MissionLive ? 'DCS mission running' : 'Mission ready – open in DCS'}</div><button class="danger" data-act="end" ${W.You ? 'hidden' : ''}>End mission</button>`;
+  if (W.Mission) { const pf = W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null; let up = '';
+    if (pf) { const el = Math.max(0, Math.round((now() - T(pf.Takeoff)) / 60e3)), [, , det] = fstat(pf);
+      up = `<div class="pf" title="In flight · ${esc(pf.Task)}"><span class="lbl">In flight</span><b class="mono">${esc(pf.Callsign)}</b><span class="cd mono">T+${Math.floor(el / 60)}:${pad2(el % 60)} · ${esc(det)}</span></div>`; }
+    right = `<div class="stat live ${W.MissionLive ? 'ok' : 'warn'}" title="${esc(W.MissionFile)}"><i></i>${W.MissionLive ? 'DCS mission running' : 'Mission ready – open in DCS'}</div>${up}<button class="danger" data-act="end" ${W.You ? 'hidden' : ''}>End mission</button>`; }
   else if (p) {
     const dt = Math.round((T(p.Takeoff) - now()) / 60e3);
     right = `<div class="pf" data-act="myflt" style="cursor:pointer" title="Open planning · Takeoff ${hm(p.Takeoff)} · TOT ${hm(p.Tot)} · ${esc(p.Task)}"><span class="lbl">Your flight</span><b class="mono">${esc(p.Callsign)}</b><span class="cd mono">${dt > 0 ? `T−${Math.floor(dt / 60)}:${pad2(dt % 60)}` : esc(p.Status)}</span></div><button class="pri" data-act="fly" ${p.Status !== 'planned' ? 'disabled' : ''} ${W.You ? 'hidden' : ''}>Fly</button>`;
