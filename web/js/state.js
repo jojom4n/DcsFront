@@ -3,6 +3,7 @@ import { front, objs, terr, threats, towns, units } from './map/layers.js';
 import { map } from './map/map.js';
 import { down, pending, segDist } from './ui/route-edit.js';
 import { render, wins } from './ui/shell.js';
+import { sound } from './sound.js';
 'use strict';
 // DcsFront - interface (design v2): full-screen map on a canvas (DCS coordinates x = north, z = east), windows float above it.
 // Data from /api/state (every second).
@@ -204,7 +205,7 @@ export function load() {
     try {
       W.at = performance.now(); if (!W.Nowar) index();
       const alerts = criticalAlerts(previous, W);
-      if (alerts.length) toast(alerts.join(' · '), false);
+      if (alerts.length) { toast(alerts.join(' · '), false); sound.alarm(); }
       const ended = previous?.Mission && !W.Mission;                   // B3: DCS ended the mission without the browser's End button
       if (ended) { st.wins.deb = { ...(st.wins.deb || {}), open: true, min: false }; st.dtab = 'deb'; saveSt(); }
       render();

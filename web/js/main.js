@@ -10,6 +10,7 @@ import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shel
 import { palKey, palOpen } from './ui/palette.js';
 import { companion } from './mode.js';
 import { renderCompanion } from './ui/companion.js';
+import { sound } from './sound.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = true, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -208,10 +209,11 @@ export const CHG = {
 document.addEventListener('click', e => {
   if (spdOpen && !e.target.closest('.tc')) { spdOpen = false; topbar(); }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled) { e.stopPropagation(); ACT[b.dataset.act]?.(b.dataset, b); }
+  if (b && !b.disabled) { sound.click(); e.stopPropagation(); ACT[b.dataset.act]?.(b.dataset, b); }
 });
 document.addEventListener('change', e => {
   const t = e.target, c = t.closest('[data-chg]');
+  if ('sound' in t.dataset) sound.setEnabled(t.checked);
   if (c) {                                                     // a select keeps focus after picking: drop it, otherwise put() refuses the rebuild (state.js) and the filter lands only on the next click
     if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'checkbox')) t.blur();
     CHG[c.dataset.chg]?.(t.value, c.dataset, t); return;

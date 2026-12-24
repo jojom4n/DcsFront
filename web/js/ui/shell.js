@@ -15,6 +15,7 @@ import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 import { sinceLastSortie } from './since.js';
 import { companion } from './../mode.js';
+import { sound } from './../sound.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 
 let actWin = null;                                                   // the window the player last worked in: its corner frame turns gold like :focus-within
@@ -159,6 +160,7 @@ export function layers() {
   put(el, `<div class="lh"><span>Layers</span><span class="grow"></span><button class="ib" data-act="layt" title="Close">×</button></div><div class="lb">
     <h4>Chart</h4><label title="Interface theme: Night, Day or Red-night - the canvas palette follows the tokens">Theme <select data-chg="theme">${[['night', 'Night'], ['day', 'Day'], ['red', 'Red-night']].map(([v, n]) => `<option value="${v}"${(document.documentElement.dataset.theme || 'night') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label title="Satellite uses Esri tiles online; DCS and Relief are rendered locally from the height grid">Basemap <select data-bm>${Object.entries(BMN).filter(([v]) => S.Tiles.img || v !== 'game').map(([v, n]) => `<option value="${v}"${lay.bm === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${cb('terr', 'Territory and front')}${cb('borders', 'Borders', 'Internationally recognized country borders (Natural Earth)')}${cb('country', 'Country names', 'Name of every state (Natural Earth)')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}
     ${cb('hoverFrames', 'Hover frames route', 'Moving the pointer over a flight frames its whole route on the map; off, hovering only highlights it and the camera stays put')}
+    <h4>Interface</h4><label title="Optional action clicks and critical alarm tones; off by default"><input type="checkbox" data-sound ${sound.enabled ? 'checked' : ''}> Sound cues</label>
     <h4>Contacts</h4>${cb('units', 'Ground units')}${cb('objs', 'Targets')}${cb('conv', 'Convoys, trains, freighters')}${cb('supply', 'Supply lines', 'Unit → depot (colour = supply level), convoy routes')}${cb('air', 'Flights')}
     <label title="Own flights as planned at now + x">Plan peek <input type="range" data-rng="tplus" min="0" max="240" step="5" value="${tplus}"><span class="v">${tplusTxt()}</span></label>
     <h4>Air defence</h4>${cb('threats', 'SAM engagement rings')}${cb('radar', 'Radar cover', 'EW radars out to the radar horizon, altitude AGL')}
