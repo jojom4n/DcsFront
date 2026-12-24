@@ -8,6 +8,9 @@ import { me } from './ui/kit.js';
 import { debAct } from './ui/deb.js';
 import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
+import { companion } from './mode.js';
+import { renderCompanion } from './ui/companion.js';
+import { sound } from './sound.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = true, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -83,6 +86,7 @@ export const ACT = {
   entryfrag: () => { st.coachDone = true; saveSt(); openWin('frag', true); render(); },
   entryclose: () => { st.coachDone = true; saveSt(); render(); },
   entrycoach: () => { st.coachDone = true; saveSt(); render(); },
+  sinceclose: () => { st.sinceSeen = W.LastSeen?.Time || ''; saveSt(); render(); },
   theme: () => setTheme({ night: 'day', day: 'red', red: 'night' }[document.documentElement.dataset.theme || 'night']),   // the rail button cycles Night → Day → Red-night
   hidepanels: () => { const hidden = togglePanels(); toast(hidden ? 'Panels hidden – press H or the rail button to bring them back' : 'Panels back'); },
   pal: () => palOpen(true),
@@ -205,10 +209,11 @@ export const CHG = {
 document.addEventListener('click', e => {
   if (spdOpen && !e.target.closest('.tc')) { spdOpen = false; topbar(); }
   const b = e.target.closest('[data-act]');
-  if (b && !b.disabled) { e.stopPropagation(); ACT[b.dataset.act]?.(b.dataset, b); }
+  if (b && !b.disabled) { sound.click(); e.stopPropagation(); ACT[b.dataset.act]?.(b.dataset, b); }
 });
 document.addEventListener('change', e => {
   const t = e.target, c = t.closest('[data-chg]');
+  if ('sound' in t.dataset) sound.setEnabled(t.checked);
   if (c) {                                                     // a select keeps focus after picking: drop it, otherwise put() refuses the rebuild (state.js) and the filter lands only on the next click
     if (t.tagName === 'SELECT' || (t.tagName === 'INPUT' && t.type !== 'checkbox')) t.blur();
     CHG[c.dataset.chg]?.(t.value, c.dataset, t); return;
@@ -285,12 +290,19 @@ mapEl.addEventListener('mousedown', e => {   // middle click: open/start, fix th
 // ---------- Boot ----------
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
+  if (companion) document.body.classList.add('companion');
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
   if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
   await getStatic();
   $('#toast').hidden = true;
+  if (companion) {
+    const refresh = async () => { await load(); renderCompanion(); };
+    await refresh();
+    setInterval(() => loading || document.hidden || refresh(), 1000);
+    return;
+  }
   const oldServer = typeof S.Map !== 'object';                       // older instance (before MapLibre): no TM parameters
   if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
   const theater = !oldServer && gridReady();                                               // without a campaign /api/static returns an empty height-grid frame: MapLibre would crash on degenerate bounds in the camera matrix - no war, no map, the menu fills the screen

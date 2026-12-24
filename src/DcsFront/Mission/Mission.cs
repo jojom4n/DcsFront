@@ -77,6 +77,7 @@ static class Mission
         if (w.Mission != "") throw new InvalidOperationException("A DCS mission is already running – end it first");
         var mine = w.Flights.Where(f => f.Player && !f.Done).Take(w.Mp ? 16 : 1).ToList();      // multiplayer: all chosen flights in one mission
         if (mine.Count == 0) throw new ArgumentException("Take over a flight first");
+        w.LastSeen = SeenSnapshot.Take(w);                         // baseline for "since your last sortie"; the next Fly replaces it
         var starts = mine.ToDictionary(f => f, f => f.Status == "planned" ? Fit(f, f.Start, w.Time) : "air start");   // too tight for a cold start: next faster start type
         var late = mine.Where(m => m.Status == "planned" && starts[m] != m.Start)
             .Select(m => $"{m.Callsign}: takeoff {m.Takeoff:HH:mm} – too late for a {m.Start} start, {starts[m]} instead (move the TOT for more time).").ToList();
@@ -173,6 +174,8 @@ static class Mission
         foreach (var old in Directory.GetFiles(dir, "*.miz")) File.Delete(old);      // keep only the current campaign mission
         var path = Path.Combine(dir, $"Campaign {t0:yyyy-MM-dd HHmm} {f.Callsign}{(mine.Count > 1 ? $" +{mine.Count - 1}" : "")}.miz");
         WriteMiz(x, token, path, pages);
+        using (var zip = ZipFile.OpenRead(path))
+            w.MissionKneeboard = [.. zip.Entries.Where(e => e.FullName.StartsWith("KNEEBOARD/IMAGES/", StringComparison.Ordinal)).Select(e => e.FullName).OrderBy(n => n, StringComparer.Ordinal)];
 
         foreach (var m in mine) m.InDcs = true;                           // schedule groups only once SPAWN comes from DCS
         foreach (var o in objs) o.InDcs = true;

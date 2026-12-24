@@ -4,7 +4,7 @@ import { spdOpen, tplus } from './../main.js';
 import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
 import { log } from './log.js';
-import { me, playable } from './kit.js';
+import { fstat, me, playable } from './kit.js';
 import { sqn } from './sqn.js';
 import { deb } from './deb.js';
 import { ev } from './ev.js';
@@ -13,6 +13,9 @@ import { renderProfile } from './profile.js';
 import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
+import { sinceLastSortie } from './since.js';
+import { companion } from './../mode.js';
+import { sound } from './../sound.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 
 let actWin = null;                                                   // the window the player last worked in: its corner frame turns gold like :focus-within
@@ -52,6 +55,7 @@ function entryCard() {
     + `<div class="entry-status">${esc(status)}</div>` + steps;
 }
 export function render() {
+  if (companion) return;
   if (!W) return;
   if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
   else if (W.You) st.screen = 'map';                                        // player: no main menu
@@ -72,6 +76,10 @@ export function render() {
   const showEntry = onMap && mapEntered && !st.coachDone && !W.Nowar;
   entryEl.hidden = !showEntry;
   entryEl.innerHTML = showEntry ? entryCard() : '';
+  const sinceEl = $('#since');                                          // B2: one summary per saved pre-sortie snapshot
+  const showSince = onMap && !W.Mission && W.LastSeen && st.sinceSeen !== W.LastSeen.Time && !st.wins.deb?.open;
+  sinceEl.hidden = !showSince;
+  sinceEl.innerHTML = showSince ? sinceLastSortie() + '<button class="ib since-x" data-act="sinceclose" title="Dismiss this summary" aria-label="Dismiss since-last-sortie summary">×</button>' : '';
   const profile = $('#route-profile');
   if (onMap) {
     const [, pr, , pl] = padBox();
@@ -93,7 +101,10 @@ export function topbar() {
   const d = Math.floor((now() - T(W.Start)) / 864e5) + 1, dn = new Date(now()).getUTCHours(), run = W.Speed || st.run;
   const p = W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null;
   let right = '';
-  if (W.Mission) right = `<div class="stat live ${W.MissionLive ? 'ok' : 'warn'}" title="${esc(W.MissionFile)}"><i></i>${W.MissionLive ? 'DCS mission running' : 'Mission ready – open in DCS'}</div><button class="danger" data-act="end" ${W.You ? 'hidden' : ''}>End mission</button>`;
+  if (W.Mission) { const pf = W.pf && !/landed|lost|cancelled/.test(W.pf.Status) ? W.pf : null; let up = '';
+    if (pf) { const el = Math.max(0, Math.round((now() - T(pf.Takeoff)) / 60e3)), [, , det] = fstat(pf);
+      up = `<div class="pf" title="In flight · ${esc(pf.Task)}"><span class="lbl">In flight</span><b class="mono">${esc(pf.Callsign)}</b><span class="cd mono">T+${Math.floor(el / 60)}:${pad2(el % 60)} · ${esc(det)}</span></div>`; }
+    right = `<div class="stat live ${W.MissionLive ? 'ok' : 'warn'}" title="${esc(W.MissionFile)}"><i></i>${W.MissionLive ? 'DCS mission running' : 'Mission ready – open in DCS'}</div>${up}<button class="danger" data-act="end" ${W.You ? 'hidden' : ''}>End mission</button>`; }
   else if (p) {
     const dt = Math.round((T(p.Takeoff) - now()) / 60e3);
     right = `<div class="pf" data-act="myflt" style="cursor:pointer" title="Open planning · Takeoff ${hm(p.Takeoff)} · TOT ${hm(p.Tot)} · ${esc(p.Task)}"><span class="lbl">Your flight</span><b class="mono">${esc(p.Callsign)}</b><span class="cd mono">${dt > 0 ? `T−${Math.floor(dt / 60)}:${pad2(dt % 60)}` : esc(p.Status)}</span></div><button class="pri" data-act="fly" ${p.Status !== 'planned' ? 'disabled' : ''} ${W.You ? 'hidden' : ''}>Fly</button>`;
@@ -149,6 +160,7 @@ export function layers() {
   put(el, `<div class="lh"><span>Layers</span><span class="grow"></span><button class="ib" data-act="layt" title="Close">×</button></div><div class="lb">
     <h4>Chart</h4><label title="Interface theme: Night, Day or Red-night - the canvas palette follows the tokens">Theme <select data-chg="theme">${[['night', 'Night'], ['day', 'Day'], ['red', 'Red-night']].map(([v, n]) => `<option value="${v}"${(document.documentElement.dataset.theme || 'night') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label title="Satellite uses Esri tiles online; DCS and Relief are rendered locally from the height grid">Basemap <select data-bm>${Object.entries(BMN).filter(([v]) => S.Tiles.img || v !== 'game').map(([v, n]) => `<option value="${v}"${lay.bm === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${cb('terr', 'Territory and front')}${cb('borders', 'Borders', 'Internationally recognized country borders (Natural Earth)')}${cb('country', 'Country names', 'Name of every state (Natural Earth)')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}
     ${cb('hoverFrames', 'Hover frames route', 'Moving the pointer over a flight frames its whole route on the map; off, hovering only highlights it and the camera stays put')}
+    <h4>Interface</h4><label title="Optional action clicks and critical alarm tones; off by default"><input type="checkbox" data-sound ${sound.enabled ? 'checked' : ''}> Sound cues</label>
     <h4>Contacts</h4>${cb('units', 'Ground units')}${cb('objs', 'Targets')}${cb('conv', 'Convoys, trains, freighters')}${cb('supply', 'Supply lines', 'Unit → depot (colour = supply level), convoy routes')}${cb('air', 'Flights')}
     <label title="Own flights as planned at now + x">Plan peek <input type="range" data-rng="tplus" min="0" max="240" step="5" value="${tplus}"><span class="v">${tplusTxt()}</span></label>
     <h4>Air defence</h4>${cb('threats', 'SAM engagement rings')}${cb('radar', 'Radar cover', 'EW radars out to the radar horizon, altitude AGL')}

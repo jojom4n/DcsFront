@@ -25,6 +25,18 @@
 #entry .btnrow { margin-top: 0; }
 #entry .entry-skip { border: 0; background: none; color: var(--faint); font: 600 10.5px var(--mf); cursor: pointer; padding: 4px 6px; }
 #entry .entry-skip:hover { color: var(--text); }
+#since { position: absolute; top: 58px; right: 16px; z-index: 26; width: min(390px, calc(100vw - 32px)); }
+#since[hidden] { display: none; }
+.since-card { position: relative; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line2); border-left: 2px solid var(--front); border-radius: var(--r); box-shadow: var(--shadow); }
+.since-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: var(--accent); font: 700 10.5px var(--mf); letter-spacing: .12em; text-transform: uppercase; }
+.since-h span { color: var(--faint); font-weight: 500; letter-spacing: .04em; }
+.since-grid { display: grid; gap: 5px; }
+.since-row { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; }
+.since-row > span { color: var(--faint); font: 700 10px var(--mf); letter-spacing: .1em; text-transform: uppercase; }
+.since-row > b { color: var(--text); font-size: 11.5px; font-weight: 600; }
+.since-row > small { grid-column: 2; color: var(--dim); font-size: 10.5px; line-height: 1.35; }
+.since-x { position: absolute; top: 4px; right: 4px; }
+.dbody .since-card { margin: 10px 0; box-shadow: none; }
 .lensbar { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .lensbar button { padding: 4px 7px; border: 1px solid var(--line2); border-radius: var(--r); background: none; color: var(--text); font: 600 10.5px var(--mf); cursor: pointer; }
 .lensbar button:hover { border-color: var(--accent); color: var(--accent); }
@@ -203,3 +215,59 @@
 .pal .pr:hover, .pal .pr.on { background: var(--panel3); box-shadow: inset 2px 0 var(--accent); }
 .pal .pr b { font-weight: 600; }
 .pal .pr .k { margin-left: auto; font: 500 10.5px var(--mf); color: var(--faint); border: 1px solid var(--line2); border-radius: 3px; padding: 1px 6px; }
+
+/* ---------- B6 pre-flight: the exact mission and kneeboard before DCS starts ---------- */
+.preflight-block { margin: 12px 0; }
+.preflight-block h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.preflight-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 3px 12px; margin: 0; padding: 0; list-style: none; font: 11px var(--mf); }
+.preflight-files li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preflight-files li span { color: var(--faint); margin-left: 6px; }
+.preflight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.preflight-grid figure { margin: 0; border: 1px solid var(--line2); background: var(--panel2); }
+.preflight-grid img { display: block; width: 100%; max-height: 190px; object-fit: contain; }
+.preflight-grid figcaption { padding: 4px 6px; color: var(--dim); font: 10px var(--mf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- B7 front pylon diagram: the DCS station table, before the menu ---------- */
+.pylon-scroll { overflow-x: auto; }
+.pylon-view { position: relative; width: 340px; margin: 10px auto 4px; }
+.pylon-view svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pylon-shape { fill: var(--panel3); stroke: var(--line2); stroke-width: 2; }
+.pylon-spine { fill: none; stroke: var(--line2); stroke-width: 1; stroke-dasharray: 3 4; }
+.pylon-node { position: absolute; width: 124px; transform: translate(-50%, -50%); text-align: center; }
+.pylon-num { display: block; color: var(--dim); font: 700 10px var(--mf); line-height: 12px; }
+.pylon-node select { width: 124px; padding: 2px 3px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font: 10px var(--f); text-overflow: ellipsis; }
+.pylon-node.loaded select { border-color: var(--accent); }
+.pylon-node.empty select { color: var(--faint); }
+.pylon-node select:disabled { opacity: .75; }
+
+/* ---------- B5 companion: existing state, no interactive map ---------- */
+#companion { display: none; }
+body.companion > :not(#companion) { display: none !important; }
+body.companion { overflow: auto; background: var(--bg); }
+body.companion #companion { display: block; min-height: 100vh; }
+.companion-shell { width: min(1180px, 94vw); margin: 0 auto; padding: 28px 0 48px; color: var(--text); }
+.companion-head { display: flex; align-items: center; gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line2); }
+.companion-head h1 { margin: 3px 0 0; font-size: 24px; font-weight: 600; }
+.companion-kicker, .companion-label { color: var(--faint); font: 10px var(--mf); letter-spacing: .16em; text-transform: uppercase; }
+.companion-head a { margin-left: auto; color: var(--accent); text-decoration: none; font-size: 12px; }
+.companion-clock { margin-left: auto; text-align: right; }
+.companion-clock b { display: block; font: 600 28px var(--mf); }
+.companion-clock small { font-size: 12px; color: var(--dim); }
+.companion-clock span { color: var(--dim); font: 11px var(--mf); }
+.companion-flight { margin-top: 24px; padding: 20px; border: 1px solid var(--line2); background: var(--panel); }
+.companion-callsign { margin: 5px 0; font-size: 26px; font-weight: 600; }
+.companion-detail { margin-top: 10px; color: var(--text); }
+.companion-times { margin-top: 10px; color: var(--dim); font: 12px var(--mf); }
+.companion-meta { display: flex; gap: 28px; padding: 12px 0 24px; color: var(--dim); font: 11px var(--mf); }
+.companion-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr); gap: 20px; }
+.companion-panel { min-width: 0; padding: 18px; border: 1px solid var(--line2); background: var(--panel); }
+.companion-panel h2 { margin: 0 0 14px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; }
+.companion-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.companion-pages figure { margin: 0; border: 1px solid var(--line); background: var(--panel2); }
+.companion-pages img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; }
+.companion-pages figcaption { padding: 5px 7px; color: var(--dim); font: 10px var(--mf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.companion-news { margin-bottom: 12px; }
+.companion-news > div { display: flex; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.companion-event { display: grid; grid-template-columns: 42px 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.45; }
+.companion-empty { padding-top: 80px; }
+@media (max-width: 760px) { .companion-grid { grid-template-columns: 1fr; } .companion-head { flex-wrap: wrap; } .companion-clock { margin-left: 0; text-align: left; } }

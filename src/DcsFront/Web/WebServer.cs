@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -80,6 +81,24 @@ static partial class Web
                 string json;                                            // serialize inside the lock: View() is lazy, the clock mutates the lists
                 lock (L) json = World.J(Api(path[5..], j, c.Request.QueryString, you) ?? new { ok = true });
                 Send(res, "application/json", Encoding.UTF8.GetBytes(json));
+            }
+            else if (path == "/kneeboard")
+            {
+                var token = c.Request.QueryString["mission"] ?? "";
+                var entry = c.Request.QueryString["entry"] ?? "";
+                byte[]? png = null;
+                lock (L)
+                {
+                    if (W != null && W.Mission == token && W.MissionKneeboard.Contains(entry)
+                        && entry.StartsWith("KNEEBOARD/IMAGES/", StringComparison.Ordinal) && entry.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && File.Exists(W.MissionFile))
+                    {
+                        using var zip = ZipFile.OpenRead(W.MissionFile);
+                        var e = zip.GetEntry(entry);
+                        if (e != null) using (var s = e.Open()) using (var m = new MemoryStream()) { s.CopyTo(m); png = m.ToArray(); }
+                    }
+                }
+                if (png != null) Send(res, "image/png", png);
+                else { res.StatusCode = 404; res.Close(); }
             }
             else if (path == "/bg/sea.png") Send(res, "image/png", W?.Th.SeaMask() ?? Blank);
             else if (path.StartsWith("/tiles/"))

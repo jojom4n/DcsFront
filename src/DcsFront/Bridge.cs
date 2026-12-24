@@ -448,6 +448,7 @@ static class Bridge
         Stocktake(w);
         w.Log(w.Player, "dcs", $"DCS mission ended ({why}): {(w.Debrief.Count == 0 ? "no reports" : $"{w.Debrief.Count} reports in the debrief")}.");
         w.Mission = ""; w.MissionLive = false;
+        w.MissionKneeboard.Clear();
         Mission.Cmds(true);
     }
 

@@ -156,6 +156,30 @@ public class Ev { public DateTime T; public Side Side; public string Kind = "", 
 public class SortieEvent { public DateTime T; public string Kind = ""; public double X, Z; public string Text = ""; public Side Side; }
 public class Sight { public double X, Z, Str; public DateTime T; public string Src = ""; public bool Claim; public double[]? Parts; }   // Claim: pilot report after an attack, unconfirmed until reconnaissance (BDA)
 public class Snap { public DateTime T; public double RedG, BlueG; public int RedA, BlueA, RedS, BlueS; }   // ground strength (combat power), aircraft, SAM sites
+public class SeenObj { public int Id; public Side Side; public string Name = "", Kind = ""; public double Health, Stock, Fuel; }
+public class SeenUnit { public int Id; public Side Side; public string Name = ""; public double Str, Supply, Fuel, Line; }
+public class SeenSqn { public int Id; public Side Side; public string Name = ""; public int Ac, Lost; }
+public class SeenConvoy { public int Id; public Side Side; public string Name = ""; public int Trucks; public double Tons, Fuel; }
+/// The player-visible campaign picture at the start of the last sortie. It is replaced on the next Fly,
+/// so the browser can report what changed while the war ran without the player at the keyboard.
+public class SeenSnapshot
+{
+    public DateTime Time;
+    public List<int> Owners = [];
+    public List<SeenObj> Objs = [];
+    public List<SeenUnit> Units = [];
+    public List<SeenSqn> Sqns = [];
+    public List<SeenConvoy> Convoys = [];
+    public static SeenSnapshot Take(World w) => new()
+    {
+        Time = w.Time,
+        Owners = w.Nodes.Select(n => (int)n.Owner).ToList(),
+        Objs = w.Objs.Where(o => o.Side == w.Player).Select(o => new SeenObj { Id = o.Id, Side = o.Side, Name = o.Name, Kind = o.Kind.ToString(), Health = o.Health, Stock = o.Stock, Fuel = o.Fuel }).ToList(),
+        Units = w.Units.Where(u => u.Side == w.Player).Select(u => new SeenUnit { Id = u.Id, Side = u.Side, Name = u.Name, Str = u.Str, Supply = u.Supply, Fuel = u.Fuel, Line = u.Line }).ToList(),
+        Sqns = w.Sqns.Where(q => q.Side == w.Player).Select(q => new SeenSqn { Id = q.Id, Side = q.Side, Name = q.Name, Ac = q.Ac, Lost = q.Lost }).ToList(),
+        Convoys = w.Convoys.Where(c => c.Side == w.Player).Select(c => new SeenConvoy { Id = c.Id, Side = c.Side, Name = c.Name, Trucks = c.Trucks, Tons = c.Tons, Fuel = c.Fuel }).ToList(),
+    };
+}
 public class Wreck { public string Type = ""; public double X, Z, Hdg; public DateTime T; public Side Side; }
 public class Downed { public int Id, Sqn, Pilot; public Side Side; public double X, Z; public DateTime T; }
 /// Commander of a side: phase 1 air superiority, 2 SEAD, 3 interdiction, 4 ground offensive. Set > 0 = fixed by the player.
@@ -191,6 +215,7 @@ public class World
     public int Perf = 1;                        // PC performance: 0 weak, 1 normal, 2 strong – how much lives in DCS at the same time
     public int AirPct = 100, GroundPct = 100, SamPct = 100, SupplyPct = 100, SkillAdj;   // difficulty as in BMS (enemy): air, ground, air defense, supply in %, skill of own pilots ±
     public List<Snap> History = [];             // balance of power: start and daily at 06:00
+    public SeenSnapshot? LastSeen = null;        // player-visible picture at the previous Fly; null before the first sortie
     public Dictionary<int, Dictionary<string, double>> WhStart = [], WhLast = [], WhUsed = [];   // parked-aircraft stock per spot ID: stock without start demand ("fuel" t, "class@wsType"), last report, starts already booked
     public List<Node> Nodes = [];
     public List<Edge> Edges = [];
@@ -211,6 +236,7 @@ public class World
     public DateTime MissionStart;
     public bool MissionLive;                    // DCS reported START
     public string MissionFile = "";
+    public List<string> MissionKneeboard = [];          // KNEEBOARD/IMAGES entries in the generated mission, for the pre-flight preview
     public long LogPos = -1;                    // bytes already read in dcs.log
     public string LogHead = "";                 // first line of dcs.log: new file = DCS restarted
     public string LogFile = "";                 // dcs.log the mission runs in (dedicated server: own profile); empty = game profile
