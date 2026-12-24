@@ -174,6 +174,8 @@ static class Mission
         foreach (var old in Directory.GetFiles(dir, "*.miz")) File.Delete(old);      // keep only the current campaign mission
         var path = Path.Combine(dir, $"Campaign {t0:yyyy-MM-dd HHmm} {f.Callsign}{(mine.Count > 1 ? $" +{mine.Count - 1}" : "")}.miz");
         WriteMiz(x, token, path, pages);
+        using (var zip = ZipFile.OpenRead(path))
+            w.MissionKneeboard = [.. zip.Entries.Where(e => e.FullName.StartsWith("KNEEBOARD/IMAGES/", StringComparison.Ordinal)).Select(e => e.FullName).OrderBy(n => n, StringComparer.Ordinal)];
 
         foreach (var m in mine) m.InDcs = true;                           // schedule groups only once SPAWN comes from DCS
         foreach (var o in objs) o.InDcs = true;

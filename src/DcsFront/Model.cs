@@ -236,6 +236,7 @@ public class World
     public DateTime MissionStart;
     public bool MissionLive;                    // DCS reported START
     public string MissionFile = "";
+    public List<string> MissionKneeboard = [];          // KNEEBOARD/IMAGES entries in the generated mission, for the pre-flight preview
     public long LogPos = -1;                    // bytes already read in dcs.log
     public string LogHead = "";                 // first line of dcs.log: new file = DCS restarted
     public string LogFile = "";                 // dcs.log the mission runs in (dedicated server: own profile); empty = game profile

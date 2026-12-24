@@ -9,7 +9,7 @@ import { render } from './shell.js';
 export function frag() {
     const f = myFlight(), t = f ? (FTABS.some(x => x[0] === st.ftab) ? st.ftab : 'plan') : 'list', i = FTABS.findIndex(x => x[0] === t);
     let h = `<div class="tabs steps" role="tablist" aria-label="Flight planning steps">${FTABS.map(([k, n], j) => { const lock = !f && j, warn = stepState(j, f).includes('warn'); return `<button type="button" role="tab" data-act="ftab" data-v="${k}" class="${k === t ? 'on' : ''}" ${lock ? 'disabled' : ''} aria-selected="${k === t}" ${k === t ? 'aria-current="step"' : ''} aria-label="Step ${j + 1} of ${FTABS.length}: ${n}${lock ? ', select a flight first' : ''}${warn ? ', the check has warnings' : ''}" title="${n}${lock ? ' – select a flight first' : ''}${warn ? ' – the check has warnings' : ''}"><i>${j + 1}</i><span class="st-t">${n}</span>${stepState(j, f)}</button>`; }).join('')}</div>`;
-    if (W.Mission) h += `<div class="msg ${W.MissionLive ? '' : 'warn'}">${W.MissionLive ? 'DCS mission running – the war clock follows DCS time.' : `Mission ready: in DCS Mission → folder Campaign → ${esc(fname(W.MissionFile))}`} <button class="stop" data-act="end" style="margin-left:8px">End mission</button></div>`;
+    if (W.Mission && t !== 'go') h += `<div class="msg ${W.MissionLive ? '' : 'warn'}">${W.MissionLive ? 'DCS mission running – the war clock follows DCS time.' : `Mission ready: in DCS Mission → folder Campaign → ${esc(fname(W.MissionFile))}`} <button class="stop" data-act="end" style="margin-left:8px">End mission</button></div>`;
     h += FTAB[t](f);
     if (f) h += `<div class="wnav">${t === 'plan' ? checkBar(f) : ''}<div class="wnav-nav">${i > 0 ? `<button data-act="ftab" data-v="${FTABS[i - 1][0]}">‹ ${FTABS[i - 1][1]}</button>` : '<span></span>'}`
       + `${i < FTABS.length - 1 ? `<button class="go" data-act="ftab" data-v="${FTABS[i + 1][0]}">Next: ${FTABS[i + 1][1]} ›</button>` : ''}</div></div>`;
@@ -62,6 +62,23 @@ export const qs = r => r.txt ?? '';
 export const invite = () => W.You ? `<div class="msg">Joined as <b>${esc(W.You)}</b> – claim a flight below ("Claim" = slot opened by the host), plan it, the host generates the mission.</div>`
   : !W.Mp ? '' : W.Invite ? `<div class="msg">Players open in their browser: ${W.Invite.Ips.map(ip => `<b class="mono">http://${ip}:${W.Invite.Port}/?code=${W.Invite.Code}</b>`).join(' or ') || 'no network found'}<br>Online: ${W.Online.length ? W.Online.map(esc).join(', ') : 'nobody yet'} · over the internet they need a VPN (e.g. the one you use for the DCS server) or port ${W.Invite.Port} forwarded</div>`
   : '<div class="row"><button data-act="invite">Invite players over the network</button><span class="dim">they plan their own flights in their browser · Windows may ask once whether DcsFront may use the network</span></div>';
+function preflight() {
+  const pages = W.MissionKneeboard || [], dcs = W.Dcs || {};
+  const name = p => p.split('/').pop().replace(/\.png$/i, '');
+  const files = W.Mission ? `<div class="preflight-block"><h3>Generated files</h3><ul class="preflight-files"><li><b>${esc(fname(W.MissionFile))}</b><span>.miz</span></li>${pages.map(p => `<li>${esc(p.split('/').pop())}</li>`).join('')}</ul></div>` : '';
+  const previews = pages.length ? `<div class="preflight-block"><h3>Kneeboard preview</h3><div class="preflight-grid">${pages.map(p => {
+    const n = name(p), src = `/kneeboard?mission=${encodeURIComponent(W.Mission)}&entry=${encodeURIComponent(p)}`;
+    return `<figure><img src="${esc(src)}" alt="${esc(n)}" loading="lazy"><figcaption>${esc(n)}</figcaption></figure>`;
+  }).join('')}</div></div>` : '';
+  const link = !W.Mission ? '<div class="msg dim">DCS link: no mission generated. FLY writes the mission and waits for DCS START.</div>'
+    : W.MissionLive ? '<div class="msg">DCS link: connected — the mission is running and the war clock follows DCS.</div>'
+    : `<div class="msg ${dcs.Log ? '' : 'warn'}">DCS link: ${dcs.Log ? 'return channel ready — waiting for DCS START' : 'no DCS log found — check the DCS profile and hook'} · ${dcs.Hook ? 'hook installed' : 'hook not found'}.</div>`;
+  const action = W.You ? '' : W.Mission
+    ? '<div class="btnrow"><button class="stop" data-act="end">End mission</button></div><p class="note">The mission is ready. Open it in DCS → Mission → folder Campaign, then fly; this screen updates when DCS connects.</p>'
+    : `<div class="btnrow"><button class="go big" data-act="fly">FLY · generate mission${W.Mp && W.mine.length > 1 ? ` (${pl(W.mine.length, 'flight')})` : ''}</button></div><p class="note">Writes the .miz and kneeboard pages to Saved Games\\DCS\\Missions\\Campaign, then fast-forwards to mission start. Older campaign missions there are deleted.</p>`;
+  return `<section class="preflight">${files}${previews}${link}${action}</section>`;
+}
+
 export const FTAB = {
   list(f) {
     let h = '';
@@ -252,8 +269,8 @@ export const FTAB = {
     if (W.Mp) h += `<h2>Mission flights <span class="dim">${W.mine.length}</span></h2><table class="ftbl">${W.mine.map(x => `<tr class="click${x === f ? ' me' : ''}" data-act="cur" data-id="${x.Id}"><td class="mono">${hm(x.Takeoff)}<div class="rel">${esc(x.Start)}</div></td><td>${typ(x.Type)}<div class="rel mono">${esc(x.Callsign)}</div></td><td>${[...crew(x)].map((c, i) => `${i + 1} ${c === 'P' ? 'Player' : 'AI'}`).join(' · ')}<div class="rel">${esc(x.Owner || 'open')}</div></td></tr>`).join('')}</table>`
       + '<div class="msg">Multiplayer: DCS → Multiplayer → New Server → this mission (folder Campaign). Other players take the "Player" slots, the AI flies the rest. If someone leaves while airborne, the AI flies their aircraft home – slot "…U" in the slot list brings it back. Once everyone has landed the campaign debriefs; the server loads the next mission by itself (needs the live-connection hook). Dedicated server on this PC: works the same – the app copies the hook into its Saved Games profile (restart the server once), load this mission there or any mission first, then "Fly" sends the next one.</div>';
     if (a) h += a.filter(l => l.status !== 'ok').map(l => `<div class="msg ${l.status === 'warn' ? 'warn' : 'bad'}">${esc(l.text)}</div>`).join('') || '<div class="msg">Check: fuel, air defences and timing OK.</div>';
-    if (W.You) return h + `<p class="note">The host generates the mission. In DCS take the slots of ${esc(f.Callsign)} (${esc(W.You)}).</p>`;
-    return h + (W.Mission ? '' : `<div class="btnrow"><button class="go big" data-act="fly">Generate mission and fly${W.Mp && W.mine.length > 1 ? ` (${pl(W.mine.length, 'flight')})` : ''}</button></div>` + '<p class="note">Writes the mission to Saved Games\\DCS\\Missions\\Campaign (older campaign missions there are deleted) and fast-forwards the campaign to mission start.</p>');
+    if (W.You) return h + `<p class="note">The host generates the mission. In DCS take the slots of ${esc(f.Callsign)} (${esc(W.You)}).</p>` + preflight();
+    return h + preflight();
   },
 };
 /// Crew per machine: single player "you" + AI; multiplayer each seat player or AI (click switches)

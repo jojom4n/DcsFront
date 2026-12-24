@@ -215,3 +215,14 @@
 .pal .pr:hover, .pal .pr.on { background: var(--panel3); box-shadow: inset 2px 0 var(--accent); }
 .pal .pr b { font-weight: 600; }
 .pal .pr .k { margin-left: auto; font: 500 10.5px var(--mf); color: var(--faint); border: 1px solid var(--line2); border-radius: 3px; padding: 1px 6px; }
+
+/* ---------- B6 pre-flight: the exact mission and kneeboard before DCS starts ---------- */
+.preflight-block { margin: 12px 0; }
+.preflight-block h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.preflight-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 3px 12px; margin: 0; padding: 0; list-style: none; font: 11px var(--mf); }
+.preflight-files li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preflight-files li span { color: var(--faint); margin-left: 6px; }
+.preflight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.preflight-grid figure { margin: 0; border: 1px solid var(--line2); background: var(--panel2); }
+.preflight-grid img { display: block; width: 100%; max-height: 190px; object-fit: contain; }
+.preflight-grid figcaption { padding: 4px 6px; color: var(--dim); font: 10px var(--mf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
