@@ -80,6 +80,9 @@ export const ACT = {
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  entryfrag: () => { st.coachDone = true; saveSt(); openWin('frag', true); render(); },
+  entryclose: () => { st.coachDone = true; saveSt(); render(); },
+  entrycoach: () => { st.coachDone = true; saveSt(); render(); },
   theme: () => setTheme({ night: 'day', day: 'red', red: 'night' }[document.documentElement.dataset.theme || 'night']),   // the rail button cycles Night → Day → Red-night
   hidepanels: () => { const hidden = togglePanels(); toast(hidden ? 'Panels hidden – press H or the rail button to bring them back' : 'Panels back'); },
   pal: () => palOpen(true),

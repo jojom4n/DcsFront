@@ -4,7 +4,7 @@ import { spdOpen, tplus } from './../main.js';
 import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
 import { log } from './log.js';
-import { me } from './kit.js';
+import { me, playable } from './kit.js';
 import { sqn } from './sqn.js';
 import { deb } from './deb.js';
 import { ev } from './ev.js';
@@ -32,6 +32,25 @@ const THL = { night: 'Night', day: 'Day', red: 'Red' }, THN = { night: 'Day', da
 let panelsHidden = false;   // H: panels are hidden, not closed - every open window keeps its state
 export function togglePanels() { panelsHidden = !panelsHidden; render(); return panelsHidden; }
 
+/// B1: the card a new campaign opens with. The front alone told the player nothing; this gives one status
+/// line, the primary action and the three steps to the first Fly. Any dismissal persists, so it never nags.
+function entryCard() {
+  const offers = W.Mission ? [] : (W.Proposals ?? []);
+  const fly = offers.filter(p => p.El.some(playable)).length;
+  const d = Math.max(1, Math.floor((now() - T(W.Start)) / 864e5) + 1);
+  const status = W.Mission
+    ? 'Mission in the air — the war goes on without you. End the mission to debrief it.'
+    : `Day ${d} · ${offers.length} ${offers.length === 1 ? 'package' : 'packages'} offered · your wing can fly ${fly}`;
+  const steps = W.Mission ? '' : '<ol class="entry-steps">'
+    + '<li><b>Open the Frag order</b> — the packages your wing can fly, grouped by target.</li>'
+    + '<li><b>Take a seat and plan</b> — pick a package, set its start time and loadout.</li>'
+    + '<li><b>Fly</b> — generate the mission and launch into DCS.</li></ol>'
+    + '<div class="btnrow"><button class="pri" data-act="entryfrag">Open Frag order</button>'
+    + '<button class="entry-skip" data-act="entrycoach">Don\'t show this again</button></div>';
+  return '<div class="entry-h"><span>Quick start</span><span class="grow"></span>'
+    + '<button class="ib entry-x" data-act="entryclose" title="Dismiss" aria-label="Dismiss">×</button></div>'
+    + `<div class="entry-status">${esc(status)}</div>` + steps;
+}
 export function render() {
   if (!W) return;
   if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
@@ -49,6 +68,10 @@ export function render() {
   const mapChip = $('#map-chip');
   mapChip.hidden = !(onMap && lay.altLens);
   mapChip.innerHTML = mapChip.hidden ? '' : `<span>ALT ${Math.round(lay.alt / 1000)}k AGL</span><button data-act="altlensoff" title="Hide altitude lens chip">×</button>`;
+  const entryEl = $('#entry');                                          // B1: the new campaign's entry card, until dismissed
+  const showEntry = onMap && mapEntered && !st.coachDone && !W.Nowar;
+  entryEl.hidden = !showEntry;
+  entryEl.innerHTML = showEntry ? entryCard() : '';
   const profile = $('#route-profile');
   if (onMap) {
     const [, pr, , pl] = padBox();
