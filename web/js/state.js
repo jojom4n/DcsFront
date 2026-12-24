@@ -205,6 +205,8 @@ export function load() {
       W.at = performance.now(); if (!W.Nowar) index();
       const alerts = criticalAlerts(previous, W);
       if (alerts.length) toast(alerts.join(' · '), false);
+      const ended = previous?.Mission && !W.Mission;                   // B3: DCS ended the mission without the browser's End button
+      if (ended) { st.wins.deb = { ...(st.wins.deb || {}), open: true, min: false }; st.dtab = 'deb'; saveSt(); }
       render();
     }
     catch (e) { console.error(e); toast('Display error: ' + e.message); }    // do not disguise it as "No connection"
