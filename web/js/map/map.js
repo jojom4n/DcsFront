@@ -116,6 +116,8 @@ export function frontBnd() {
 /// every zoom and the player can still pan it clear of a panel. Called whenever the panels change or the zoom
 /// settles (the clamp is measured in world pixels of the current zoom).
 let padKey = '', routeFocus = false, routeCamera = false;
+let camBefore = null;                                                    // the view before the last select/click framing; Esc eases back to it
+const camNow = () => map ? { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() } : null;
 
 function releaseRouteFocus() {
   if (!routeFocus) return;
@@ -137,10 +139,11 @@ export function setPad() {
 }
 /// Whole front, and the view you land in: fitBounds (not a centre jump) after the panels have handed their
 /// share over, so the front sits in the middle of what they leave free instead of under the right-hand column.
-export function fit() { routeFocus = false; padKey = ''; setPad(); map.fitBounds(frontBnd()); }
+export function fit() { camBefore = null; routeFocus = false; padKey = ''; setPad(); map.fitBounds(frontBnd()); }
 export const actionFit = fit;                                       // entering the map shows the campaign, not the sea
 export function center(o) {   // at the target centre + minimal zoom (as before)
   if (!o || !map) return;
+  camBefore ??= camNow();
   routeFocus = false; padKey = ''; setPad();
   const [la, lo] = toLL(o.X, o.Z, S.Map);
   map.jumpTo({ center: [lo, la], zoom: kk() < 1.6 ? zFit + Math.log2(1.6) : map.getZoom() });
@@ -151,6 +154,7 @@ export function center(o) {   // at the target centre + minimal zoom (as before)
 /// the panels leave free, not in the window.
 export function focus(pts, whole = false) {
   if (!map || !W || !pts?.length) return;
+  camBefore ??= camNow();
   let w0 = 1e9, s0 = 1e9, w1 = -1e9, s1 = -1e9, n = 0;
   for (const p of pts) {
     const [la, lo] = toLL(p.X, p.Z, S.Map);
@@ -184,6 +188,16 @@ export function focus(pts, whole = false) {
     map.jumpTo(camera);
     routeCamera = false;
   } else map.fitBounds(bounds, options);
+}
+
+/// Esc: ease back to the view captured before the last select/click framing, releasing the route-focus clamp. false when there is nothing stored.
+export function restoreCam() {
+  if (!map || !camBefore) return false;
+  const c = camBefore; camBefore = null;
+  routeFocus = false; routeCamera = false; padKey = '';
+  map.setMaxBounds(null);
+  map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, duration: 300 });
+  return true;
 }
 
 /// Collect the labels and place them at the end by priority; whatever overlaps is dropped (priority >= 9 always).

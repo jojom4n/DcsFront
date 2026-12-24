@@ -1,5 +1,5 @@
 import { INFO, flyDlg, getSaves, saves, screen, sname } from './ui/menu.js';
-import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, inv, map, redraw } from './map/map.js';
+import { applyTheme, basemap, center, draw, fit, focus, gridReady, initMap, inv, map, redraw, restoreCam } from './map/map.js';
 import { hovPts, resetTerritory } from './map/layers.js';
 import { editWp, sendRoute, totIso } from './ui/route-edit.js';
 import { $, FT, KT, S, W, WINS, api, assess, deckShip, deckable, dlg, dlgClose, esc, form, getStatic, hm, index, item, join, kprof, lay, load, loading, mapEl, open, pad, put, refreshPalette, rt, ruler, run, saveSel, saveSt, sel, setAssess, setKprof, setSaveSel, setSel, st, store, toast, typ, up } from './state.js';
@@ -80,6 +80,9 @@ export const ACT = {
   wclose: d => openWin(d.id, false),
   wmin: d => { const w = st.wins[d.id]; w.min = !w.min; saveSt(); render(); },
   layt: () => { st.layOpen = !st.layOpen; saveSt(); render(); },
+  entryfrag: () => { st.coachDone = true; saveSt(); openWin('frag', true); render(); },
+  entryclose: () => { st.coachDone = true; saveSt(); render(); },
+  entrycoach: () => { st.coachDone = true; saveSt(); render(); },
   theme: () => setTheme({ night: 'day', day: 'red', red: 'night' }[document.documentElement.dataset.theme || 'night']),   // the rail button cycles Night → Day → Red-night
   hidepanels: () => { const hidden = togglePanels(); toast(hidden ? 'Panels hidden – press H or the rail button to bring them back' : 'Panels back'); },
   pal: () => palOpen(true),
@@ -245,7 +248,7 @@ addEventListener('keydown', e => {
   const a = document.activeElement;
   if (a && (/SELECT|TEXTAREA/.test(a.tagName) || (a.tagName === 'INPUT' && !['checkbox', 'range'].includes(a.type)))) return;
   if (palKey(e)) return;
-  if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { if (ruler.on && (ruler.a || ruler.b)) { ruler.a = ruler.b = ruler.h = null; redraw(); return; } setSel(null); render(); } return; }
+  if (e.key === 'Escape') { if (!$('#dlg').hidden) dlgClose(); else { if (ruler.on && (ruler.a || ruler.b)) { ruler.a = ruler.b = ruler.h = null; redraw(); return; } restoreCam(); setSel(null); render(); } return; }
   if (st.screen !== 'map' || !W) return;
   const w = Object.entries(WINS).find(([, [, k]]) => k === e.key);
   if (w) { openWin(w[0], !st.wins[w[0]]?.open); return; }

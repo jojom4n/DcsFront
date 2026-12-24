@@ -101,7 +101,7 @@ export async function getStatic() {
 }
 export const open = new Set(), form = { task: '', sqn: '' };
 export const st = Object.assign({ screen: 'menu', layOpen: false, run: 16, wins: {} }, recall('st') || {});
-export const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000, altLens: false }, recall('lay') || {});
+export const lay = Object.assign({ terr: true, borders: true, country: true, towns: true, rail: true, units: true, objs: true, conv: true, air: true, threats: true, alt: 20000, altLens: false, hoverFrames: false }, recall('lay') || {});
 export function saveSt() { store('st', st); }
 
 export function who() { return recall('who') || {}; }

@@ -4,7 +4,7 @@ import { spdOpen, tplus } from './../main.js';
 import { info, screen, sname } from './menu.js';
 import { ato } from './ato.js';
 import { log } from './log.js';
-import { me } from './kit.js';
+import { me, playable } from './kit.js';
 import { sqn } from './sqn.js';
 import { deb } from './deb.js';
 import { ev } from './ev.js';
@@ -32,6 +32,25 @@ const THL = { night: 'Night', day: 'Day', red: 'Red' }, THN = { night: 'Day', da
 let panelsHidden = false;   // H: panels are hidden, not closed - every open window keeps its state
 export function togglePanels() { panelsHidden = !panelsHidden; render(); return panelsHidden; }
 
+/// B1: the card a new campaign opens with. The front alone told the player nothing; this gives one status
+/// line, the primary action and the three steps to the first Fly. Any dismissal persists, so it never nags.
+function entryCard() {
+  const offers = W.Mission ? [] : (W.Proposals ?? []);
+  const fly = offers.filter(p => p.El.some(playable)).length;
+  const d = Math.max(1, Math.floor((now() - T(W.Start)) / 864e5) + 1);
+  const status = W.Mission
+    ? 'Mission in the air — the war goes on without you. End the mission to debrief it.'
+    : `Day ${d} · ${offers.length} ${offers.length === 1 ? 'package' : 'packages'} offered · your wing can fly ${fly}`;
+  const steps = W.Mission ? '' : '<ol class="entry-steps">'
+    + '<li><b>Open the Frag order</b> — the packages your wing can fly, grouped by target.</li>'
+    + '<li><b>Take a seat and plan</b> — pick a package, set its start time and loadout.</li>'
+    + '<li><b>Fly</b> — generate the mission and launch into DCS.</li></ol>'
+    + '<div class="btnrow"><button class="pri" data-act="entryfrag">Open Frag order</button>'
+    + '<button class="entry-skip" data-act="entrycoach">Don\'t show this again</button></div>';
+  return '<div class="entry-h"><span>Quick start</span><span class="grow"></span>'
+    + '<button class="ib entry-x" data-act="entryclose" title="Dismiss" aria-label="Dismiss">×</button></div>'
+    + `<div class="entry-status">${esc(status)}</div>` + steps;
+}
 export function render() {
   if (!W) return;
   if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
@@ -49,6 +68,10 @@ export function render() {
   const mapChip = $('#map-chip');
   mapChip.hidden = !(onMap && lay.altLens);
   mapChip.innerHTML = mapChip.hidden ? '' : `<span>ALT ${Math.round(lay.alt / 1000)}k AGL</span><button data-act="altlensoff" title="Hide altitude lens chip">×</button>`;
+  const entryEl = $('#entry');                                          // B1: the new campaign's entry card, until dismissed
+  const showEntry = onMap && mapEntered && !st.coachDone && !W.Nowar;
+  entryEl.hidden = !showEntry;
+  entryEl.innerHTML = showEntry ? entryCard() : '';
   const profile = $('#route-profile');
   if (onMap) {
     const [, pr, , pl] = padBox();
@@ -125,6 +148,7 @@ export function layers() {
   const sw = s => `<svg width="18" height="14" viewBox="0 0 18 14">${s}</svg>`;
   put(el, `<div class="lh"><span>Layers</span><span class="grow"></span><button class="ib" data-act="layt" title="Close">×</button></div><div class="lb">
     <h4>Chart</h4><label title="Interface theme: Night, Day or Red-night - the canvas palette follows the tokens">Theme <select data-chg="theme">${[['night', 'Night'], ['day', 'Day'], ['red', 'Red-night']].map(([v, n]) => `<option value="${v}"${(document.documentElement.dataset.theme || 'night') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label title="Satellite uses Esri tiles online; DCS and Relief are rendered locally from the height grid">Basemap <select data-bm>${Object.entries(BMN).filter(([v]) => S.Tiles.img || v !== 'game').map(([v, n]) => `<option value="${v}"${lay.bm === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${cb('terr', 'Territory and front')}${cb('borders', 'Borders', 'Internationally recognized country borders (Natural Earth)')}${cb('country', 'Country names', 'Name of every state (Natural Earth)')}${cb('towns', 'Towns')}${cb('roads', 'Roads and passes')}${cb('rail', 'Railways')}
+    ${cb('hoverFrames', 'Hover frames route', 'Moving the pointer over a flight frames its whole route on the map; off, hovering only highlights it and the camera stays put')}
     <h4>Contacts</h4>${cb('units', 'Ground units')}${cb('objs', 'Targets')}${cb('conv', 'Convoys, trains, freighters')}${cb('supply', 'Supply lines', 'Unit → depot (colour = supply level), convoy routes')}${cb('air', 'Flights')}
     <label title="Own flights as planned at now + x">Plan peek <input type="range" data-rng="tplus" min="0" max="240" step="5" value="${tplus}"><span class="v">${tplusTxt()}</span></label>
     <h4>Air defence</h4>${cb('threats', 'SAM engagement rings')}${cb('radar', 'Radar cover', 'EW radars out to the radar horizon, altitude AGL')}

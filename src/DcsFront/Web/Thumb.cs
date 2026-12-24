@@ -35,13 +35,24 @@ static partial class Web
         var box = th.PicBox ?? Tiles.Box(th);
         double x0 = Math.Min(box.X0, box.X1), x1 = Math.Max(box.X0, box.X1);
         double z0 = Math.Min(box.Z0, box.Z1), z1 = Math.Max(box.Z0, box.Z1);
+        // Places that changed hands before the war (set.Held) belong to their surroundings, the way OrbatBuild.Hold
+        // paints them for the war's opening; drawing them over the generated front keeps two scenarios on one map from
+        // sharing an identical thumbnail.
+        var held = new List<(double X, double Z, Side S)>();
+        foreach (var (at, s) in set.Held)
+            if (th.Towns.FirstOrDefault(t => string.Equals(t.Name, at, StringComparison.OrdinalIgnoreCase)) is { } tw)
+                held.Add((tw.X, tw.Z, s));
+        double heldR = (x1 - x0) * .05;                       // a held town and its surroundings read as a salient: ~5% of the width at any map scale
         var sides = new Side[TW * TH];
         for (int y = 0; y < TH; y++)
             for (int x = 0; x < TW; x++)
             {
                 double north = x1 - (y + .5) / TH * (x1 - x0), east = z0 + (x + .5) / TW * (z1 - z0);
                 var (lat, lon) = Geo.ToLL(north, east);
-                sides[y * TW + x] = set.Owner(lat, lon);
+                var side = set.Owner(lat, lon);
+                foreach (var (hx, hz, hs) in held)
+                    if (Geo.Dist(north, east, hx, hz) < heldR) { side = hs; break; }
+                sides[y * TW + x] = side;
             }
 
         using var b = new Bitmap(TW, TH, PixelFormat.Format32bppArgb);
