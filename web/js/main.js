@@ -8,6 +8,8 @@ import { me } from './ui/kit.js';
 import { debAct } from './ui/deb.js';
 import { openWin, render, topbar, tplusTxt, togglePanels, wins } from './ui/shell.js';
 import { palKey, palOpen } from './ui/palette.js';
+import { companion } from './mode.js';
+import { renderCompanion } from './ui/companion.js';
 // ---------- Interface state (written by the actions here) ----------
 export let evKind = '', tplus = 0, spdOpen = false, atoPlay = true, repOpen = false;
 export let newc = { step: 0, set: 'caucasus', side: 'Blue', fog: true, seed: '' };   // the new-campaign wizard
@@ -286,12 +288,19 @@ mapEl.addEventListener('mousedown', e => {   // middle click: open/start, fix th
 // ---------- Boot ----------
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
+  if (companion) document.body.classList.add('companion');
   lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
   if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
   await getStatic();
   $('#toast').hidden = true;
+  if (companion) {
+    const refresh = async () => { await load(); renderCompanion(); };
+    await refresh();
+    setInterval(() => loading || document.hidden || refresh(), 1000);
+    return;
+  }
   const oldServer = typeof S.Map !== 'object';                       // older instance (before MapLibre): no TM parameters
   if (oldServer) toast('An older DcsFront instance is still running and serves this page – close its console window and start DcsFront again', false, true);
   const theater = !oldServer && gridReady();                                               // without a campaign /api/static returns an empty height-grid frame: MapLibre would crash on degenerate bounds in the camera matrix - no war, no map, the menu fills the screen

@@ -14,6 +14,7 @@ import { pilot } from './pilot.js';
 import { sit } from './sit.js';
 import { $, PAL, S, T, UP, W, WINS, day, esc, hm, iso, lay, mapEntered, now, open, own, put, ruler, saveSt, setMapEntered, st } from './../state.js';
 import { sinceLastSortie } from './since.js';
+import { companion } from './../mode.js';
 // Layout: situation wall left, tasking console right, the support windows in a
 
 let actWin = null;                                                   // the window the player last worked in: its corner frame turns gold like :focus-within
@@ -53,6 +54,7 @@ function entryCard() {
     + `<div class="entry-status">${esc(status)}</div>` + steps;
 }
 export function render() {
+  if (companion) return;
   if (!W) return;
   if (W.Nowar && st.screen !== 'new') st.screen = 'menu';                   // no campaign: main menu, only the wizard stays open
   else if (W.You) st.screen = 'map';                                        // player: no main menu
