@@ -181,7 +181,7 @@ export function setTheme(v) {                                                // 
 export const CHG = {
   me: v => run(() => api('me', { Name: v })),
   kprof: v => { setKprof(v); },
-  of: (v, d) => ofSet(d.k, v),
+  of: (v, d, t) => ofSet(d.k, t?.multiple ? [...t.selectedOptions].map(o => o.value) : v),
   theme: v => setTheme(v),
   load: v => run(() => flt({ Load: v })),
   pyl: (v, d) => run(() => flt({ Pyl: { [d.n]: v } })),
@@ -291,7 +291,7 @@ mapEl.addEventListener('mousedown', e => {   // middle click: open/start, fix th
 // The catalogue comes first: without S there is no height-grid frame, and MapLibre would crash on degenerate bounds.
 async function init() {
   if (companion) document.body.classList.add('companion');
-  lay.bm = 'game'; delete lay.sat;                                            // the map always opens on DCS; a switch is a session choice, not a remembered one (old saves used "dark"/a Satellite checkbox)
+  lay.bm = 'sat';                                            // the map opens on Satellite by default; a switch is a session choice, not a remembered one
   localStorage.removeItem('dcsfront.of');                                     // the tasking filters went session-only: an old key must not resurrect them
   const webgl2 = !!document.createElement('canvas').getContext('webgl2');
   if (!webgl2) toast('WebGL2 not available – the basemap will not display', false, true);
