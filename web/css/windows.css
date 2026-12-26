@@ -128,6 +128,7 @@ details.rep b { display: block; margin-top: 8px; color: var(--text); font-size: 
 .fchip i { font-style: normal; }
 .fchip.on { color: var(--text); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
 .fadb { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.fadb select[multiple] { min-width: 150px; }
 .flegend { margin: -4px 0 8px; color: var(--faint); font-size: 11px; }
 .fnote { position: relative; }
 .fnote .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 18px; }

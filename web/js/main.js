@@ -181,7 +181,7 @@ export function setTheme(v) {                                                // 
 export const CHG = {
   me: v => run(() => api('me', { Name: v })),
   kprof: v => { setKprof(v); },
-  of: (v, d) => ofSet(d.k, v),
+  of: (v, d, t) => ofSet(d.k, t?.multiple ? [...t.selectedOptions].map(o => o.value) : v),
   theme: v => setTheme(v),
   load: v => run(() => flt({ Load: v })),
   pyl: (v, d) => run(() => flt({ Pyl: { [d.n]: v } })),

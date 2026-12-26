@@ -50,10 +50,15 @@ export function fragRow(x, txt) {
 
 /// Filter of the tasking list; the search text is matched per row
 // session only: every app start shows the whole list again
-export const of = { typ: '', src: '', base: '', t: '', dif: '', sort: '', fam: '', q: '' };
-export const ofSet = (k, v) => { of[k] = v; render(); };
-export const ofClear = () => { for (const k in of) of[k] = ''; render(); };
-export const ofToggle = (k, v) => { of[k] = of[k] === v ? '' : v; render(); };
+export const of = { typ: [], src: [], base: [], t: [], dif: [], sort: '', task: [], fam: [], q: '' };
+const active = v => Array.isArray(v) ? v.length : v;
+export const ofSet = (k, v) => { of[k] = Array.isArray(of[k]) ? (Array.isArray(v) ? v : v ? [v] : []) : v; render(); };
+export const ofClear = () => { for (const k in of) of[k] = Array.isArray(of[k]) ? [] : ''; render(); };
+export const ofToggle = (k, v) => {
+  if (Array.isArray(of[k])) of[k] = of[k].includes(v) ? of[k].filter(x => x !== v) : [...of[k], v];
+  else of[k] = of[k] === v ? '' : v;
+  render();
+};
 let advOpen = false, noteOpen = false;                       // session only: the advanced filters and the long note stay where you left them
 export const ofAdvToggle = () => { advOpen = !advOpen; render(); };
 export const noteToggle = () => { noteOpen = !noteOpen; render(); };
@@ -135,27 +140,34 @@ export const FTAB = {
         txt: `#${p.Code} ${p.Name} ${p.Why} ${p.Task} ${p.El.map(e => `${e.Task} ${typ(e.Type)} ${e.Name} ${e.Base}`).join(' ')}`.toLowerCase() };
     });
     const all = [...pk, ...off];
-    const has = (r, k, v) => (r.p || r.q ? r[k].some(x => x === v) : r[k] === v);
+    const has = (r, k, values) => !values.length || values.some(v => r[k].includes(v));
     const els = r => r.p ? r.fl : r.q.El;                 // the flights/elements a package offers a seat in
-    const l = all.filter(r => (!atoPlay || els(r).some(playable)) && (!of.typ || has(r, 'types', of.typ))
-        && (!of.fam || r.tasks.some(t => FAM[t] === of.fam))
-        && (!of.src || (of.src === 'new') === !!r.q) && (!of.base || has(r, 'bases', of.base)) && (!of.t || r.tot - now() <= of.t * 6e4)
-        && (!of.dif || r.stars === +of.dif) && (!of.q || qs(r).includes(of.q.toLowerCase())))
+    const at = now();
+    const l = all.filter(r => (!atoPlay || els(r).some(playable))
+        && has(r, 'types', of.typ) && has(r, 'tasks', of.task)
+        && (!of.fam.length || of.fam.some(f => r.tasks.some(t => FAM[t] === f)))
+        && (!of.src.length || of.src.some(v => (v === 'new') === !!r.q))
+        && has(r, 'bases', of.base) && (!of.t.length || of.t.some(v => r.tot - at <= v * 6e4))
+        && (!of.dif.length || of.dif.some(v => r.stars === +v)) && (!of.q || qs(r).includes(of.q.toLowerCase())))
       .sort(of.sort === 'near' ? (a, b) => a.nm - b.nm : of.sort === 'typ' ? (a, b) => typ(a.types[0]).localeCompare(typ(b.types[0]))
         : of.sort === 'dif' ? (a, b) => a.stars - b.stars : of.sort === 'difa' ? (a, b) => b.stars - a.stars : (a, b) => a.tot - b.tot);
-    const opt = (k, list) => `<select data-chg="of" data-k="${k}">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === String(of[k]) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    const opt = (k, list) => {
+      const multi = k !== 'sort', cur = multi ? of[k] : [String(of[k])];
+      const label = { typ: 'Aircraft', src: 'Source', base: 'Base', t: 'Start time', dif: 'Difficulty', task: 'Mission type', sort: 'Sort' }[k];
+      return `<select data-chg="of" data-k="${k}" aria-label="${label}" ${multi ? 'multiple size="4" title="Select several with Ctrl/Cmd; none = all"' : ''}>${list.filter(([v]) => !multi || v).map(([v, n]) => `<option value="${esc(v)}" ${cur.includes(String(v)) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+    };
     const fams = [...new Set(all.flatMap(r => r.tasks).map(t => FAM[t]).filter(Boolean))];
     const famChip = fam => { const rep = all.flatMap(r => r.tasks).find(t => FAM[t] === fam);
-      return `<button data-act="offam" data-v="${fam}" class="fchip${of.fam === fam ? ' on' : ''}" title="Mission family ${fam} – click to filter"><i style="color:${TASKC[rep] || 'var(--dim)'}">${TASKG[rep] || '□'}</i>${fam}</button>`; };
-    const adv = ['typ', 'src', 'base', 't', 'dif', 'sort'].filter(k => of[k]).length;
+      return `<button data-act="offam" data-v="${fam}" class="fchip${of.fam.includes(fam) ? ' on' : ''}" title="Mission family ${fam} – click to toggle; several can be active"><i style="color:${TASKC[rep] || 'var(--dim)'}">${TASKG[rep] || '□'}</i>${fam}</button>`; };
+    const adv = ['typ', 'src', 'base', 't', 'dif', 'task', 'sort'].reduce((n, k) => n + (Array.isArray(of[k]) ? of[k].length : of[k] ? 1 : 0), 0);
     h += '<div class="ftools"><div class="frow">'
       + `<label class="fplay" title="Same flag as the ATO: only packages with an element your squadron can fly"><input type="checkbox" data-chg="atoplay" ${atoPlay ? 'checked' : ''}> playable</label>`
       + fams.map(famChip).join('')
       + '<span class="grow"></span>'
-      + (Object.values(of).some(v => v) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '')
+      + (Object.values(of).some(v => active(v)) ? '<button class="ib" data-act="oclear" title="reset all filters">✕</button>' : '')
       + `<span class="dim">${l.length}/${all.length}</span>`
       + '</div><div class="frow">'
-      + `<button data-act="ofadv" style="flex:0 0 auto" title="Aircraft, source, base, start time, difficulty and sort">${advOpen ? '▾' : '▸'} Filtri avanzati (${adv})</button>`
+      + `<button data-act="ofadv" style="flex:0 0 auto" title="Aircraft, source, base, mission type, start time, difficulty and sort – multi-select with Ctrl/Cmd">${advOpen ? '▾' : '▸'} Filtri avanzati (${adv})</button>`
       + `<input type="search" data-chg="of" data-k="q" placeholder="search: code, target, callsign, base" value="${esc(of.q)}" style="flex:1 1 120px;min-width:120px">`
       + '</div>';
     if (advOpen) h += '<div class="fadb">'
@@ -164,6 +176,7 @@ export const FTAB = {
       + opt('base', [['', 'all bases'], ...[...new Set(all.flatMap(r => r.bases))].filter(Boolean).sort().map(b => [b, b])])
       + opt('t', [['', 'any start time'], ['30', 'start ≤ 30 min'], ['60', 'start ≤ 1 h'], ['120', 'start ≤ 2 h']])
       + opt('dif', [['', 'any difficulty'], ...[1, 2, 3, 4].map(n => [String(n), `${'★'.repeat(n)} ${n}`])])
+      + opt('task', [...new Set(all.flatMap(r => r.tasks))].sort().map(t => [t, t]))
       + opt('sort', [['', 'sort by TOT'], ['near', 'sort by distance'], ['typ', 'sort by aircraft'], ['dif', 'sort by difficulty ↑'], ['difa', 'sort by difficulty ↓']])
       + '</div>';
     h += '</div>';

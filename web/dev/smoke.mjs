@@ -57,6 +57,8 @@ const hoverRow = sel => evaluate(`(() => { const el = document.querySelector(${J
 const clickRow = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); el.click(); return true; })()`);   // pointerdown lights the window frame, click runs the row action
 const clickText = t => evaluate(`(() => { const k = ${JSON.stringify(t.toLowerCase())}; const els = [...document.querySelectorAll('*')].filter(e => e.textContent.trim().toLowerCase() === k); const el = els[els.length - 1]; (el?.closest('button, [data-act], .card') || el)?.click(); return !!el; })()`);
 const clickSel = sel => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);   // rail buttons carry their key digit in the textContent, so their labels never match clickText
+const clickChip = i => evaluate(`(() => { const el = document.querySelectorAll('.fchip')[${i}]; if (!el) return false; el.click(); return true; })()`);
+const setSelect = (k, values) => evaluate(`(() => { const s = document.querySelector('.fadb [data-k="${k}"]'); if (!s) return false; const wanted = ${JSON.stringify(values)}; for (const o of s.options) o.selected = wanted.includes(o.value); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
 
 await shot('home');                                                       // landing: continue, new campaign, load save
 await clickText('Continue');
@@ -72,14 +74,22 @@ if (!/Filtri avanzati \(0\)/.test(b4.adv || '')) throw new Error('advanced filte
 if (!b4.legend) throw new Error('the difficulty/route-risk legend is not visible');
 if (b4.gap < 0 || b4.gap > 120) throw new Error('the first package is not within 120px of the filter header: ' + b4.gap);
 if (!b4.clamp || !b4.note) throw new Error('the long note is not clamped with a ? button');
-await clickSel('.fchip'); await sleep(300);
-if (!await evaluate(`document.querySelector('.fchip')?.classList.contains('on')`)) throw new Error('the family chip did not activate');
+await clickChip(0); await sleep(300);
+await clickChip(1); await sleep(300);
+if (!await evaluate(`document.querySelectorAll('.fchip.on').length === 2`)) throw new Error('two family chips did not stay active together');
 await clickSel('[data-act="oclear"]'); await sleep(300);
 await clickSel('[data-act="ofadv"]'); await sleep(300);
 if (!await evaluate(`!!document.querySelector('.fadb')`)) throw new Error('the advanced filters did not open');
-await evaluate(`(() => { const s = document.querySelector('.fadb [data-k="dif"]'); if (!s) return false; s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(300);
-if (!/Filtri avanzati \(1\)/.test(await evaluate(`document.querySelector('[data-act="ofadv"]').textContent`))) throw new Error('the active advanced filter count did not become (1)');
+if (!await evaluate(`document.querySelector('.fadb [data-k="sort"]')?.multiple === false`)) throw new Error('sort must remain a single-select filter');
+await setSelect('task', ['CAP', 'CAS']); await sleep(300);
+if (!await evaluate(`(() => { const s = document.querySelector('.fadb [data-k="task"]'), v = s ? [...s.selectedOptions].map(o => o.value) : []; return v.length === 2 && ['CAP', 'CAS'].every(x => v.includes(x)); })()`)) throw new Error('CAP and CAS did not stay selected together');
+if (!/Filtri avanzati \(2\)/.test(await evaluate(`document.querySelector('[data-act="ofadv"]').textContent`))) throw new Error('two mission-type selections were not counted');
+if (!await evaluate(`(() => { const rows = [...document.querySelectorAll('tr.pk')]; return rows.length > 0 && rows.every(r => /(CAP|CAS)/.test(r.textContent)); })()`)) throw new Error('mission-type filter did not reduce packages to CAP or CAS');
+await setSelect('dif', ['2', '3']); await sleep(300);
+if (!/Filtri avanzati \(4\)/.test(await evaluate(`document.querySelector('[data-act="ofadv"]').textContent`))) throw new Error('mission type and difficulty did not combine as separate active filters');
+if (!await evaluate(`(() => { const rows = [...document.querySelectorAll('tr.pk')]; return rows.every(r => /(CAP|CAS)/.test(r.textContent) && [2, 3].includes((r.textContent.match(/★/g) || []).length)); })()`)) throw new Error('task and difficulty filters did not combine with AND');
 await clickSel('[data-act="oclear"]'); await sleep(300);
+if (!await evaluate(`document.querySelectorAll('.fchip.on').length === 0 && document.querySelector('.fadb [data-k="task"]')?.selectedOptions.length === 0`)) throw new Error('reset did not clear multi-select filters');
 await clickSel('[data-act="ofadv"]'); await sleep(300);
 await clickSel('[data-act="fnote"]'); await sleep(300);
 if (await evaluate(`!!document.querySelector('.fnote .clamp')`)) throw new Error('the ? button did not expand the note');
@@ -120,6 +130,7 @@ await clickSel('[data-act="win"][data-id="ato"]'); await sleep(1200);     // ope
 if (!await evaluate(`document.querySelector('.afilt input')?.checked`)) throw new Error('the ATO playable flag is not shared with Frag');
 await shot('ato');
 await clickSel('[data-act="layt"]'); await sleep(600);                            // open the Layers panel: the theme switcher lives there
+if (await evaluate(`document.querySelector('[data-bm]')?.value`) !== 'sat') throw new Error('the map does not default to Satellite');
 const setTheme = v => evaluate(`(() => { const s = document.querySelector('[data-chg="theme"]'); if (!s) return false; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
 for (const th of ['day', 'red', 'night']) {                                      // every theme: the canvas palette must follow the tokens
   if (await setTheme(th)) { await sleep(1500); await shot(th); }
